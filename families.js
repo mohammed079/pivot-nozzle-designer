@@ -530,6 +530,44 @@ const FAMILIES = [
   "source": "https://a.storyblok.com/f/290953902895530/0ce80cce68/operating-instruction-kpt-pc180-rif-306.pdf"
  },
  {
+  "id": "raintek.rvn",
+  "brand": "RainTek",
+  "name": "RVN Nozzle",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   50
+  ],
+  "nozzle": [
+   9,
+   50
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "rebrand_documented",
+  "diameterBasis": null,
+  "diameterNull": "فوهة لا رشاش: لا قطر ابتلال لها، والقطر من جسم الرشاش المركبة عليه",
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf",
+  "sources": [
+   {
+    "label": "كتالوج RainTek Pivot Sprinkler — جدول RVN",
+    "url": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf",
+    "edition": "كتالوج 2024، ص17 (جدول صورة نقطية بلا طبقة نص)",
+    "covers": "جدول تصرف RVN لمقاسات #9–#50؛ نسخة من جدول Nelson 3TN قيمة بقيمة عند 15 psi، فهو إعادة تسمية لا مصدر مستقل ثانٍ"
+   },
+   {
+    "label": "جدول Nelson 3TN/3NV الرسمي",
+    "url": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf",
+    "edition": "طبعة 6/23",
+    "covers": "أساس موديل RVN هنا: k=0.00174 من جدول Nelson، وNelson 3TN/3NV موثقة ضد جدولها الرسمي بانحراف متوسط 0.3%"
+   }
+  ],
+  "docNotes": [
+   "RVN تُنمذج من جدول Nelson k=0.00174 بوسم «إعادة تسمية»؛ جدولها في كتالوج RainTek 2024 ص17 نسخة Nelson 3TN قيمة بقيمة عند 15 psi، فلا تُحسب مصدرًا مستقلًا ثانيًا ولا تُصمَّم من نسختها",
+   "Nelson 3TN/3NV نفسها موثقة ضد جدولها الرسمي طبعة 6/23 بانحراف متوسط 0.3%، فالموديل سليم بلا إجراء"
+  ]
+ },
+ {
   "id": "raintek.d3000",
   "brand": "RainTek",
   "name": "D3000 (RTSP-NE-DB/DG/DBG3000)",

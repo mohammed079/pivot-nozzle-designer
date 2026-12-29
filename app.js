@@ -12,7 +12,7 @@ const SYSTEMS = {
     kBasis: 'k≈0.0071 من جدول UP3 الرسمي (MS2043)؛ Cd يتدرج بالمقاس 0.955–0.979 فلا Cd عام',
     source: 'https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0' },
   nelson_3tn_3nv: { label: 'Nelson 3TN/3NV — المقاس n/128 بوصة', denominator: 128, k: 0.00174,
-    kBasis: 'k نمطي 0.00174 من جدول 3TN/3NV طبعة 6/23',
+    kBasis: 'k=0.00174 موثّق ضد جدول Nelson 3TN/3NV الرسمي طبعة 6/23 بانحراف متوسط 0.3%؛ وRainTek RVN إعادة تسمية تُنمذج بنفس k لا مصدر مستقل',
     source: 'https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf' },
   komet_rapid_fit: { label: 'Komet Rapid Fit — المقاس n/128 بوصة', denominator: 128, k: 0.00178,
     kBasis: 'k=0.00178 مطابق لجدول Komet الرسمي الحي وكتالوج Rif. 597 بانحراف متوسط ~2.2% و#24 محسوم؛ النشران يختلفان في #8–#13 وحارس المقاسات 10–52 يستبعد النطاق المتنازع',
@@ -207,7 +207,8 @@ function distSumInfo(len, cnt, distances) {
 /* تعريب عرض حالة البيانات وأساس القطر؛ الرموز في البيانات تبقى بيانات تقنية. */
 const STATUS_AR = { manufacturer_published: 'منشورة من المصنّع', conflicting: 'متعارضة بين المصادر',
   legacy_edition: 'طبعة قديمة', manufacturer_model: 'نموذج مصنّع', unpublished: 'غير منشورة',
-  identical_to_oem_unverified: 'مطابقة للأصلي غير مؤكدة', insufficient_data: 'بيانات غير كافية' };
+  identical_to_oem_unverified: 'مطابقة للأصلي غير مؤكدة', insufficient_data: 'بيانات غير كافية',
+  rebrand_documented: 'إعادة تسمية موثّقة' };
 const BASIS_AR = { 'cells': 'خلايا منشورة', 'range_per_deflector_at_h0.91m_only': 'مدى لكل عاكس عند ارتفاع 0.91 م فقط',
   radius_range_per_height: 'مدى نصف قطر لكل ارتفاع', 'family_range': 'مدى عائلة',
   anchors: 'نقاط ارتكاز', 'anchors_10psi_no_wind': 'نقاط ارتكاز عند 10 psi بلا ريح', 'anchor': 'نقطة ارتكاز',
@@ -223,7 +224,7 @@ const statusAr = s => STATUS_AR[s] || s;
    الظاهر: قابلة للتصميم + رابط مصدر رسمي + حالة موثقة (منشورة/نموذج مصنّع/
    متعارضة بين مصادر رسمية فتوسم بالتعارض). البيانات الكاملة تبقى في
    families.js داخليًا للبحث، والإخفاء هنا في طبقة العرض فقط. */
-const DOCUMENTED_STATUS = ['manufacturer_published', 'manufacturer_model', 'conflicting'];
+const DOCUMENTED_STATUS = ['manufacturer_published', 'manufacturer_model', 'conflicting', 'rebrand_documented'];
 const isFamilyVisible = f => !!(f && f.usable && f.source && DOCUMENTED_STATUS.includes(f.status));
 const VISIBLE_FAMILIES = FAMILIES_DATA.filter(isFamilyVisible);
 const basisAr = b => b == null ? '' : (BASIS_AR[b] || '');

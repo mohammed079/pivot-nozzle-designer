@@ -46,12 +46,12 @@
 <script src="families.js"></script>
 <script>
 (function(){
-  var STATUS={manufacturer_published:'منشورة من المصنّع',conflicting:'متعارضة بين المصادر',manufacturer_model:'نموذج مصنّع'};
+  var STATUS={manufacturer_published:'منشورة من المصنّع',conflicting:'متعارضة بين المصادر',manufacturer_model:'نموذج مصنّع',rebrand_documented:'إعادة تسمية موثّقة'};
   var BASIS={cells:'أساس قطر: خلايا منشورة',range_per_deflector_at_h0_91m_only:'أساس قطر: مدى لكل عاكس عند ارتفاع 0.91 م فقط',radius_range_per_height:'أساس قطر: مدى نصف قطر لكل ارتفاع',family_range:'أساس قطر: مدى عائلة',anchors:'أساس قطر: نقاط ارتكاز',anchors_10psi_no_wind:'أساس قطر: نقاط ارتكاز عند 10 psi بلا ريح',anchor:'أساس قطر: نقطة ارتكاز',manufacturer_model_table:'أساس قطر: جدول نموذج المصنّع',table_heights_ft:'أساس قطر: جدول بارتفاعات بالقدم',range_at_h3_66m_only:'أساس قطر: مدى عند ارتفاع 3.66 م فقط',range_per_deflector_per_clearance_only:'أساس قطر: مدى لكل عاكس ولكل خلوص فقط',deflector_height_table:'أساس قطر: جدول لكل ديفلكتور وارتفاع تركيب',radius_height_table:'أساس نصف قطر: جدول عند ارتفاعي تركيب',throw_radius_24deg_table:'أساس نصف قطر رمية: جدول زاوية 24° ومعامل 0.82 لنموذج 18° عند الطرف فقط'};
   var SYSTEM={senninger_up3:'Senninger UP3 — n/64',nelson_3tn_3nv:'Nelson 3TN/3NV — n/128',komet_rapid_fit:'Komet Rapid Fit — n/128'};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
   /* قاعدة محمد: غير الموثّق بمصدر رسمي يختفي تمامًا حتى يتوثق — نفس شرط app.js */
-  var DOCUMENTED=['manufacturer_published','manufacturer_model','conflicting'];
+  var DOCUMENTED=['manufacturer_published','manufacturer_model','conflicting','rebrand_documented'];
   var VISIBLE=FAMILIES.filter(function(x){return x.usable&&x.source&&DOCUMENTED.indexOf(x.status)>=0;});
   var tbody=document.querySelector('#famTable tbody'),count=document.getElementById('famCount');
   function ranges(x){
