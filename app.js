@@ -498,7 +498,7 @@ function materialsList(result, opts = {}) {
 }
 /* بروفايل نظام SVG: أطوال متناسبة أفقيًا، ارتفاع توضيحي. */
 function profileSVG(result) {
-  const W = 1000, H = 292, padL = 55, padR = 25, pipeY = 95, groundY = 215;
+  const W = 1000, H = 322, padL = 55, padR = 25, pipeY = 95, groundY = 215;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   let x = 0; const towers = [0]; const spans = result.spans.map((span, i) => {
@@ -510,7 +510,7 @@ function profileSVG(result) {
   const dropRows = result.rows.length <= 220 ? result.rows
     : result.rows.filter((_, i) => i % Math.ceil(result.rows.length / 220) === 0);
   const parts = [];
-  parts.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="بروفايل نظام البيفوت" xmlns="http://www.w3.org/2000/svg">');
+  parts.push('<svg direction="ltr" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="بروفايل نظام البيفوت" xmlns="http://www.w3.org/2000/svg">');
   parts.push('<line x1="' + (padL - 25) + '" y1="' + groundY + '" x2="' + (W - 10) + '" y2="' + groundY + '" stroke="#8a9a8d" stroke-width="2"/>');
   for (let gx = padL - 15; gx < W - 15; gx += 26)
     parts.push('<line x1="' + gx + '" y1="' + groundY + '" x2="' + (gx - 7) + '" y2="' + (groundY + 9) + '" stroke="#b9c6ba"/>');
@@ -529,8 +529,9 @@ function profileSVG(result) {
     const info = s.len.toFixed(1) + ' م · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '');
     const infoW = info.length * 7.2, row = (s.i % 2 === 0) ? 1 : 0;
     const infoX = Math.max(padL + infoW / 2, Math.min(W - padR - infoW / 2, mid));
-    parts.push('<line x1="' + mid + '" y1="' + (pipeY + 6) + '" x2="' + infoX + '" y2="' + (pipeY + 18 + row * 18) + '" stroke="#c3d2c5"/>');
-    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (pipeY + 30 + row * 18) + '" text-anchor="middle" font-size="13" fill="#1b2a1f">' + info + '</text>');
+    // شريط صافي أسفل خط البعد وتسميات الأبراج، بعيدًا عن خطوط الدروبات
+    parts.push('<line x1="' + mid + '" y1="' + (groundY + 23) + '" x2="' + infoX + '" y2="' + (groundY + 52 + row * 20) + '" stroke="#c3d2c5"/>');
+    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (groundY + 66 + row * 20) + '" text-anchor="middle" font-size="13" fill="#1b2a1f">' + info + '</text>');
     // بعد البحر
     const dy = groundY + 18;
     parts.push('<line x1="' + X(s.x0) + '" y1="' + dy + '" x2="' + X(s.x1) + '" y2="' + dy + '" stroke="#5c6d60"/>');
@@ -558,7 +559,7 @@ function profileSVG(result) {
    مخرج شاذ واحد (كأول مخرج بأصغر مقاس) المدى فيبدو الشريط لونًا موحدًا؛
    القيم خارج المقياس تُشبَع لونيًا وتظهر قيمتها الفعلية في التلميح والملخص. */
 function rateStripSVG(result) {
-  const W = 1000, H = 168, padL = 55, padR = 25, y0 = 52, h = 44;
+  const W = 1000, H = 192, padL = 55, padR = 25, y0 = 52, h = 44;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   const rates = result.rows.map(r => {
@@ -572,7 +573,7 @@ function rateStripSVG(result) {
   const actualLo = Math.min(...liveRates), actualHi = Math.max(...liveRates);
   const color = v => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
     return 'hsl(' + (210 - t * 210).toFixed(0) + ' 75% ' + (72 - t * 30).toFixed(0) + '%)'; };
-  const parts = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="شريط معدل الإضافة على طول الجهاز" xmlns="http://www.w3.org/2000/svg">'];
+  const parts = ['<svg direction="ltr" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="شريط معدل الإضافة على طول الجهاز" xmlns="http://www.w3.org/2000/svg">'];
   parts.push('<text x="' + padL + '" y="20" font-size="15" font-weight="bold" fill="#14532d">معدل الإضافة الموضعي (مم/ساعة) على طول الجهاز</text>');
   parts.push('<text x="' + padL + '" y="40" font-size="12.5" fill="#5c6d60">المستهدف المنتظم ' + target.toFixed(3) +
     ' مم/ساعة — مقياس اللون ±30% حوله، والفعلي ' + actualLo.toFixed(3) + '–' + actualHi.toFixed(3) + ' مم/ساعة</text>');
@@ -594,12 +595,15 @@ function rateStripSVG(result) {
   parts.push('<text x="' + (gx + 120) + '" y="34" text-anchor="middle" font-size="12" fill="#1b2a1f">' + target.toFixed(3) + '</text>');
   parts.push('<text x="' + (gx + 240) + '" y="34" text-anchor="end" font-size="12" fill="#1b2a1f">' + hi.toFixed(3) + ' مم/ساعة</text>');
   // محور مسافة كامل العنوان بعلامات كل 50 أو 100 م
-  const step = result.L > 250 ? 100 : 50, axisY = H - 22;
+  const step = result.L > 250 ? 100 : 50, axisY = H - 56;
   for (let d = 0; d <= result.L + 0.01; d += step) {
-    parts.push('<line x1="' + X(Math.min(d, result.L)) + '" y1="' + axisY + '" x2="' + X(Math.min(d, result.L)) + '" y2="' + (axisY + 5) + '" stroke="#5c6d60"/>');
-    parts.push('<text x="' + X(Math.min(d, result.L)) + '" y="' + (axisY + 18) + '" text-anchor="middle" font-size="11.5" fill="#5c6d60">' + Math.min(d, result.L).toFixed(0) + '</text>');
+    const dd = Math.min(d, result.L);
+    const anchor = dd === 0 ? 'start' : dd >= result.L ? 'end' : 'middle';
+    parts.push('<line x1="' + X(dd) + '" y1="' + axisY + '" x2="' + X(dd) + '" y2="' + (axisY + 5) + '" stroke="#5c6d60"/>');
+    parts.push('<text x="' + X(dd) + '" y="' + (axisY + 19) + '" text-anchor="' + anchor + '" font-size="11.5" fill="#5c6d60">' + dd.toFixed(0) + '</text>');
   }
-  parts.push('<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 2) + '" text-anchor="middle" font-size="12.5" fill="#5c6d60">المسافة من المركز (م)</text>');
+  // عنوان المحور كامل أسفل أرقام التدريج بلا تداخل ولا قص
+  parts.push('<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="13" font-weight="bold" fill="#5c6d60">المسافة من المركز (م)</text>');
   parts.push('</svg>');
   return parts.join('\n');
 }
@@ -627,7 +631,8 @@ function reportMeta(meta = {}) {
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const famSel = $('family'), sysSel = $('system');
-  const f2 = (v, d = 2) => v == null || !isFinite(v) ? '—' : v.toFixed(d);
+  /* كل قيمة رقمية معزولة LTR حتى لا تنفصل الإشارة السالبة عن الرقم في سياق RTL */
+  const f2 = (v, d = 2) => v == null || !isFinite(v) ? '—' : '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
   function fillFamilies() {
     famSel.innerHTML = FAMILIES_DATA.map(f =>
       `<option value="${f.id}">${f.brand} — ${f.name}${f.usable ? '' : ' (غير قابلة للتصميم)'}</option>`).join('');
@@ -670,7 +675,7 @@ if (typeof document !== 'undefined') {
         `<div class="cards">
           <div class="card"><b>${f2(ms.lengthM,1)} م</b><span>طول الجهاز — ${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''}، ${input.spans.length} بحور</span></div>
           <div class="card"><b>${f2(ms.baseBar)} بار</b><span>ضغط قاعدة لازم (احتكاك ${f2(ms.frictionBar)} بار)</span></div>
-          <div class="card"><b>${f2(ms.forwardM3h,1)} م³/ساعة</b><span>مجموع الباقة أمامي (${ms.forwardDiffPct >= 0 ? '+' : ''}${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
+          <div class="card"><b>${f2(ms.forwardM3h,1)} م³/ساعة</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
           <div class="card"><b>${f2(ms.endPipeBar)} بار</b><span>ضغط نهاية أنبوب فعلي — فوهة ${f2(ms.endNozzleBar)} بار</span></div>
           <div class="card"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل (مستمر ${f2(ms.avgCont)})</span></div>
           <div class="card"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي عند تشغيل 24 ساعة</span></div>
@@ -686,7 +691,7 @@ if (typeof document !== 'undefined') {
 
       const sr = spanReport(r);
       $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة ها</th><th>مطلوب م³/ساعة</th><th>فعلي م³/ساعة</th><th>انحراف %</th><th>فقد تراكمي بار</th><th>معدل متوسط مم/س</th><th>أقسام البحر ١–٥ مم/س</th></tr></thead><tbody>' +
-        sr.map(s => `<tr><td>${s.span}</td><td>${f2(s.lengthM,1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${s.sprinklerSpacingM == null ? '—' : f2(s.sprinklerSpacingM)}</td><td>${s.firstSprinklerOffsetM == null ? '—' : f2(s.firstSprinklerOffsetM,1)}</td><td>${f2(s.areaHa,3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H,2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H,2)}</td><td>${s.deviationPct >= 0 ? '+' : ''}${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR,3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => f2(v,1)).join(' · ')}</td></tr>`).join('') +
+        sr.map(s => `<tr><td>${s.span}</td><td>${f2(s.lengthM,1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${s.sprinklerSpacingM == null ? '—' : f2(s.sprinklerSpacingM)}</td><td>${s.firstSprinklerOffsetM == null ? '—' : f2(s.firstSprinklerOffsetM,1)}</td><td>${f2(s.areaHa,3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H,2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H,2)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR,3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => f2(v,1)).join(' · ')}</td></tr>`).join('') +
         `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.lengthM,0),1)}</b></td><td><b>${sr.reduce((a,s)=>a+s.pipeOutlets,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.plugs,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.sprinklers,0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a,s)=>a+s.areaHa,0),3)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qRequiredGpm,0) * GPM_TO_M3H,1)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qActualGpm,0) * GPM_TO_M3H,1)}</b></td><td colspan="4"></td></tr>` +
         '</tbody></table>';
 
