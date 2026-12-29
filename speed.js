@@ -98,15 +98,27 @@ if (typeof document !== 'undefined') {
       const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start });
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
       const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
+      const wasOpen = !!(box.querySelector && box.querySelector('details.more-details') &&
+        box.querySelector('details.more-details').open);
+      const pctCell = r => `<td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td>`;
+      /* الأساسي ظاهر: جدول السرعات وأزمنتها فقط.
+         الثانوي (كمية مياه الدورة وساعة الانتهاء وأساس الحساب) تحت «تفاصيل أكتر». */
       box.innerHTML = '<table><thead><tr><th>نسبة السرعة %</th><th>زمن الدورة (ساعة)</th>' +
-        (flow == null ? '' : '<th>كمية مياه الدورة (' + waterUnit + ')</th>') +
-        (start == null ? '' : '<th>ساعة الانتهاء</th>') +
         '</tr></thead><tbody>' +
-        st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}><td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td><td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td>` +
-          (flow == null ? '' : `<td data-label="كمية مياه الدورة (${waterUnit})">${num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>`) +
-          (start == null ? '' : `<td data-label="ساعة الانتهاء"><bdi dir="ltr" class="num">${r.endClock}</bdi> (${dayLabel(r.endDayOffset)})</td>`) +
-          '</tr>').join('') +
-        '</tbody></table><p class="note">' + st.basis + '.</p>';
+        st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}<td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td></tr>`).join('') +
+        '</tbody></table>' +
+        '<details class="more-details"' + (wasOpen ? ' open' : '') + '><summary>تفاصيل أكتر</summary>' +
+        (flow == null && start == null ? '' :
+          '<div class="tablewrap"><table><thead><tr><th>نسبة السرعة %</th>' +
+          (flow == null ? '' : '<th>كمية مياه الدورة (' + waterUnit + ')</th>') +
+          (start == null ? '' : '<th>ساعة الانتهاء</th>') +
+          '</tr></thead><tbody>' +
+          st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}` +
+            (flow == null ? '' : `<td data-label="كمية مياه الدورة (${waterUnit})">${num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>`) +
+            (start == null ? '' : `<td data-label="ساعة الانتهاء"><bdi dir="ltr" class="num">${r.endClock}</bdi> (${dayLabel(r.endDayOffset)})</td>`) +
+            '</tr>').join('') +
+          '</tbody></table></div>') +
+        '<p class="note">' + st.basis + '.</p></details>';
     } catch (e) {
       if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
       box.innerHTML = '<p class="note">' + e.message + '</p>';
