@@ -367,10 +367,10 @@ const FAMILIES = [
     "covers": "تصرف 45 مقاسًا #8–#52 عند 0.41/0.69/1.03/1.38 بار"
    },
    {
-    "label": "Catalog Komet Pivot Sprinkler EN_ES_A4 — Rif. 387",
-    "url": "https://www.watersupply.co.nz/wp-content/uploads/2023/11/Komet-Precision-Twister-KPT.pdf",
-    "edition": "Komet Austria، PDF 2023-11-17",
-    "covers": "جدول تصرف KPT الموثق بالطبعة"
+    "label": "Catalog Komet Pivot Products EN_ES A4 — Rif. 597 (قسم Rapid Fit/KPT)",
+    "url": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf",
+    "edition": "Rif. 597 — مرجع Komet الواحد محل Rif. 249/251/387",
+    "covers": "جداول Komet كلها في ملف واحد: Rapid Fit وKPT وKPS وKPW بأقسامها الداخلية"
    },
    {
     "label": "كتيب KPT — Rif. 504",
@@ -404,6 +404,75 @@ const FAMILIES = [
   "diameterBasis": "table_heights_ft",
   "diameterNull": "الخلايا غير مستخرجة في نقاط الحفظ",
   "source": "https://a.storyblok.com/f/290953902895530/cc5a19a36b/brochure-komet-kpt-peak-us-rif-509.pdf"
+ },
+ {
+  "id": "komet.kps",
+  "brand": "Komet",
+  "name": "KPS 360 (Precision Spray)",
+  "system": "komet_rapid_fit",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   10,
+   52
+  ],
+  "spacingMaxM": 3.4,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "deflector_height_table",
+  "diameterNull": null,
+  "source": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf",
+  "sources": [
+   {
+    "label": "Catalog Komet Pivot Products EN_ES A4 — Rif. 597 (قسم KPS)",
+    "url": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf",
+    "edition": "Rif. 597، قسم KPS ص2 وما بعدها — مرجع Komet الواحد محل Rif. 249/251/387",
+    "covers": "KPS مبني على نظام فوهات Rapid Fit؛ قطر رمية وارتفاع ساق لكل ديفلكتور وارتفاع تركيب 0.9/1.8/2.7 م وضغط حتى 1.38 بار، مقاسات #8–#52؛ موديلات LESA وLEPA"
+   },
+   {
+    "label": "جدول التصرف الرسمي الحي — Rapid Fit Nozzles",
+    "url": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles",
+    "edition": "صفحة المصنّع الحية (بلا رقم طبعة)",
+    "covers": "تصرف KPS لكل مقاس = جدول Rapid Fit نفسه، ويخدم KPT وKPS وKPT Peak بجدول واحد"
+   }
+  ],
+  "docNotes": [
+   "تصرف KPS لكل مقاس هو جدول Rapid Fit نفسه (منصوص في صفحة المنتج وRif. 597 ص2)؛ جدول واحد يخدم KPT وKPS وKPT Peak، وحارس المقاسات 10–52 يستبعد #8–#13 المتنازع كما في KPT",
+   "KPS 360 مقيّم حتى 2.1 بار لكن جداول قطر الرمية/ارتفاع الساق (D/S) تقف عند 1.38 بار؛ تصاميم KPS هنا مقفولة عند 1.38 بار (20 psi) حيث تنتهي الجداول المنشورة، وما فوقها لا يُستقرأ إلا بنموذج حاسبة Komet الرسمية موسومًا «نموذج الشركة»",
+   "جداول LESA في Rif. 512 وLEPA في Rif. 510 (لا روابط منفصلة موثقة هنا؛ موديلاتهما في قسم KPS من Rif. 597)"
+  ]
+ },
+ {
+  "id": "komet.kpw",
+  "brand": "Komet",
+  "name": "KPW (Precision Wave) — نهاية نظام",
+  "system": "komet_rapid_fit",
+  "psi": [
+   14.5,
+   58
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "radius_height_table",
+  "diameterNull": null,
+  "source": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf",
+  "endOfSystem": true,
+  "sources": [
+   {
+    "label": "Catalog Komet Pivot Products EN_ES A4 — Rif. 597 (قسم KPW)",
+    "url": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf",
+    "edition": "Rif. 597، قسم KPW — مرجع Komet الواحد محل Rif. 249/251/387",
+    "covers": "KPW منشور بالكامل: فوهات 10–18 مم، ضغط 1–4 بار، تصرف 4.0–25.7 م³/ساعة، جداول نصف قطر رمية عند ارتفاعي تركيب 4 م و1.85 م وكل الضغوط، head-up (أبيض) وhead-down (أصفر)"
+   }
+  ],
+  "docNotes": [
+   "KPW جهاز توزيع لنهاية النظام، فوهاته بالمليمتر 10–18 مم لا بمقاسات Rapid Fit ‏n/128، فلا يُحجَّم كباقة مخارج هنا؛ توثيقه للاختيار عند الطرف من جداول Rif. 597",
+   "لا null في KPW: جداول نصف القطر والتصرف منشورة عند ارتفاعين وكل الضغوط 1–4 بار للوضعين head-up وhead-down"
+  ]
  },
  {
   "id": "komet.kpt_pc180",

@@ -15,7 +15,7 @@ const SYSTEMS = {
     kBasis: 'k نمطي 0.00174 من جدول 3TN/3NV طبعة 6/23',
     source: 'https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf' },
   komet_rapid_fit: { label: 'Komet Rapid Fit — المقاس n/128 بوصة', denominator: 128, k: 0.00178,
-    kBasis: 'k=0.00178 مطابق لجدول Komet الرسمي الحي وكتالوج Rif. 387 بانحراف متوسط ~2.2% و#24 محسوم؛ النشران يختلفان في #8–#13 وحارس المقاسات 10–52 يستبعد النطاق المتنازع',
+    kBasis: 'k=0.00178 مطابق لجدول Komet الرسمي الحي وكتالوج Rif. 597 بانحراف متوسط ~2.2% و#24 محسوم؛ النشران يختلفان في #8–#13 وحارس المقاسات 10–52 يستبعد النطاق المتنازع',
     source: 'https://www.kometirrigation.com/en/products/rapid-fit-nozzles' },
 };
 
@@ -214,7 +214,8 @@ const BASIS_AR = { 'cells': 'خلايا منشورة', 'range_per_deflector_at_h
   manufacturer_model_table: 'جدول نموذج المصنّع', 'table_heights_ft': 'جدول بارتفاعات بالقدم',
   'range_at_h3.66m_only': 'مدى عند ارتفاع 3.66 م فقط',
   'cells_at_h4m_legacy_generation_only': 'خلايا عند ارتفاع 4 م لجيل قديم فقط',
-  range_per_deflector_per_clearance_only: 'مدى لكل عاكس ولكل خلوص فقط' };
+  range_per_deflector_per_clearance_only: 'مدى لكل عاكس ولكل خلوص فقط',
+  deflector_height_table: 'جدول لكل ديفلكتور وارتفاع تركيب', radius_height_table: 'جدول نصف قطر عند ارتفاعي تركيب' };
 const statusAr = s => STATUS_AR[s] || s;
 /* قاعدة محمد: العائلة/المقاس غير الموثّق بمصدر رسمي أو قياس حاسم يختفي من
    الاختيار والعرض تمامًا، لا رمادي ولا موسوم، حتى يتوثق فيظهر قابلًا للتصميم.
@@ -378,6 +379,8 @@ function design(input) {
     if (bad.length) warnings.push({ code: 'FAMILY_SIZE',
       text: bad.length + ' مخرجًا بمقاس خارج مدى ' + family.name + ' المنشور #' + family.nozzle.join('–#') + '.' });
   }
+  if (family && family.endOfSystem) warnings.push({ code: 'END_OF_SYSTEM_DEVICE',
+    text: family.name + ' جهاز نهاية نظام بفوهات مليمتر، لا يُحجَّم كباقة مخارج؛ اختره عند الطرف من جداول المصنّع المرتبطة.' });
   if (family && family.diameterBasis) warnings.push({ code: 'DIAMETER_NULL',
     text: 'قطر ابتلال ' + family.name + ' لا يُحسب هنا (لا نشر خلايا جداول): أساسه الموثّق ' +
       basisAr(family.diameterBasis) + '؛ الحاسم وثيقة المصنّع المرتبطة أو قياس عينة، بلا استقراء' });
@@ -1168,6 +1171,7 @@ if (typeof document !== 'undefined') {
   }
   const WARN_DECISIVE = {
     FAMILY_NOT_DESIGNABLE: 'جدول أداء منشور صالح من مصنّع العائلة نفسها',
+    END_OF_SYSTEM_DEVICE: 'جداول Rif. 597 قسم KPW لاختيار فوهة الطرف بالمليمتر',
     BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
     SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
