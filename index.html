@@ -21,141 +21,150 @@
 <body>
 <header class="hero">
   <h1>مصمم فواني السنتر بيفوت</h1>
-  <p>تصميم باقة فواني لأي جهاز بالمعادلات وحراس الكتالوجات — بروفايل نظام، هيدروليكا لكل بحر،
-  معدل إضافة، جدول ماء وتوقيت، شيت تركيب مخرجًا بمخرج وقائمة مواد.
-  غير المنشور <b>null</b> موسوم بلا استقراء، ولا جداول مصنّع كاملة هنا.</p>
+  <p class="hero-line">تصميم باقة فواني لأي جهاز بالمعادلات، مع شيت تركيب وقائمة مواد.</p>
+  <details class="about"><summary>عن الأداة</summary>
+    <p>بروفايل نظام، هيدروليكا لكل بحر، معدل إضافة، جدول ماء وتوقيت، شيت تركيب مخرجًا بمخرج وقائمة مواد.
+    البحر هو المسافة التي يحملها البرج، فعدد البحور بعدد الأبراج.
+    غير المنشور يظهر «غير منشور» موسومًا بلا استقراء، ولا جداول مصنّع كاملة هنا.</p>
+  </details>
 </header>
 
 <main>
 <section class="panel inputs">
-  <h2><span class="step">٠</span> بيانات التقرير (اختيارية)</h2>
-  <div class="grid">
-    <label>اسم المشروع <input id="metaProject" type="text" placeholder="اختياري"></label>
-    <label>العميل <input id="metaClient" type="text" placeholder="اختياري"></label>
-    <label>المزرعة <input id="metaFarm" type="text" placeholder="اختياري"></label>
-    <label>الموقع <input id="metaLocation" type="text" placeholder="اختياري"></label>
+  <div class="units-row">
+    <span class="units-label">الوحدات</span>
+    <div class="seg" role="group" aria-label="تبديل الوحدات">
+      <button type="button" id="unitMetric" class="seg-btn on">متري</button>
+      <button type="button" id="unitImperial" class="seg-btn">GPM / psi</button>
+    </div>
   </div>
-  <p class="note">تظهر في ترويسة التقرير المطبوع فقط إن مُلئت.</p>
 
-  <h2><span class="step">١</span> مدخلات النظام</h2>
+  <details class="meta-fold">
+    <summary><span class="step">0</span> بيانات التقرير (اختيارية)</summary>
+    <div class="grid">
+      <div class="field"><label for="metaProject">اسم المشروع</label><input id="metaProject" type="text" placeholder="اختياري"></div>
+      <div class="field"><label for="metaClient">العميل</label><input id="metaClient" type="text" placeholder="اختياري"></div>
+      <div class="field"><label for="metaFarm">المزرعة</label><input id="metaFarm" type="text" placeholder="اختياري"></div>
+      <div class="field"><label for="metaLocation">الموقع</label><input id="metaLocation" type="text" placeholder="اختياري"></div>
+    </div>
+    <p class="note">تظهر في ترويسة التقرير المطبوع فقط إن مُلئت.</p>
+  </details>
+
+  <h2><span class="step">1</span> مدخلات النظام</h2>
   <div class="grid">
-    <label>التصرف الثابت GPM <input id="Q" type="number" value="1000" min="1" step="any"></label>
-    <label>القطر الداخلي للأنبوب مم <input id="IDmm" type="number" value="150" min="10" step="any"></label>
-    <label>معامل Hazen-Williams ‏C <input id="C" type="number" value="150" min="50" step="any"></label>
-    <label>طول الدروب م <input id="dropM" type="number" value="1.8" min="0" step="0.05"></label>
-    <label>ضغط النهاية psi <input id="endP" type="number" value="15" min="1" step="any"></label>
-    <label>أساس ضغط النهاية
+    <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="number" value="227.125" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
+    <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="number" value="150" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
+    <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="number" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
+    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="number" value="1.8" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
+    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="number" value="1.034" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
+    <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
       <select id="endBasis">
         <option value="pipe" selected>أنبوب عند آخر مخرج</option>
         <option value="nozzle">فوهة آخر مخرج</option>
-      </select></label>
+      </select><small>الأنبوب هو أساس شيتات التصميم المعتاد.</small></div>
   </div>
 
-  <h2><span class="step">٢</span> البحور</h2>
-  <label class="wide">سطر لكل بحر: طول×عدد مواضع أنبوب (مثال عام محايد — أدخل فعليات جهازك).
-    نمط سدادات اختياري بعد البحر: <span dir="ltr">63.4x42 plug:1-8+alt offset:12.8</span>
-    أي سد أول 8 مواضع ثم سد بالتناوب، وأول رشاش على بعد 12.8 م من بداية البحر؛
-    و<span dir="ltr">plug:alt:1-22</span> تناوب داخل مدى، و<span dir="ltr">plug:even</span> سد المواضع الزوجية.
-    العدد مواضع أنبوب لا رشاشات، وتباعد الرشاشات يُحسب من مواضعها الفعلية لا طول÷عدد.
-    <textarea id="spans" rows="6" dir="ltr">50x25
+  <h2><span class="step">2</span> البحور — كل بحر مسافة برج</h2>
+  <p class="note">البحر هو المسافة التي يحملها البرج، فبحر 1 يحمله برج 1 وهكذا.
+  لكل بحر مربع بخاخات: الطول والعدد والمسافة بين البخاخات محسوبة تلقائيًا،
+  وزر «مسافات غير متساوية» لخانات يدوية، والسدادات تُحدد باللمس على أرقام المواضع.</p>
+  <div id="spanBoxes"></div>
+  <p class="err" id="err-spans" hidden></p>
+  <div class="span-tools">
+    <button type="button" id="addSpan" class="ghost">+ إضافة بحر (برج)</button>
+    <button type="button" id="removeSpan" class="ghost">− حذف آخر بحر</button>
+  </div>
+  <details class="recipe-fold">
+    <summary>وصفة نصية متقدمة (اختياري)</summary>
+    <div class="field">
+      <label for="spans">سطر لكل بحر: طول×عدد مواضع أنبوب</label>
+      <div class="chips">
+        <button type="button" class="chip-btn" data-recipe="50×25">50×25</button>
+        <button type="button" class="chip-btn" data-recipe="63.4x42 plug:1-8+alt offset:12.8">سدادات وتناوب</button>
+        <button type="button" class="chip-btn" data-recipe="50x3 dist:10,15,25">مسافات غير متساوية</button>
+      </div>
+      <textarea id="spans" rows="6" dir="ltr">50x25
 50x25
 50x25
 50x25
 50x25
-50x25</textarea></label>
-  <label class="wide">علامات مخارج خاصة (اختياري) — مثال: <span dir="ltr">25:pc, 75:plug, 150:dual</span>
-    <input id="marks" type="text" dir="ltr" placeholder="25:pc, 75:plug, 150:dual"></label>
+50x25</textarea>
+      <small>نمط سدادات بعد البحر مثل <span dir="ltr">plug:1-8+alt</span> و<span dir="ltr">offset:12.8</span> لبعد أول رشاش.
+      العدد مواضع أنبوب لا رشاشات، والأرقام العربية وعلامة × مقبولة، والتحليل يظهر مباشرة تحت الحقل.</small>
+      <p class="recipe-live" id="recipeLive" aria-live="polite"></p>
+      <p class="err" id="err-recipe" hidden></p>
+      <button type="button" id="applyRecipe" class="ghost">تطبيق الوصفة على مربعات البحور</button>
+    </div>
+  </details>
+  <div class="field">
+    <label for="marks">علامات مخارج خاصة (اختياري)</label>
+    <input id="marks" type="text" dir="ltr" placeholder="25:pc, 75:plug, 150:dual">
+    <small>جزئي الدائرة pc، وسدادة plug، ومزدوج dual برقم المخرج.</small>
+    <p class="err" id="err-marks" hidden></p>
+  </div>
 
-  <h2><span class="step">٣</span> الرشاش والمنظم</h2>
+  <h2><span class="step">3</span> الرشاش والمنظم</h2>
   <div class="grid">
-    <label>نظام المقاس
+    <div class="field"><label for="system">نظام المقاس</label>
       <select id="system">
         <option value="senninger_up3" selected>Senninger UP3 — n/64</option>
         <option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option>
         <option value="komet_rapid_fit">Komet Rapid Fit — n/128</option>
-      </select></label>
-    <label>عائلة الرشاش <select id="family"></select></label>
-    <label class="check"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا (إلغاؤه يفعّل بوابة SIZE_SYSTEM_MISMATCH)</label>
-    <label>أصغر مقاس بداية <input id="minSize" type="number" value="5" min="1" step="1"></label>
-    <label>تشكيل التوزيع % (نقص أولى وزيادة آخر، المجموع ثابت) <input id="shape" type="number" value="0" min="0" max="30" step="1"></label>
-    <label>ضبط منظم psi (اختياري، يُفترض لكل رشاش) <input id="regSet" type="number" placeholder="مثال 6" min="0" step="any">
-    <small>إدخاله يفعّل وضع المنظم: التحجيم عند ضغط الضبط الثابت، وفحص دخول كل مخرج ≥ ضبط+5 على أساس
-    <b>ضغط الأنبوب + عمود النزول</b>، مع عرض هامش الأنبوب وحده منفصلًا للمقارنة؛ اتركه فارغًا للتحجيم بضغط الفوهة المتغير.</small></label>
-    <label>ارتفاع الأنبوب عن الأرض م (اختياري لحساب الدروبات) <input id="pipeH" type="number" placeholder="مثال 3.6" min="0" step="0.1"></label>
-    <label>خلوص الفوهة فوق الأرض م (اختياري) <input id="clearance" type="number" placeholder="مثال 1.8" min="0" step="0.1"></label>
+      </select></div>
+    <div class="field field-wide"><label for="family">عائلة الرشاش</label><select id="family"></select></div>
+    <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
+      <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
+    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="number" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
+    <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="number" value="0" min="0" max="30" step="1">
+      <small>نقص في البحور الأولى وزيادة في الأخيرة والمجموع ثابت.</small><p class="err" id="err-shape" hidden></p></div>
+    <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="number" placeholder="مثال 0.41" min="0" step="any">
+      <small>إدخاله يفعّل وضع المنظم لكل رشاش: تحجيم عند ضغط الضبط الثابت وفحص دخول كل مخرج.</small>
+      <p class="err" id="err-regSet" hidden></p></div>
+    <div class="field"><label for="pipeH">ارتفاع الأنبوب عن الأرض (م، اختياري)</label><input id="pipeH" type="number" placeholder="مثال 3.6" min="0" step="0.1">
+      <small>لحساب أطوال الدروبات في قائمة المواد.</small></div>
+    <div class="field"><label for="clearance">خلوص الفوهة فوق الأرض (م، اختياري)</label><input id="clearance" type="number" placeholder="مثال 1.8" min="0" step="0.1"></div>
   </div>
 
-  <h2><span class="step">٤</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>
+  <h2><span class="step">4</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>
   <div class="grid">
-    <label>زمن لفة كاملة عند مؤقت 100% — ساعة <input id="revH100" type="number" value="12" min="0.1" step="0.1"></label>
-    <label>مسافة البرج الأخير من المركز م (فارغ = طول الجهاز) <input id="lastTowerR" type="number" placeholder="تلقائي" min="1" step="any"></label>
+    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="number" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
+    <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="number" placeholder="فارغ = طول الجهاز" min="1" step="any"></div>
   </div>
 
-  <div class="actions">
-    <button id="calc" type="button">احسب</button>
-    <button id="csv" type="button" class="ghost">تصدير CSV</button>
-    <button id="print" type="button" class="ghost">طباعة التقرير A4</button>
-  </div>
   <p class="note">المثال الافتراضي عام محايد للتجربة فقط — أدخل فعليات جهازك (بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة) قبل أي شراء.
-  ترتيب التثبيت مخرجًا بمخرج من المركز للخارج، وطابِق رقم اللوحة عند كل مخرج؛ الانتظامية CU وحدها لا تكشف خطأ موضع مفرد.</p>
+  ترتيب التثبيت مخرجًا بمخرج من المركز للخارج، وطابِق رقم اللوحة عند كل مخرج.</p>
 </section>
 
 <div class="print-head">مصمم فواني السنتر بيفوت — تقرير تصميم باقة فواني<div id="printMeta" class="print-meta"></div><div id="printDate" class="print-date"></div></div>
-
-<section class="panel assumptions">
-  <h2>افتراضات وحدود</h2>
-  <ul>
-    <li>كفاءة تطبيق <b>100% نظرية</b> — لا فقد رياح ولا تبخر ولا جريان سطحي محسوب.</li>
-    <li><b>ريح صفر</b> وظروف مثالية: أرض مستوية بلا فرق منسوب، ومحصول لا يعيق التوزيع، ما لم تُدخل فعليات غير ذلك.</li>
-    <li>فقد خرطوم الدروب والوصلات <b>غير محسوب</b> (لا منحنى مصنّع منشور له)؛ رأس الدروب الاستاتيكي محسوب صراحة من طوله المدخل.</li>
-    <li>وضع المنظم عند إدخال ضبطه: التحجيم عند ضغط الضبط الثابت وحارس الدخول <b>ضبط+5 psi</b> لكل مخرج على أساس
-    <b>ضغط الأنبوب عند المخرج + عمود النزول</b> (طول الدروب × 1.42233 psi/م)؛ يعرض التقرير هامش الدخول بهذا الأساس
-    وهامش الأنبوب وحده منفصلًا للمقارنة حتى لا يلتبسا. فقد المنظم نفسه <b>غير محسوب منحنى</b> (لا منحنى فقد منشور)،
-    والمخرج الجائع تصرفه تقدير محافظ عند دخوله − 5 psi لا قيمة مصنّع.</li>
-    <li>بحر بتباعد أكثر من <b>2.5× وسيط تباعد الجهاز</b> بنيته غير مؤكدة: يعرض التصميم موسومًا و<b>تُحجب قائمة الشراء</b>
-    حتى يثبت تعريف البحر وعدد مخارجه من الملف أو الميدان.</li>
-    <li>قطر الابتلال <b>null</b> ما لم ينشره المصنّع للعائلة والمقاس والضغط وارتفاع التركيب — حاسمه وثيقة المصنّع أو قياس عينة، ولا استقراء.</li>
-    <li>الشدة اللحظية <b>null</b> تبعًا لقطر الابتلال — حاسمها قطر ابتلال منشور أو مقاس؛ معدل الإضافة المعروض متوسط عمق على مساحة الحلقة لا شدة لحظية.</li>
-    <li>هندسة السدادات: عدد كل بحر <b>مواضع أنبوب</b>، والسدادات بنمطها المعلن مواضع بلا رشاش؛
-    خطوة المخرج طول البحر ÷ مواضعه، و<b>تباعد الرشاشات</b> مسافة فعلية بين رشاشين متتاليين،
-    وحدود حلقة كل رشاش من منتصفات مسافات الرشاشات — فبحر مسدود البداية لا يطلق تحذير تباعد كاذبًا.</li>
-    <li>المقاس الكامل أقرب كامل للمستمر برتابة مشروطة بالطلب: لا نزول ما دام التصرف المطلوب لا يقل عن سابقه،
-    فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
-    <li>طول الجهاز المدخل هو نصف قطر الري: مساحة ما بعد آخر رشاش حتى نهاية الطول محسوبة على حلقته،
-    فإذا كان آخر جزء غير مزروع لا تدخله في الطول. بتباعد منتظم عرض حلقة آخر رشاش = التباعد نفسه بلا مضاعفة.</li>
-    <li>كل قيمة <b>null</b> في هذا التقرير موسومة بسببها وقياسها أو مصدرها الحاسم، ولا تُستبدل برقم مخترع.</li>
-    <li>النتائج نظرية بالمعادلات على المدخلات المعروضة — تحقق بقياسات ميدانية (ضغوط وتصرف وتباعد فعلي) قبل الشراء والتركيب.</li>
-  </ul>
-</section>
+<div id="errorBanner" class="error-banner" hidden></div>
 
 <section class="panel" id="summary" aria-live="polite"></section>
 
 <section class="panel profile-panel">
-  <h2>بروفايل النظام</h2>
+  <h2>بروفايل النظام — البحر مسافة البرج</h2>
   <div id="profile" class="drawing"></div>
-  <p class="note">رسم متناسب الأطوال أفقيًا؛ ارتفاع الأبراج والدروبات توضيحي لا بمقياس رأسي.</p>
+  <p class="note">كل بحر هو المسافة التي يحملها برجه، والرسم متناسب الأطوال أفقيًا وارتفاع الأبراج والدروبات توضيحي.</p>
 </section>
 
 <section class="panel hydraulics">
   <h2>هيدروليكا ومعدل إضافة لكل بحر</h2>
   <div id="rateStrip" class="drawing"></div>
-  <p class="note">معدل الإضافة الموضعي هنا = التصرف الفعلي ÷ مساحة حلقة المخرج (مم/ساعة) — متوسط عمق،
-  لا شدة لحظية؛ الشدة اللحظية تحتاج قطر ابتلال منشورًا للعائلة والارتفاع وهي null بدونه.</p>
+  <p class="note">معدل الإضافة الموضعي = التصرف الفعلي ÷ مساحة حلقة المخرج (مم/ساعة)، وهو متوسط عمق لا شدة لحظية.
+  الشدة اللحظية تحتاج قطر ابتلال منشورًا للعائلة والارتفاع وهي غير منشورة بدونه.</p>
   <div id="spanTable" class="tablewrap"></div>
+  <div id="spanCards" class="span-cards"></div>
 </section>
 
 <section class="panel timing-panel">
   <h2>جدول الماء والتوقيت</h2>
   <div id="timing" class="tablewrap"></div>
-  <p class="note">قيم نظرية على افتراضات الخطوة ٤ المعلنة (زمن لفة 100% وموضع البرج الأخير)،
-  بلا انزلاق عجلات ولا فقد رياح/تبخر — تحقق بقياس لفة كاملة فعليًا.</p>
+  <p class="note">قيم نظرية على افتراضات الخطوة 4 المعلنة، بلا انزلاق عجلات ولا فقد رياح وتبخر.</p>
 </section>
 
 <section class="panel sheetwrap">
   <h2>شيت التركيب — مخرجًا بمخرج</h2>
   <p class="note">لون المقاس مقياس لوني توضيحي حسب قطر الفتحة، لا لون مصنّع — طابِق رقم المقاس المطبوع على الفوهة.
-  ضغط الرشاش = ضبط المنظم للمخارج سليمة الدخول، وتقدير عند الضغط المتاح للمخارج الجائعة، وإلا ضغط الفوهة المتغير.
-  هامش المنظم في الشيت هامشان موسومان: دخول (أنبوب + عمود نزول، وهو الحاكم) وأنبوب وحده للمقارنة.</p>
+  هامش المنظم هامشان موسومان: دخول (أنبوب + عمود نزول، وهو الحاكم) وأنبوب وحده للمقارنة.</p>
   <div id="sheet"></div>
 </section>
 
@@ -163,14 +172,45 @@
   <h2>قائمة المواد</h2>
   <div id="materials" class="tablewrap"></div>
 </section>
+
+<details class="panel assumptions">
+  <summary><h2>افتراضات وحدود</h2></summary>
+  <p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p>
+  <ul>
+    <li>كفاءة تطبيق <b>100% نظرية</b> — لا فقد رياح ولا تبخر ولا جريان سطحي محسوب.</li>
+    <li><b>ريح صفر</b> وظروف مثالية: أرض مستوية بلا فرق منسوب ومحصول لا يعيق التوزيع.</li>
+    <li>فقد خرطوم الدروب والوصلات <b>غير محسوب</b> لعدم نشر منحنى له، ورأس الدروب الاستاتيكي محسوب من طوله.</li>
+    <li>وضع المنظم: التحجيم عند ضغط الضبط الثابت وحارس الدخول <b>ضبط+5 psi</b> لكل مخرج
+    على أساس <b>ضغط الأنبوب + عمود النزول</b>، مع عرض هامش الأنبوب وحده منفصلًا للمقارنة.
+    فقد المنظم نفسه غير محسوب منحنى، والمخرج الجائع تصرفه تقدير محافظ عند دخوله ناقص 5 psi.</li>
+    <li>بحر بتباعد أكثر من <b>2.5× وسيط تباعد الجهاز</b> بنيته غير مؤكدة فتُحجب قائمة الشراء حتى يثبت تعريفه.</li>
+    <li>قطر الابتلال <b>غير منشور</b> ما لم ينشره المصنّع للعائلة والمقاس والضغط والارتفاع، وحاسمه وثيقة المصنّع أو قياس عينة.</li>
+    <li>الشدة اللحظية <b>غير منشورة</b> تبعًا لقطر الابتلال، ومعدل الإضافة المعروض متوسط عمق على مساحة الحلقة.</li>
+    <li>البحر هو المسافة التي يحملها البرج، وعدد كل بحر <b>مواضع أنبوب</b> والسدادات مواضع بلا رشاش.
+    تباعد الرشاشات مسافة فعلية بين رشاشين متتاليين، وحدود حلقة كل رشاش من منتصفات المسافات.</li>
+    <li>المسافات غير المتساوية قطاعات مجموعها طول البحر، وموضع كل مخرج في منتصف قطاعه.</li>
+    <li>المقاس الكامل أقرب كامل للمستمر برتابة مشروطة بالطلب: لا نزول ما دام المطلوب لا يقل،
+    فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
+    <li>طول الجهاز المدخل هو نصف قطر الري، فالجزء الأخير غير المزروع لا يدخل في الطول.</li>
+    <li>كل قيمة <b>غير منشورة</b> في التقرير موسومة بسببها وقياسها الحاسم، ولا تُستبدل برقم مخترع.</li>
+  </ul>
+</details>
 </main>
 
 <footer>
-  <p>الأساس والقيود والتراخيص في <a href="README.md">README</a>. الأسعار والتوفر خارج الموقع.
-  RainTek وAlwasail مسجلتان كغير قابلتين للتصميم لعدم نشر جداول أداء صالحة — لا تُنقل جداول مصنّع آخر إليهما بالاسم.</p>
+  <p>الأساس والقيود في <a href="README.md">README</a>. الأسعار والتوفر خارج الموقع.
+  RainTek وAlwasail مسجلتان كغير قابلتين للتصميم لعدم نشر جداول أداء صالحة.</p>
   <p>إعداد: م. محمد أحمد نوح</p>
 </footer>
 <div class="print-foot">إعداد: م. محمد أحمد نوح — قيم نظرية بالمعادلات، تحقق بقياسات ميدانية قبل الشراء والتركيب</div>
+
+<nav class="action-bar" aria-label="إجراءات">
+  <button id="calc" type="button">احسب</button>
+  <button id="print" type="button" class="ghost">طباعة</button>
+  <button id="csv" type="button" class="ghost">CSV</button>
+  <button id="copyLink" type="button" class="ghost">نسخ رابط</button>
+  <button id="refresh" type="button" class="ghost">تحديث</button>
+</nav>
 <script src="families.js"></script>
 <script src="app.js"></script>
 </body>
