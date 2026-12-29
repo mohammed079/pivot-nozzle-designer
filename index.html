@@ -125,14 +125,36 @@
 
   <h2><span class="step">3</span> المكان والرياح (اختياري)</h2>
   <div class="grid">
-    <div class="field"><label for="placeName">المكان</label>
+    <div class="field"><label for="placeName">المكان بالكتابة</label>
       <input id="placeName" type="text" placeholder="مثال: وادي الدواسر">
-      <small>لو مُلئ، يُجلب متوسط سرعة الرياح من <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ERA5، بلا مفتاح) ويُقترح نوع البخاخ/طبق الرش وزاويته وحجم القطرة كاقتراح موسوم غير تلقائي.</small>
+      <small>تُجلب إحداثيات المكان من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors) ثم متوسط سرعة الرياح على الإحداثيات من <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ERA5، بلا مفتاح)، ويُقترح نوع البخاخ/طبق الرش وزاويته وحجم القطرة كاقتراح موسوم غير تلقائي.</small>
       <button type="button" id="windFetch" class="ghost">اجلب متوسط الرياح واقترح</button></div>
+    <div class="field field-wide"><label for="windMap">أو دبوس على الخريطة</label>
+      <div class="wind-map" id="windMapBox">
+        <iframe id="windMap" title="خريطة OpenStreetMap لوضع دبوس المكان" loading="lazy"></iframe>
+        <button type="button" id="windMapPin" class="wind-map-pin" aria-label="اضغط على الخريطة لوضع الدبوس وجلب متوسط الرياح"></button>
+      </div>
+      <div class="wind-map-tools">
+        <button type="button" id="windZoomIn" class="ghost">تكبير +</button>
+        <button type="button" id="windZoomOut" class="ghost">تصغير −</button>
+        <span id="windCoords" aria-live="polite">اضغط على الخريطة لوضع الدبوس.</span>
+      </div>
+      <small>الخريطة والدبوس من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors)؛ إحداثيات الدبوس يُجلب عليها متوسط الرياح من Open-Meteo (ERA5).</small></div>
     <div class="field"><label for="windManual">متوسط سرعة الرياح يدويًا (كم/ساعة، اختياري)</label>
       <input id="windManual" type="number" min="0" step="any" placeholder="مثال 12">
-      <small>بديل لو تعذر الجلب. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small></div>
+      <small>بديل لو تعذر الجلب، ويُوسم «مدخل من المستخدم» لا مصدر. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small></div>
+    <div class="field"><label for="windPeriodType">فترة المتوسط اليدوي</label>
+      <select id="windPeriodType">
+        <option value="">غير محددة</option>
+        <option value="annual">متوسط سنوي</option>
+        <option value="seasonal">متوسط موسمي</option>
+      </select>
+      <small>حدد نوع الفترة وتاريخها ليظهرا مع الاقتراح الموسوم.</small></div>
+    <div class="field"><label for="windPeriodDate">تاريخ الفترة</label>
+      <input id="windPeriodDate" type="text" placeholder="مثال: 2025 أو يونيو–أغسطس 2025">
+      <small>سنة المتوسط السنوي أو أشهر الموسم وسنته.</small></div>
   </div>
+  <input id="windLat" type="hidden"><input id="windLon" type="hidden">
   <p class="note" id="windResult" aria-live="polite"></p>
 
   <h2><span class="step">4</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>

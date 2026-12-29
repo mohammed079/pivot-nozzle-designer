@@ -735,6 +735,31 @@ function windAdvice(meanWindKmh) {
     droplet: 'قطرة كبيرة', note: 'الأفضل تأجيل الري وقت ذروة الرياح إن سمح المحصول، فالانجراف وفقد التوزيع كبيران.' };
 }
 
+/* وسم الإدخال اليدوي: «مدخل من المستخدم» لا مصدر، مع نوع الفترة وتاريخها */
+function windManualTag(periodType, periodDate) {
+  const type = periodType === 'annual' ? 'متوسط سنوي'
+    : periodType === 'seasonal' ? 'متوسط موسمي' : 'نوع الفترة غير محدد';
+  const date = String(periodDate == null ? '' : periodDate).trim();
+  return 'مدخل من المستخدم (لا مصدر): ' + type +
+    (date ? '، تاريخ الفترة: ' + date + '.' : '، تاريخ الفترة غير مذكور — اذكر سنة المتوسط أو أشهر الموسم وسنته.');
+}
+/* خريطة OpenStreetMap المضمّنة: bbox حول المركز ودبوس marker عند الإحداثيات */
+function osmEmbedUrl(lat, lon, spanLat, spanLon, pin) {
+  const bbox = [lon - spanLon / 2, lat - spanLat / 2, lon + spanLon / 2, lat + spanLat / 2]
+    .map(v => v.toFixed(5)).join('%2C');
+  return 'https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik' +
+    (pin ? '&marker=' + (+lat).toFixed(5) + '%2C' + (+lon).toFixed(5) : '');
+}
+/* إحداثيات ضغطة على الخريطة: خط الطول خطي، وخط العرض بإسقاط مركاتور كما تُرسم الخريطة */
+function coordsFromMapClick(fracX, fracY, centerLat, centerLon, spanLat, spanLon) {
+  const lon = centerLon + (fracX - 0.5) * spanLon;
+  const merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+  const top = merc(centerLat + spanLat / 2), bottom = merc(centerLat - spanLat / 2);
+  const m = top + fracY * (bottom - top);
+  const lat = (2 * Math.atan(Math.exp(m)) - Math.PI / 2) * 180 / Math.PI;
+  return { lat: Math.max(-85, Math.min(85, lat)), lon: Math.max(-180, Math.min(180, lon)) };
+}
+
 /* ===== واجهة المتصفح ===== */
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -995,7 +1020,8 @@ if (typeof document !== 'undefined') {
   const LS_KEY = 'pivot-nozzle-design-v2';
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'Q', 'IDmm', 'C', 'dropM',
     'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
-    'revH100', 'lastTowerR', 'placeName', 'windManual'];
+    'revH100', 'lastTowerR', 'placeName', 'windManual', 'windPeriodType', 'windPeriodDate',
+    'windLat', 'windLon'];
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked };
     FIELD_IDS.forEach(id => { if ($(id)) st[id] = $(id).value; });
@@ -1254,28 +1280,59 @@ if (typeof document !== 'undefined') {
       esc(a.plate) + '، ' + esc(a.angle) + '، ' + esc(a.droplet) + '. ' + esc(a.note) +
       '<br>' + esc(sourceText) + ' لا يتغير اختيارك تلقائيًا؛ القرار لك بعد مراجعة مديات العائلة المنشورة.';
   }
+  /* الإحداثيات من الكتابة (OpenStreetMap/Nominatim) أو الدبوس على خريطة OpenStreetMap،
+     ومتوسط الرياح عليها من Open-Meteo ERA5. */
+  let mapCenter = { lat: 25, lon: 42 }, mapSpan = { lat: 18, lon: 24 }, mapPin = null;
+  function renderWindMap() {
+    const frame = $('windMap'); if (!frame) return;
+    const c = mapPin || mapCenter;
+    frame.src = osmEmbedUrl(c.lat, c.lon, mapSpan.lat, mapSpan.lon, !!mapPin);
+    const coords = $('windCoords');
+    if (coords) coords.textContent = mapPin
+      ? 'الدبوس عند ' + mapPin.lat.toFixed(4) + '، ' + mapPin.lon.toFixed(4) + ' — اضغط مجددًا لنقله.'
+      : 'اضغط على الخريطة لوضع الدبوس.';
+  }
+  function setWindPin(lat, lon) {
+    mapPin = { lat: +lat, lon: +lon }; mapCenter = { lat: +lat, lon: +lon };
+    if ($('windLat')) $('windLat').value = (+lat).toFixed(5);
+    if ($('windLon')) $('windLon').value = (+lon).toFixed(5);
+    renderWindMap(); saveState();
+  }
+  async function fetchWindAt(lat, lon, placeLabel) {
+    const box = $('windResult');
+    box.textContent = 'جارٍ جلب متوسط الرياح من Open-Meteo…';
+    const year = new Date().getFullYear() - 1;
+    const url = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + (+lat).toFixed(5) +
+      '&longitude=' + (+lon).toFixed(5) + '&start_date=' + year + '-01-01&end_date=' + year +
+      '-12-31&daily=wind_speed_10m_mean&wind_speed_unit=kmh&timezone=auto';
+    const data = await (await fetch(url)).json();
+    const vals = ((data.daily || {}).wind_speed_10m_mean || []).filter(v => v != null && isFinite(v));
+    if (!vals.length) throw new Error('لا بيانات رياح');
+    const mean = vals.reduce((a, c) => a + c, 0) / vals.length;
+    showWindAdvice(mean, 'المصدر: Open-Meteo ERA5، متوسط يومي لسرعة الرياح على 10 م في ' +
+      placeLabel + ' (' + (+lat).toFixed(4) + '، ' + (+lon).toFixed(4) + ') سنة ' + year +
+      ' (' + vals.length + ' يومًا). الإحداثيات من OpenStreetMap © OpenStreetMap contributors.');
+  }
   async function fetchWind() {
     const box = $('windResult'), place = ($('placeName').value || '').trim();
-    if (!place) { box.textContent = 'اكتب اسم المكان أولًا، أو أدخل متوسط الرياح يدويًا.'; return; }
-    box.textContent = 'جارٍ جلب متوسط الرياح من Open-Meteo…';
+    if (!place) { box.textContent = 'اكتب اسم المكان أولًا، أو ضع دبوسًا على الخريطة، أو أدخل متوسط الرياح يدويًا.'; return; }
+    box.textContent = 'جارٍ جلب إحداثيات المكان من OpenStreetMap…';
     try {
-      const geo = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' +
-        encodeURIComponent(place) + '&count=1&language=ar&format=json')).json();
-      const hit = geo.results && geo.results[0];
+      const hits = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' +
+        encodeURIComponent(place))).json();
+      const hit = Array.isArray(hits) && hits[0];
       if (!hit) throw new Error('لم يُعثر على المكان');
-      const year = new Date().getFullYear() - 1;
-      const url = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + hit.latitude +
-        '&longitude=' + hit.longitude + '&start_date=' + year + '-01-01&end_date=' + year +
-        '-12-31&daily=wind_speed_10m_mean&wind_speed_unit=kmh&timezone=auto';
-      const data = await (await fetch(url)).json();
-      const vals = ((data.daily || {}).wind_speed_10m_mean || []).filter(v => v != null && isFinite(v));
-      if (!vals.length) throw new Error('لا بيانات رياح');
-      const mean = vals.reduce((a, c) => a + c, 0) / vals.length;
-      showWindAdvice(mean, 'المصدر: Open-Meteo ERA5، متوسط يومي لسرعة الرياح على 10 م في ' +
-        hit.name + (hit.country ? '، ' + hit.country : '') + ' سنة ' + year + ' (' + vals.length + ' يومًا).');
+      setWindPin(+hit.lat, +hit.lon);
+      await fetchWindAt(+hit.lat, +hit.lon, hit.display_name || place);
     } catch (e) {
-      box.textContent = 'تعذر الجلب من Open-Meteo (' + e.message + ') — أدخل متوسط سرعة الرياح يدويًا في الحقل المجاور.';
+      box.textContent = 'تعذر الجلب (' + e.message + ') — ضع دبوسًا على الخريطة أو أدخل متوسط سرعة الرياح يدويًا.';
     }
+  }
+  function showManualWind() {
+    if ($('windManual') && $('windManual').value !== '')
+      showWindAdvice(+$('windManual').value,
+        windManualTag($('windPeriodType') ? $('windPeriodType').value : '',
+          $('windPeriodDate') ? $('windPeriodDate').value : ''));
   }
   document.addEventListener('DOMContentLoaded', () => {
     fillFamilies();
@@ -1337,10 +1394,31 @@ if (typeof document !== 'undefined') {
       setTimeout(() => { $('copyLink').textContent = 'نسخ رابط'; }, 2000);
     });
     on('windFetch', 'click', fetchWind);
-    on('windManual', 'input', () => {
-      if ($('windManual').value !== '')
-        showWindAdvice(+$('windManual').value, 'المصدر: إدخال يدوي منك لمتوسط سرعة الرياح.');
+    on('windManual', 'input', showManualWind);
+    on('windPeriodType', 'change', showManualWind);
+    on('windPeriodDate', 'input', showManualWind);
+    on('windMapPin', 'click', async e => {
+      const r = $('windMapBox').getBoundingClientRect();
+      const c = coordsFromMapClick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height,
+        mapCenter.lat, mapCenter.lon, mapSpan.lat, mapSpan.lon);
+      setWindPin(c.lat, c.lon);
+      try { await fetchWindAt(c.lat, c.lon, 'موضع الدبوس على الخريطة'); }
+      catch (err) {
+        $('windResult').textContent = 'تعذر جلب الرياح من Open-Meteo (' + err.message +
+          ') — أدخل متوسط سرعة الرياح يدويًا.';
+      }
     });
+    on('windZoomIn', 'click', () => {
+      mapSpan = { lat: Math.max(0.02, mapSpan.lat / 2), lon: Math.max(0.03, mapSpan.lon / 2) };
+      renderWindMap();
+    });
+    on('windZoomOut', 'click', () => {
+      mapSpan = { lat: Math.min(60, mapSpan.lat * 2), lon: Math.min(90, mapSpan.lon * 2) };
+      renderWindMap();
+    });
+    if ($('windLat') && $('windLat').value !== '' && $('windLon') && $('windLon').value !== '')
+      setWindPin(+$('windLat').value, +$('windLon').value);
+    else renderWindMap();
     window.addEventListener('beforeprint', updatePrintMeta);
   });
 }
@@ -1348,4 +1426,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
+  windManualTag, osmEmbedUrl, coordsFromMapClick,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
