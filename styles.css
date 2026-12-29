@@ -448,8 +448,13 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .area-circle-chart[hidden]{display:none}
 .area-circle-chart h3{margin:0 0 8px}
 .area-circle-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.area-circle-wrap{display:flex;justify-content:center}
-#areaCircleSvg{width:100%;max-width:480px;height:auto;display:block}
+.area-circle-wrap{width:100%;display:flex;justify-content:center}
+/* ديسكتوب حتى 640px، وموبايل بعرض الحاوية المتاح كله؛ الارتفاع من viewBox بلا تشويه */
+#areaCircleSvg{width:100%;max-width:640px;height:auto;aspect-ratio:auto;display:block}
+@media (max-width:640px){
+  .area-circle-chart{padding-inline:8px}
+  #areaCircleSvg{width:100%;max-width:none}
+}
 #areaCircleSvg [hidden]{display:none}
 .area-ring{cursor:pointer;outline:none}
 .area-ring:focus-visible{stroke:#006B4F;stroke-width:4}
@@ -482,8 +487,8 @@ body.dark .area-direction-icon.active{color:#35C48D}
 }
 @media print{
   body.area-page .area-circle-chart:not([hidden]){display:block;border:0;background:#fff;padding:0;margin:0 0 6mm;break-inside:avoid}
-  /* الارتفاع يتبع viewBox: نصف الدائرة ~78مم والعجلة 150مم، بلا فراغ */
-  body.area-page #areaCircleSvg{width:150mm;max-width:150mm;height:auto;max-height:150mm;margin:0 auto}
+  /* الارتفاع يتبع viewBox: نصف الدائرة ~88مم والعجلة 170مم، بلا فراغ أو تجاوز لعرض الصفحة */
+  body.area-page #areaCircleSvg{width:170mm;max-width:100%;height:auto;max-height:170mm;margin:0 auto}
   body.area-page .area-circle-controls,body.area-page .area-nominal-compare,
   body.area-page .area-circle-card,
   body.area-page #areaCircleFurrows{display:none!important}
