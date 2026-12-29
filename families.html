@@ -58,6 +58,7 @@
     var parts=[];
     if(x.psi)parts.push('ضغط '+x.psi[0]+'–'+x.psi[1]+' psi');
     if(x.nozzle)parts.push('مقاسات #'+x.nozzle[0]+'–#'+x.nozzle[1]);
+    if(x.flowGpm)parts.push('تصرف '+x.flowGpm[0]+'–'+x.flowGpm[1]+' gpm');
     if(x.spacingMaxM!=null)parts.push('حد تباعد '+x.spacingMaxM+' م');
     var b=x.diameterBasis?BASIS[String(x.diameterBasis).replace(/\./g,'_')]:'';
     if(b)parts.push(b);

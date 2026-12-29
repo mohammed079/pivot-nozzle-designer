@@ -18,11 +18,34 @@ const FAMILIES = [
    26
   ],
   "spacingMaxM": 3.0,
+  "flowGpm": [
+   0.27,
+   29.96
+  ],
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "cells",
-  "diameterNull": "جدول القطر المنشور يقف عند مقاس #12 للوحة المسطحة الملساء؛ والعائلة حتى #26 بلا جدول قطر في كتالوج الري الميكانيكي (0330) — بلا استقراء",
-  "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0"
+  "diameterNull": "قطر الابتلال فوق #12 لا تنشره الشركة نفسها: جدول القطر ينتهي عند #12 ويحيل لطلب بيانات الأداء من المصنع — بلا استقراء، والتحذير «لا يُحسب هنا» هو السلوك الصحيح",
+  "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0",
+  "sources": [
+   {
+    "label": "كتالوج Mechanized Irrigation — Super Spray",
+    "url": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf",
+    "edition": "2023، ص17–18",
+    "covers": "مظروف العائلة: مقاسات #4–#26، ضغط 6–40 psi، تصرف 0.27–29.96 gpm، حد تباعد أقصى 3.0 م"
+   },
+   {
+    "label": "جدول Solid Set/Nursery (A4) — Hunter",
+    "url": "https://www.hunterirrigation.com/sites/default/files/2026-03/senninger-solid-set-nursery-irrigation-products-a4.pdf",
+    "edition": "جدول A4 على موقع Hunter؛ ونفس النص في الكتالوج الموثق 2014، منقح 2023-10-04",
+    "covers": "جدول قطر الابتلال ينتهي عند #12، ونص: «Other nozzle sizes are available. Consult factory for specific performance data.»"
+   }
+  ],
+  "docNotes": [
+   "قطر الابتلال فوق #12 لا تنشره الشركة نفسها (الـ null حقيقي لا عيب موقع)؛ التحذير «لا يُحسب هنا» يبقى كما هو، بلا استقراء",
+   "طريقا الحل لو لزم القطر فوق #12: (أ) طلب بيانات الأداء من مصنع Senninger/Hunter — النشرة نفسها تدعو لذلك؛ (ب) قياس ميداني: مساطر 0.91/1.83 م، ضغوط 0.69/1.03/1.38 بار، علب تجميع على شبكة 1 م",
+   "قطر الابتلال يدخل في عرض التغطية فقط، ليس في الهيدروليكا"
+  ]
  },
  {
   "id": "senninger.ldn_single",
