@@ -5,6 +5,12 @@
    وغير الموثّق مخفي من الواجهة تمامًا حتى يتوثق بمصدر رسمي أو قياس حاسم. */
 const FAMILIES_DATA = (typeof FAMILIES !== 'undefined') ? FAMILIES
   : (typeof require !== 'undefined' ? require('./families.js') : []);
+/* ثوابت التحويل معرّفة مرة واحدة في units.js (يتحمّل قبل app.js وspeed.js
+   في المتصفح)؛ في Node تُجلب منه وتوضع على global بلا إعادة تعريف. */
+if (typeof PSI_TO_BAR === 'undefined' && typeof require !== 'undefined') {
+  const u = require('./units.js');
+  global.GPM_TO_M3H = u.GPM_TO_M3H; global.PSI_TO_BAR = u.PSI_TO_BAR;
+}
 
 const PSI_PER_M = 1.42233; // رأس ماء: 1 م ≈ 1.42233 psi
 const SYSTEMS = {
@@ -551,7 +557,7 @@ function timingTable({ Q, L, revHours100 = 12, lastTowerR = null }) {
   if (!(Q > 0) || !(L > 0) || !(revHours100 > 0)) throw new Error('تصرف وطول وزمن لفة لازمة');
   const R = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
   const areaM2 = Math.PI * L * L;
-  const flowM3h = Q * 0.227125;
+  const flowM3h = Q * GPM_TO_M3H;
   const depth100 = flowM3h * revHours100 / areaM2 * 1000; // مم في لفة عند 100%
   const speed100 = 2 * Math.PI * R / (revHours100 * 60); // م/دقيقة برج أخير عند 100%
   const timers = [100, 80, 70, 60, 50, 40, 30, 20, 15, 10, 8, 6, 5];
@@ -601,7 +607,7 @@ function materialsList(result, opts = {}) {
 }
 /* بروفايل نظام SVG: أطوال متناسبة أفقيًا، ارتفاع توضيحي. */
 function profileSVG(result) {
-  const W = 1000, H = 322, padL = 55, padR = 25, pipeY = 95, groundY = 215;
+  const W = 1000, H = 356, padL = 55, padR = 25, pipeY = 118, groundY = 232;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   let x = 0; const towers = [0]; const spans = result.spans.map((span, i) => {
@@ -622,19 +628,34 @@ function profileSVG(result) {
   parts.push('<line x1="' + (X(0) - 22) + '" y1="' + ((pipeY + groundY) / 2) + '" x2="' + (X(0) + 22) + '" y2="' + ((pipeY + groundY) / 2) + '" stroke="#14532d"/>');
   parts.push('<text x="' + X(0) + '" y="' + (groundY + 40) + '" text-anchor="middle" font-size="13" fill="#14532d">المركز</text>');
   // أنبوب مقوس لكل بحر + أبراج
+  const labelRight = [0, 0, 0, 0]; // أقصى يمين مشغول في كل صف تعليق
   spans.forEach(s => {
     const mid = (X(s.x0) + X(s.x1)) / 2;
     parts.push('<path d="M' + X(s.x0) + ' ' + pipeY + ' Q' + mid + ' ' + (pipeY - 34) + ' ' + X(s.x1) + ' ' + pipeY + '" fill="none" stroke="#1e7a3c" stroke-width="3"/>');
     parts.push('<line x1="' + X(s.x0) + '" y1="' + pipeY + '" x2="' + mid + '" y2="' + (pipeY - 20) + '" stroke="#9db8a2"/>');
     parts.push('<line x1="' + X(s.x1) + '" y1="' + pipeY + '" x2="' + mid + '" y2="' + (pipeY - 20) + '" stroke="#9db8a2"/>');
-    parts.push('<text x="' + mid + '" y="' + (pipeY - 42) + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#14532d">بحر ' + s.i + ' يحمله برج ' + s.i + '</text>');
-    // تسمية معلومات قصيرة على صفين متناوبين ومقصوصة داخل الإطار حتى لا تتداخل في البحور الضيقة
-    const info = 'بحر ' + s.i + ' = مسافة برج ' + s.i + ': ' + s.len.toFixed(1) + ' م · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '');
-    const infoW = info.length * 7.2, row = (s.i % 2 === 0) ? 1 : 0;
-    const infoX = Math.max(padL + infoW / 2, Math.min(W - padR - infoW / 2, mid));
-    // شريط صافي أسفل خط البعد وتسميات الأبراج، بعيدًا عن خطوط الدروبات
-    parts.push('<line x1="' + mid + '" y1="' + (groundY + 23) + '" x2="' + infoX + '" y2="' + (groundY + 52 + row * 20) + '" stroke="#c3d2c5"/>');
-    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (groundY + 66 + row * 20) + '" text-anchor="middle" font-size="13" fill="#1b2a1f">' + info + '</text>');
+    /* شريط البحور فوق الرسم: تسمية قصيرة «بحر ن» فقط، على مستويين متناوبين
+       ومحصورة داخل الإطار، فلا تُقص من الطرف ولا تتراكب في البحور الضيقة */
+    const topLabel = 'بحر ' + s.i, topW = topLabel.length * 9 + 14;
+    const topX = Math.max(8 + topW / 2, Math.min(W - 8 - topW / 2, mid));
+    const topY = pipeY - 46 - ((s.i % 2 === 0) ? 22 : 0);
+    parts.push('<text data-span-label="' + s.i + '" x="' + topX.toFixed(1) + '" y="' + topY + '" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">' + topLabel + '</text>');
+    /* تعليق كل بحر أسفل الرسم: نص قصير، ويُوزع على صفوف بلا تراكب —
+       يبدأ بالصف المتناوب، وإن ازدحم ينتقل للصف التالي أو يُزاح يمينًا/يسارًا
+       داخل الإطار، مع خط وصل من منتصف البحر. */
+    const info = 'بحر ' + s.i + ': ' + s.len.toFixed(1) + ' م · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '');
+    const infoW = info.length * 8.6 + 16;
+    let row = (s.i % 2 === 0) ? 1 : 0, infoX = null;
+    for (let attempt = 0; attempt < 4 && infoX == null; attempt++) {
+      const r = (row + attempt) % 4;
+      const lo = Math.max(8 + infoW / 2, (labelRight[r] || 8) + 10 + infoW / 2);
+      const hi = W - 8 - infoW / 2;
+      if (lo <= hi) { row = r; infoX = Math.max(lo, Math.min(hi, mid)); }
+    }
+    if (infoX == null) { row = 3; infoX = Math.max(8 + infoW / 2, Math.min(W - 8 - infoW / 2, mid)); }
+    labelRight[row] = infoX + infoW / 2;
+    parts.push('<line x1="' + mid + '" y1="' + (groundY + 23) + '" x2="' + infoX.toFixed(1) + '" y2="' + (groundY + 50 + row * 19) + '" stroke="#c3d2c5"/>');
+    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (groundY + 64 + row * 19) + '" text-anchor="middle" font-size="12.5" fill="#1b2a1f">' + info + '</text>');
     // بعد البحر
     const dy = groundY + 18;
     parts.push('<line x1="' + X(s.x0) + '" y1="' + dy + '" x2="' + X(s.x1) + '" y2="' + dy + '" stroke="#5c6d60"/>');
@@ -668,10 +689,10 @@ function rateStripSVG(result) {
   const rates = result.rows.map(r => {
     if (r.mark === 'plug' || r.b0 == null) return null;
     const area = Math.PI * (r.b1 ** 2 - r.b0 ** 2);
-    return area > 0 ? r.qActual * 0.227125 / area * 1000 : 0;
+    return area > 0 ? r.qActual * GPM_TO_M3H / area * 1000 : 0;
   });
   const liveRates = rates.filter(v => v != null);
-  const target = result.Q * 0.227125 / (Math.PI * result.L * result.L) * 1000; // مم/ساعة منتظم
+  const target = result.Q * GPM_TO_M3H / (Math.PI * result.L * result.L) * 1000; // مم/ساعة منتظم
   const lo = target * 0.7, hi = target * 1.3;
   const actualLo = Math.min(...liveRates), actualHi = Math.max(...liveRates);
   const color = v => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
@@ -714,7 +735,7 @@ function rateStripSVG(result) {
 }
 
 /* ملخص متري أولًا: بطاقات بوحدة مترية واحدة، والإمبراطوري سطر مرجعي منفصل لا داخل بطاقة. */
-const GPM_TO_M3H = 0.227125, PSI_TO_BAR = 0.0689476;
+/* GPM_TO_M3H وPSI_TO_BAR من units.js — تعريف واحد مشترك */
 function metricSummary(result) {
   return { lengthM: result.L, baseBar: result.Pp * PSI_TO_BAR, frictionBar: result.fric * PSI_TO_BAR,
     forwardM3h: result.forward.Q * GPM_TO_M3H, forwardDiffPct: result.forwardDiffPct,
@@ -851,9 +872,20 @@ function neoPrintHTML(result, opts = {}) {
     '<span class="neo-credit">إعداد: م. محمد أحمد نوح</span></div>';
   const kv = rows => '<table class="neo-kv"><tbody>' + rows.map(r =>
     '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
-  const tbl = (heads, rows) => '<table class="neo-table"><thead><tr>' +
-    heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+  /* عنوان القسم داخل thead نفسه فيتكرر مع رأس الجدول في كل صفحة امتداد،
+     لا يضيع عند كسر الصفحة */
+  const tbl = (heads, rows, title) => '<table class="neo-table"><thead>' +
+    (title ? '<tr class="neo-table-title"><th colspan="' + heads.length + '">' + title + '</th></tr>' : '') +
+    '<tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
     rows.join('') + '</tbody></table>';
+  /* جدول مقاسات بعمودين متوازيين: نصف الارتفاع فلا يترك صفحة شبه فاضية */
+  const sizesTbl = (list, title) => {
+    const half = Math.ceil(list.length / 2), left = list.slice(0, half), right = list.slice(half);
+    const cell = x => x ? '<td>#' + x[0] + '</td><td>' + n(x[1]) + '</td><td><b>' + x[2] + '</b></td>'
+      : '<td></td><td></td><td></td>';
+    return tbl(['المقاس', 'قطر الفتحة مم', 'العدد', 'المقاس', 'قطر الفتحة مم', 'العدد'],
+      left.map((x, i) => '<tr>' + cell(x) + cell(right[i]) + '</tr>'), title);
+  };
   const warn = result.warnings.length
     ? '<h3>تحذيرات الحراس</h3><ul class="neo-warn">' +
       [...new Map(result.warnings.map(w => [w.code + '|' + w.text, w])).values()]
@@ -895,10 +927,8 @@ function neoPrintHTML(result, opts = {}) {
         '</td><td>' + n(x.plugs, 0) + '</td><td>' + n(x.outletStepM) + '</td><td>' +
         n(x.sprinklerSpacingM) + '</td></tr>')) +
     '<h3>رسم البيفوت بالأطوال</h3><div class="neo-drawing">' + profileSVG(result) + '</div>' +
-    '<h3>عدد الفواني بالمقاس</h3>' +
-    tbl(['المقاس', 'قطر الفتحة مم', 'العدد'],
-      sizes.map(([sz, c]) => '<tr><td>#' + sz + '</td><td>' +
-        n(sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm) + '</td><td><b>' + c + '</b></td></tr>')) +
+    sizesTbl(sizes.map(([sz, c]) =>
+      [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]), 'عدد الفواني بالمقاس') +
     '</section>';
   const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
     tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف التصرف %', 'فقد ضغط البحر', 'فقد تراكمي', 'ضغط أنبوب أول/آخر مخرج'],
@@ -918,10 +948,10 @@ function neoPrintHTML(result, opts = {}) {
       sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + n(x.areaHa, 3) +
         '</td><td><b>' + n(x.avgRateMmH) + '</b></td><td dir="ltr">' +
         x.sectionsMmH.map(v => v == null ? 'لا رشاش' : v.toFixed(1)).join(' · ') + '</td></tr>')) +
-    '<h3>جدول الماء والتوقيت (نظري)</h3>' +
     tbl(['مؤقت %', 'عمق مم/لفة', 'زمن لفة ساعة', 'سرعة برج أخير م/دقيقة'],
       tm.rows.map(t => '<tr><td>' + t.timerPct + '</td><td>' + n(t.depthMm, 1) + '</td><td>' +
-        n(t.revHours, 1) + '</td><td>' + n(t.lastTowerSpeedMMin) + '</td></tr>')) +
+        n(t.revHours, 1) + '</td><td>' + n(t.lastTowerSpeedMMin) + '</td></tr>'),
+      'جدول الماء والتوقيت (نظري)') +
     '<p class="neo-note">' + esc(tm.basis) + '. معدل الإضافة متوسط عمق على مساحة الحلقة لا شدة لحظية.</p></section>';
   const page5 = '<section class="neo-page">' + head('تجميعة الدروب') +
     (mat.purchaseBlocked
@@ -938,10 +968,8 @@ function neoPrintHTML(result, opts = {}) {
             (mat.dual ? ' — مخارج مزدوجة ' + n(mat.dual, 0) : '')],
           ['السدادات', n(mat.plugs, 0)],
         ]) +
-        '<h3>الفواني بالمقاس</h3>' +
-        tbl(['المقاس', 'قطر الفتحة مم', 'العدد'],
-          mat.nozzles.map(nz => '<tr><td>#' + nz.size + '</td><td>' + n(nz.color.diameterMm) +
-            '</td><td><b>' + nz.count + '</b></td></tr>'))) +
+        sizesTbl(mat.nozzles.map(nz => [nz.size, nz.color.diameterMm, nz.count]),
+          'الفواني بالمقاس')) +
     '<p class="neo-note">أعداد للمراجعة بعد قياسات الميدان ومعيار المطابقة — لا شراء من مثال افتراضي. ' +
     'لون المقاس على الشاشة مقياس توضيحي بقطر الفتحة لا لون مصنّع، وطابِق رقم المقاس المطبوع.</p></section>';
   let sprinklerNo = 0;
@@ -959,9 +987,9 @@ function neoPrintHTML(result, opts = {}) {
           '</td><td>' + press(r.pPipe) + ' / ' + press(r.pNozActual) + '</td><td>' +
           flow(r.qReq) + ' / ' + flow(r.qActual) + '</td></tr>';
       }).join('');
-      return '<h3>بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + n(x.lengthM, 1) + ' م</h3>' +
-        tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
-          'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], [rows]);
+      return tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
+          'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], [rows],
+        'بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + x.lengthM.toFixed(1) + ' م');
     }).join('') +
     '<p class="neo-note">ترتيب التركيب مخرجًا بمخرج من المركز للخارج — طابِق رقم اللوحة عند كل مخرج.</p></section>';
   return page1 + page2 + page3 + page4 + page5 + page6;

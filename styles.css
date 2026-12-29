@@ -161,7 +161,7 @@ details.assumptions summary h2{display:inline}
   details.more-details{background:#fff}
   .sheetwrap{break-inside:auto}
   thead{display:table-header-group}
-  tr{break-inside:avoid}
+  tr,td,th{break-inside:avoid;page-break-inside:avoid}
   .tablewrap,#sheet,.drawing{overflow:visible}
   .hydraulics .tablewrap{display:block}
   .span-cards{display:none}
@@ -177,7 +177,7 @@ details.assumptions summary h2{display:inline}
   .print-meta{font-weight:600;font-size:11pt;color:#17211D;margin-top:4px}
   .print-meta:empty{display:none}
   .print-date{font-weight:600;font-size:10pt;color:#4C554E;margin-top:2px}
-  .print-foot{display:block;position:fixed;bottom:0;inset-inline:0;text-align:center;color:#4C554E;font-size:9pt;border-top:1px solid #C9BFA3;padding-top:4px;background:#fff}
+  .print-foot{display:block;position:static;margin-top:8mm;text-align:center;color:#4C554E;font-size:9pt;border-top:1px solid #C9BFA3;padding-top:4px;background:#fff}
   .drawing svg{min-width:0}
   .span-box{display:block}
 }
@@ -245,21 +245,31 @@ details.more-details .cards{margin-top:12px}
   body.sheet-page main>*:not(#neoPrint){display:none!important}
   body.sheet-page .print-head{display:none!important}
   .neo-print{display:block}
-  .neo-page{break-after:page;padding-top:2mm}
+  /* التذييل الثابت كان يقص آخر المحتوى (تحذيرات الحراس) — الهيدر و@page يكفيان */
+  body.sheet-page .print-foot{display:none!important}
+  .neo-page{break-after:page;padding-top:1mm}
   .neo-page:last-child{break-after:auto}
-  .neo-head{display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #146C7E;padding-bottom:6px;margin-bottom:8mm}
-  .neo-brand{font-family:"Alexandria",Tahoma,sans-serif;font-size:22pt;font-weight:700;color:#146C7E}
-  .neo-title{font-size:14pt;font-weight:700}
+  .neo-head{display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #146C7E;padding-bottom:4px;margin-bottom:4mm;break-after:avoid}
+  .neo-brand{font-family:"Alexandria",Tahoma,sans-serif;font-size:20pt;font-weight:700;color:#146C7E}
+  .neo-title{font-size:13.5pt;font-weight:700}
   .neo-credit{margin-inline-start:auto;color:#B45A28;font-weight:700;font-size:10pt}
-  .neo-date{color:#4C554E;font-size:10pt}
-  .neo-page h3{break-after:avoid;margin:6mm 0 3mm}
-  table.neo-kv,table.neo-table{min-width:0;width:100%;font-size:9.5pt}
+  .neo-date{color:#4C554E;font-size:10pt;margin:1mm 0}
+  .neo-page h3{break-after:avoid;margin:4mm 0 2mm;font-size:12pt}
+  table.neo-kv,table.neo-table{min-width:0;width:100%;font-size:9.5pt;line-height:1.35}
+  table.neo-kv th,table.neo-kv td,table.neo-table th,table.neo-table td{padding:2.5px 5px}
   table.neo-kv th{text-align:start;background:#E4D9BE;white-space:normal;width:38%}
   table.neo-kv td{text-align:start;white-space:normal}
   table.neo-table th{white-space:normal;line-height:1.3}
-  .neo-drawing svg{min-width:0;width:100%;height:auto}
-  .neo-note{color:#4C554E;font-size:9.5pt}
-  .neo-warn li{margin:2mm 0}
+  /* عنوان القسم داخل thead يتكرر في كل صفحة امتداد، والصفوف لا تنكسر أبدًا:
+     الجدول يتقسم بين صفوف كاملة فقط */
+  .neo-print thead{display:table-header-group}
+  .neo-print tr,.neo-print td,.neo-print th{break-inside:avoid;page-break-inside:avoid}
+  tr.neo-table-title th{text-align:start;background:#E4D9BE;font-size:11pt;border-bottom:2.5px solid #17211D;padding:4px 5px}
+  .neo-drawing{break-inside:avoid}
+  .neo-drawing svg{min-width:0;width:94%;height:auto;display:block;margin:0 auto}
+  .neo-note{color:#4C554E;font-size:9.5pt;margin:2mm 0}
+  .neo-warn{margin:1mm 0;padding-inline-start:16px}
+  .neo-warn li{margin:1mm 0;break-inside:avoid}
   /* احتياط قاطع: محتوى أي مطوي (details.more-details وغيرها) يظهر في الطباعة
      حتى لو لم يصل beforeprint، والشاشة تفضل مختصرة */
   details:not([open])>*:not(summary){display:block!important}

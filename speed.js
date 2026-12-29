@@ -3,9 +3,13 @@
    نقطة معروفة واحدة: نسبة سرعة وزمن الدورة عندها، والزمن عكسي مع النسبة.
    اختياري: تصرف البير لكمية مياه الدورة، وساعة البدء لساعة الانتهاء.
    الوحدتان: م³/ساعة وGPM للإدخال، وم³ وجالون (أمريكي) لكمية الدورة. */
-const GALLON_LITERS = 3.785411784; // جالون أمريكي
-const GPM_TO_M3H = GALLON_LITERS * 60 / 1000; // 0.22712470752
-const M3_TO_GALLONS = 1000 / GALLON_LITERS; // 264.172052...
+/* ثوابت التحويل من units.js — تعريف واحد مشترك مع app.js، يتحمّل قبلهما.
+   في Node تُجلب منه وتوضع على global بلا إعادة تعريف. */
+if (typeof M3_TO_GALLONS === 'undefined' && typeof require !== 'undefined') {
+  const u = require('./units.js');
+  global.GALLON_LITERS = u.GALLON_LITERS; global.GPM_TO_M3H = u.GPM_TO_M3H;
+  global.M3_TO_GALLONS = u.M3_TO_GALLONS;
+}
 function flowToM3h(value, unit) {
   if (unit === 'm3h') return value;
   if (unit === 'gpm') return value * GPM_TO_M3H;

@@ -190,7 +190,7 @@ node tests/test.js
 
 ## النشر (GitHub Pages أو أي استضافة ثابتة مجانية)
 
-الموقع ملفات ثابتة فقط (الصفحات التسع `index/sheet/speed/area/guide/assumptions/families/report/about.html`، و`styles.css`, `families.js`, `app.js`, `speed.js`, `area.js`, `logo.svg`، و`preview.svg` لمعاينة README):
+الموقع ملفات ثابتة فقط (الصفحات التسع `index/sheet/speed/area/guide/assumptions/families/report/about.html`، و`styles.css`, `units.js` (ثوابت تحويل الوحدات بتعريف واحد مشترك، يتحمّل قبل `app.js` و`speed.js`), `families.js`, `app.js`, `speed.js`, `area.js`, `logo.svg`، و`preview.svg` لمعاينة README):
 
 1. ادفع المجلد إلى مستودع GitHub.
 2. Settings ← Pages ← Deploy from a branch ← الفرع الرئيسي والمجلد الجذر.
