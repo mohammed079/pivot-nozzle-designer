@@ -48,6 +48,7 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
       remainingHa: (areaM2 - plantedAreaM2) / 10000 };
   });
   const halfM2 = 0.5 * Math.PI * R * R, fullM2 = Math.PI * R * R;
+  rows.forEach(x => { x.sharePct = halfM2 ? x.areaM2 / halfM2 * 100 : 0; });
   const nominal = nominalFeddan == null ? null : (() => {
     const nominalRadiusM = Math.sqrt(nominalFeddan * feddanM2 / Math.PI);
     return { nominalFeddan, nominalRadiusM, radiusDiffM: R - nominalRadiusM,
@@ -63,6 +64,124 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
     remainingFeddan: rows.reduce((s, r) => s + r.remainingFeddan, 0) };
 }
 
+
+
+/* حفظ الإعدادات ومشاركة رابط بالبيانات: حالة أرقام واختيارات بس،
+   وتتنقى بقوائم بيضاء قبل ما تدخل أي خانة أو قالب. */
+const AREA_RESULT_IDS = ['totalRidges','halfFeddan','halfHa','fullFeddan','fullHa','radius',
+  'nominalRadius','radiusDiff','areaDiff','plantedRidges','plantedArea','remainingRidges',
+  'remainingArea','sliceChart','towerTable','towerDetail'];
+const AREA_CIRCLE_MODES = ['half','full','both','custom'];
+const AREA_DEFAULTS = { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
+  plantedSide: 'center', circleMode: 'half', lengths: ['56','54','54','54','54','54'], planted: [],
+  results: ['totalRidges','halfFeddan','halfHa','sliceChart','towerTable'] };
+function sanitizeAreaState(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const numStr = v => {
+    const t = String(v == null ? '' : v).trim();
+    return /^-?\d+(\.\d+)?$/.test(t) ? t : '';
+  };
+  const arr20 = v => Array.from({ length: 20 }, (_, i) => numStr(Array.isArray(v) ? v[i] : ''));
+  const tc = Math.round(+raw.towerCount);
+  return { towerCount: isFinite(tc) ? Math.min(20, Math.max(1, tc)) : 6,
+    ridgeWidth: numStr(raw.ridgeWidth), feddanM2: numStr(raw.feddanM2),
+    nominalFeddan: numStr(raw.nominalFeddan),
+    plantedSide: raw.plantedSide === 'tip' ? 'tip' : 'center',
+    circleMode: AREA_CIRCLE_MODES.includes(raw.circleMode) ? raw.circleMode : 'custom',
+    lengths: arr20(raw.lengths), planted: arr20(raw.planted),
+    results: Array.isArray(raw.results)
+      ? raw.results.filter(x => AREA_RESULT_IDS.includes(x)) : AREA_DEFAULTS.results.slice() };
+}
+function areaStateToHash(state) {
+  return '#a=' + btoa(JSON.stringify(sanitizeAreaState(state)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function areaStateFromHash(hash) {
+  try {
+    if (!hash || !hash.startsWith('#a=')) return null;
+    let b = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    return sanitizeAreaState(JSON.parse(atob(b)));
+  } catch (e) { return null; }
+}
+
+/* أمثلة جاهزة قابلة للتعديل، لا توصيات زراعية ثابتة */
+const AREA_EXAMPLES = {
+  potato6: { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
+    plantedSide: 'center', circleMode: 'half', lengths: ['56','54','54','54','54','54'],
+    planted: [], results: AREA_DEFAULTS.results.slice() },
+  wheat8: { towerCount: 8, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '',
+    plantedSide: 'center', circleMode: 'half',
+    lengths: ['54','54','54','54','54','54','54','54'], planted: [],
+    results: AREA_DEFAULTS.results.slice() },
+};
+/* وصفة أطوال سريعة: 56, 54x5 أو أسطر/مسافات، بأرقام عربية أو إنجليزية */
+function parseAreaLengthsText(text) {
+  const norm = String(text == null ? '' : text)
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[×*]/g, 'x').replace(/،/g, ',');
+  const tokens = norm.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+  if (!tokens.length) throw new Error('اكتب طول برج واحد على الأقل، مثال: 56, 54x5');
+  const lengths = [];
+  for (const token of tokens) {
+    const m = token.match(/^(\d+(?:\.\d+)?)(?:x(\d+))?$/i);
+    if (!m) throw new Error('جزء غير مفهوم في الأطوال: «' + token + '» — اكتب رقمًا أو رقمًاxعدد، مثال 54x5.');
+    const len = +m[1], repeat = m[2] ? +m[2] : 1;
+    if (!(len > 0)) throw new Error('طول كل برج أكبر من صفر: «' + token + '».');
+    if (!Number.isInteger(repeat) || repeat < 1) throw new Error('عدد التكرار صحيح موجب: «' + token + '».');
+    for (let i = 0; i < repeat; i++) lengths.push(len);
+    if (lengths.length > 20) throw new Error('أطوال الأبراج حتى 20 برجًا.');
+  }
+  return lengths;
+}
+function areaExportRows(r) {
+  const head = ['البرج','الطول (م)','من السنتر (م)','إلى (م)','عدد الجور',
+    'مساحة البرج (فدان)','مساحة البرج (هكتار)','نسبة البرج من نصف الدائرة %',
+    'المساحة التراكمية من السنتر (فدان)','المساحة التراكمية من السنتر (هكتار)',
+    'عدد الجور المزروعة','مساحة المزروعة (فدان)','عدد الجور المتبقية','مساحة المتبقية (فدان)'];
+  const rows = r.rows.map(x => [x.tower, x.lengthM, x.fromM, x.toM, x.ridges,
+    +x.areaFeddan.toFixed(6), +x.areaHa.toFixed(6), +x.sharePct.toFixed(4),
+    +x.cumFeddan.toFixed(6), +x.cumHa.toFixed(6), x.plantedRidges,
+    +x.plantedFeddan.toFixed(6), x.remainingRidges, +x.remainingFeddan.toFixed(6)]);
+  rows.push(['الإجمالي', r.radiusM, 0, r.radiusM, r.totalRidges,
+    +r.halfFeddan.toFixed(6), +r.halfHa.toFixed(6), 100,
+    +r.halfFeddan.toFixed(6), +r.halfHa.toFixed(6), r.plantedRidges,
+    +r.plantedFeddan.toFixed(6), r.remainingRidges, +r.remainingFeddan.toFixed(6)]);
+  return [head, ...rows];
+}
+function areaCsvText(r) {
+  const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+  return '\ufeff' + areaExportRows(r).map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+function areaExcelText(r) {
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const rows = areaExportRows(r).map((row, ri) => '<Row>' + row.map(v =>
+    '<Cell><Data ss:Type="' + (ri && typeof v === 'number' ? 'Number' : 'String') + '">' +
+    esc(v) + '</Data></Cell>').join('') + '</Row>').join('');
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" ' +
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="المساحات">' +
+    '<Table>' + rows + '</Table></Worksheet></Workbook>';
+}
+/* نقل الأطوال للشيت: عدد المواضع تقدير بداية على تباعد نحو 2 م،
+   ويُعلن للمستخدم أن يراجعه على فعليات جهازه قبل الحساب/الشراء */
+function areaToSheetState(rawState, record) {
+  const st = sanitizeAreaState(rawState);
+  const lengths = (st ? st.lengths : []).slice(0, st ? st.towerCount : 0)
+    .map(Number).filter(v => isFinite(v) && v > 0);
+  if (!lengths.length) throw new Error('ادخل طول برج واحد على الأقل قبل نقل الأطوال لتصميم الفواني.');
+  const out = { spanBoxes: lengths.map(len => ({ len, cnt: Math.max(1, Math.round(len / 2)),
+      plugs: [], unequal: false, distances: null, distAuto: true, offset: '' })),
+    views: ['summary', 'install'], results: ['sumLength','sumBase','sumForward','sumEnd','sumAvg','sumDepth','installSheet'] };
+  if (record && record.name) { out.metaDevice = String(record.name); out.transferredFrom = String(record.name); }
+  if (record && Number.isInteger(record.version)) out.version = record.version;
+  return out;
+}
+function areaToSheetHash(rawState, record) {
+  return '#d=' + btoa(unescape(encodeURIComponent(JSON.stringify(areaToSheetState(rawState, record)))))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -84,14 +203,19 @@ if (typeof document !== 'undefined') {
         ' · المساحة: ' + num(x.areaFeddan, 3) + ' فدان (' + num(x.areaHa, 3) + ' هكتار)';
     });
   }
+  let towerCountError = '', lastAreaResult = null;
   function towerCount() {
-    const el = $('towerCount');
-    const n = el ? Math.round(+el.value) : 20;
-    return isFinite(n) ? Math.min(20, Math.max(1, n)) : 6;
+    const el = $('towerCount'), raw = el ? String(el.value).trim() : '';
+    const v = +raw;
+    towerCountError = raw === '' ? 'ادخل عدد الأبراج (من 1 لـ20).'
+      : (!Number.isInteger(v) || v < 1 || v > 20)
+        ? 'عدد الأبراج عدد صحيح بين 1 و20 — المدخل «' + raw + '» بره الحد، فاتعرضت خانات أقرب حد.'
+        : '';
+    return isFinite(v) ? Math.min(20, Math.max(1, Math.round(v))) : 6;
   }
   function applyTowerCount() {
     const n = towerCount();
-    fieldError('towerCount', n >= 1 && n <= 20 ? '' : 'عدد الأبراج بين 1 و20.');
+    fieldError('towerCount', towerCountError);
     for (let i = 1; i <= 20; i++) {
       ['len' + i, 'planted' + i].forEach(id => {
         const el = $(id); if (el && el.closest) el.closest('.field').hidden = i > n;
@@ -101,31 +225,77 @@ if (typeof document !== 'undefined') {
   }
   function renderArea() {
     const box = $('areaResult'); if (!box) return;
+    const warnings = [];
     const nTowers = applyTowerCount();
-    const lengths = [], planted = [], fieldIdx = [];
+    if (towerCountError) warnings.push(towerCountError);
+    const lengths = [], planted = [], fieldIdx = [], rawLen = {}, rawPlanted = {};
     for (let i = 1; i <= nTowers; i++) {
-      const lv = $('len' + i).value.trim(), pv = $('planted' + i).value.trim();
-      fieldError('len' + i, lv === '' || +lv > 0 ? '' : 'الطول أكبر من صفر أو فارغ.');
-      fieldError('planted' + i, pv === '' || (Number.isInteger(+pv) && +pv >= 0) ? '' : 'عدد صحيح لا يقل عن صفر.');
-      if (lv !== '') { lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); fieldIdx.push(i); }
+      rawLen[i] = $('len' + i).value.trim(); rawPlanted[i] = $('planted' + i).value.trim();
+    }
+    const lastFilled = Math.max(0, ...Object.keys(rawLen).filter(i => rawLen[i] !== '').map(Number));
+    for (let i = 1; i <= nTowers; i++) {
+      const lv = rawLen[i], pv = rawPlanted[i];
+      let lenErr = lv === '' || (isFinite(+lv) && +lv > 0) ? ''
+        : 'طول برج ' + i + ' لازم أكبر من صفر (المدخل «' + lv + '») أو يفضل فارغ.';
+      if (lv === '' && i < lastFilled) {
+        lenErr = 'برج ' + i + ' فارغ وبعده أطوال مدخلة — اتحسبت الأطوال المدخلة بس واترقمت من فوق، راجع الترتيب.';
+        warnings.push(lenErr);
+      }
+      if (lenErr && lv !== '') warnings.push(lenErr);
+      fieldError('len' + i, lenErr);
+      let pErr = pv === '' || (Number.isInteger(+pv) && +pv >= 0) ? ''
+        : 'الجور المزروعة في برج ' + i + ' عدد صحيح لا يقل عن صفر.';
+      if (pv !== '' && lv === '') {
+        pErr = 'في جور مزروعة لبرج ' + i + ' من غير طول برج — مش هتتحسب لحد ما تدخل طوله.';
+        warnings.push(pErr);
+      } else if (pErr) warnings.push(pErr);
+      fieldError('planted' + i, pErr);
+      if (lv !== '' && isFinite(+lv) && +lv > 0) {
+        lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); fieldIdx.push(i);
+      }
     }
     const rw = +$('ridgeWidth').value, fd = +$('feddanM2').value;
     renderLenInfo(lengths, fieldIdx, rw, fd);
     const nv = $('nominalFeddan').value.trim(), nominal = nv === '' ? null : +nv;
-    fieldError('ridgeWidth', rw > 0 ? '' : 'عرض الجرّة أكبر من صفر.');
-    fieldError('feddanM2', fd > 0 ? '' : 'حجم الفدان أكبر من صفر.');
-    fieldError('nominalFeddan', nominal == null || nominal > 0 ? '' : 'المساحة الاسمية أكبر من صفر.');
+    const rwErr = isFinite(rw) && rw > 0 ? '' : 'عرض الجرّة أكبر من صفر.';
+    const fdErr = isFinite(fd) && fd > 0 ? '' : 'حجم الفدان أكبر من صفر.';
+    const nomErr = nominal == null || (isFinite(nominal) && nominal > 0) ? '' : 'المساحة الاسمية أكبر من صفر.';
+    fieldError('ridgeWidth', rwErr); fieldError('feddanM2', fdErr);
+    fieldError('nominalFeddan', nomErr);
+    [rwErr, fdErr, nomErr].forEach(e => { if (e) warnings.push(e); });
+    /* تأكيد بصري لكل قيمة جور مزروعة اتسجلت، وخطأ محدد لو عدت جور برجها */
+    let ridgesByField = {};
+    try {
+      areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd })
+        .rows.forEach((x, k) => { ridgesByField[fieldIdx[k]] = x.ridges; });
+    } catch (e) {}
+    for (let i = 1; i <= 20; i++) {
+      const ok = $('plantedOk' + i), el = $('planted' + i), pv = rawPlanted[i] || '';
+      if (!ok || !el) continue;
+      const over = pv !== '' && ridgesByField[i] != null && Number.isInteger(+pv) && +pv > ridgesByField[i];
+      if (over) {
+        const msg = 'الجور المزروعة في برج ' + i + ' (' + pv + ') أكتر من جور البرج كلها (' +
+          ridgesByField[i] + ') — قللها.';
+        fieldError('planted' + i, msg); warnings.push(msg);
+      }
+      const recorded = pv !== '' && rawLen[i] && Number.isInteger(+pv) && +pv >= 0 && !over;
+      ok.hidden = !recorded;
+      ok.textContent = recorded ? '✓ اتسجلت: ' + pv + ' جرّة مزروعة في برج ' + i +
+        (ridgesByField[i] != null ? ' من ' + ridgesByField[i] : '') : '';
+      el.classList.toggle('saved', !!recorded);
+    }
+    const warnBox = $('areaWarnings');
+    if (warnBox) {
+      warnBox.hidden = !warnings.length;
+      warnBox.textContent = warnings.length ? 'تنبيهات: ' + warnings.join(' · ') : '';
+    }
     try {
       const r = areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd, nominalFeddan: nominal,
         planted, plantedSide: $('plantedSide').value });
       const sideAr = r.plantedSide === 'center' ? 'ناحية السنتر' : 'ناحية الطرف';
       /* كل نتيجة بعلامة اختيار لوحدها، ويعرض اختياراته فقط */
-      let chosen = ['totalRidges', 'halfFeddan', 'halfHa', 'towerTable'];
-      try { const v = JSON.parse(localStorage.getItem('sayl-area-results-v1') || '{}');
-        if (Array.isArray(v)) chosen = v; } catch (e) {}
-      document.querySelectorAll('[data-area-result]').forEach(cb => {
-        cb.checked = chosen.includes(cb.dataset.areaResult);
-      });
+      const chosen = [...document.querySelectorAll('[data-area-result]:checked')]
+        .map(cb => cb.dataset.areaResult);
       const has = id => chosen.includes(id);
       const showDetail = has('towerTable'), showNominal = has('nominalRadius');
       const top = $('areaTotalTop');
@@ -156,18 +326,33 @@ if (typeof document !== 'undefined') {
         card('remainingRidges', 'عدد الجور المتبقية', num(r.remainingRidges, 0)),
         card('remainingArea', 'مساحة المتبقية (فدان)', num(r.remainingFeddan, 3)),
       ].join('');
+      const maxSlice = Math.max(...r.rows.map(x => x.areaFeddan), 0.000001);
+      const sliceChart = has('sliceChart')
+        ? '<div class="slice-chart" role="img" aria-label="رسم شرائح مساحة الأبراج: برج 1 ' +
+          r.rows[0].areaFeddan.toFixed(3) + ' فدان وآخر برج ' +
+          r.rows[r.rows.length - 1].areaFeddan.toFixed(3) + ' فدان">' +
+          '<h3>شرائح المساحة — القريب من السنتر أكبر من الطرف</h3>' +
+          r.rows.map(x => '<div class="slice-row"><span class="slice-label">برج ' + num(x.tower, 0) +
+            '</span><span class="slice-track"><span class="slice-bar" style="width:' +
+            Math.max(2, x.areaFeddan / maxSlice * 100).toFixed(1) + '%"></span></span>' +
+            '<span class="slice-value">' + num(x.areaFeddan, 3) + ' فدان · ' +
+            num(x.sharePct, 1) + '%</span></div>').join('') + '</div>' : '';
       const towerTable = has('towerTable')
         ? '<div class="tablewrap"><table><thead><tr><th>البرج</th><th>الطول (م)</th>' +
-          '<th>عدد الجور</th><th>مساحة البرج (فدان)</th><th>مساحة البرج (هكتار)</th></tr></thead><tbody>' +
+          '<th>عدد الجور</th><th>مساحة البرج (فدان)</th><th>مساحة البرج (هكتار)</th>' +
+          '<th>نسبة البرج من الإجمالي %</th><th>المساحة التراكمية من السنتر (فدان)</th></tr></thead><tbody>' +
           r.rows.map(x => '<tr><td data-label="البرج">' + num(x.tower, 0) + '</td>' +
             '<td data-label="الطول (م)">' + num(x.lengthM, 2) + '</td>' +
             '<td data-label="عدد الجور">' + num(x.ridges, 0) + '</td>' +
             '<td data-label="مساحة البرج (فدان)">' + num(x.areaFeddan, 3) + '</td>' +
-            '<td data-label="مساحة البرج (هكتار)">' + num(x.areaHa, 3) + '</td></tr>').join('') +
+            '<td data-label="مساحة البرج (هكتار)">' + num(x.areaHa, 3) + '</td>' +
+            '<td data-label="نسبة البرج من الإجمالي %">' + num(x.sharePct, 2) + '</td>' +
+            '<td data-label="المساحة التراكمية من السنتر (فدان)">' + num(x.cumFeddan, 3) + '</td></tr>').join('') +
           '</tbody></table></div>' : '';
       const detailTable = has('towerDetail')
         ? '<div class="tablewrap"><table><thead><tr><th>البرج</th><th>من–إلى (م)</th>' +
           '<th>طول الجرّة عند البداية (م)</th><th>طول الجرّة عند النهاية (م)</th>' +
+          '<th>نسبة البرج من الإجمالي %</th>' +
           '<th>المساحة التراكمية (فدان)</th><th>المساحة التراكمية (هكتار)</th>' +
           '<th>عدد الجور المزروعة</th><th>مساحة المزروعة (فدان)</th><th>عدد الجور المتبقية</th>' +
           '<th>مساحة المتبقية (فدان)</th></tr></thead><tbody>' +
@@ -175,6 +360,7 @@ if (typeof document !== 'undefined') {
             '<td data-label="من–إلى (م)">' + num(x.fromM, 1) + '–' + num(x.toM, 1) + '</td>' +
             '<td data-label="طول الجرّة عند البداية (م)">' + num(x.ridgeLenStartM, 2) + '</td>' +
             '<td data-label="طول الجرّة عند النهاية (م)">' + num(x.ridgeLenEndM, 2) + '</td>' +
+            '<td data-label="نسبة البرج من الإجمالي %">' + num(x.sharePct, 2) + '</td>' +
             '<td data-label="المساحة التراكمية (فدان)">' + num(x.cumFeddan, 3) + '</td>' +
             '<td data-label="المساحة التراكمية (هكتار)">' + num(x.cumHa, 3) + '</td>' +
             '<td data-label="عدد الجور المزروعة">' + num(x.plantedRidges, 0) + '</td>' +
@@ -187,9 +373,17 @@ if (typeof document !== 'undefined') {
           'مساحة البرج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، والتراكمية مجموع الشرائح من السنتر. ' +
           'المقارنة الاسمية على مساحة العجلة، والجور المزروعة تأخذ نسبتها من طول برجها ' + sideAr + '.</p>'
         : '';
+      lastAreaResult = r;
+      const ph = $('areaPrintHead');
+      if (ph) ph.innerHTML = '<h2>سَيل — حاسبة المساحات وعدد الجور</h2><p>' +
+        new Date().toLocaleDateString('ar-EG') + ' · ' + r.rows.length + ' أبراج · نصف قطر ' +
+        r.radiusM.toFixed(2) + ' م · عرض الجرّة ' + r.ridgeWidthM + ' م · الفدان ' +
+        r.feddanM2 + ' م² · نصف الدائرة ' + r.halfFeddan.toFixed(3) +
+        ' فدان · العجلة الكاملة ' + r.fullFeddan.toFixed(3) + ' فدان</p>';
       box.innerHTML = '<h2>النتيجة</h2>' +
-        (cards ? '<div class="cards">' + cards + '</div>' : '') + towerTable + detailTable;
+        (cards ? '<div class="cards">' + cards + '</div>' : '') + sliceChart + towerTable + detailTable;
     } catch (e) {
+      lastAreaResult = null;
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
@@ -206,18 +400,184 @@ if (typeof document !== 'undefined') {
     printFolded.forEach(d => { d.open = false; });
     printFolded = [];
   });
+  function collectAreaState() {
+    return sanitizeAreaState({ towerCount: $('towerCount').value,
+      ridgeWidth: $('ridgeWidth').value, feddanM2: $('feddanM2').value,
+      nominalFeddan: $('nominalFeddan').value, plantedSide: $('plantedSide').value,
+      circleMode: $('areaCircleMode') ? $('areaCircleMode').value : 'custom',
+      lengths: Array.from({ length: 20 }, (_, i) => $('len' + (i + 1)).value),
+      planted: Array.from({ length: 20 }, (_, i) => $('planted' + (i + 1)).value),
+      results: [...document.querySelectorAll('[data-area-result]:checked')]
+        .map(x => x.dataset.areaResult) });
+  }
+  function setAreaStatus(msg) { const e = $('areaSaveStatus'); if (e) e.textContent = msg; }
+  function saveAreaSettings(msg) {
+    try {
+      const st = collectAreaState();
+      localStorage.setItem('sayl-area-settings-v1', JSON.stringify(st));
+      localStorage.setItem('sayl-area-results-v1', JSON.stringify(st.results));
+      setAreaStatus(msg || '✓ اتحفظت الإعدادات تلقائيًا على هذا الجهاز.');
+    } catch (e) { setAreaStatus('الحفظ التلقائي مش متاح في المتصفح ده — انسخ رابط بالبيانات عشان ما تضيعش.'); }
+  }
+  function applyAreaState(raw) {
+    const st = sanitizeAreaState(raw); if (!st) return false;
+    $('towerCount').value = st.towerCount; $('ridgeWidth').value = st.ridgeWidth;
+    $('feddanM2').value = st.feddanM2; $('nominalFeddan').value = st.nominalFeddan;
+    $('plantedSide').value = st.plantedSide;
+    if ($('areaCircleMode')) $('areaCircleMode').value = st.circleMode;
+    for (let i = 1; i <= 20; i++) {
+      $('len' + i).value = st.lengths[i - 1] || '';
+      $('planted' + i).value = st.planted[i - 1] || '';
+    }
+    document.querySelectorAll('[data-area-result]').forEach(cb => {
+      cb.checked = st.results.includes(cb.dataset.areaResult);
+    });
+    return true;
+  }
   document.addEventListener('DOMContentLoaded', () => {
+    /* سطر تأكيد تحت خانة كل جور مزروعة */
+    for (let i = 1; i <= 20; i++) {
+      const el = $('planted' + i);
+      if (el && !$('plantedOk' + i)) {
+        const ok = document.createElement('p');
+        ok.className = 'planted-ok'; ok.id = 'plantedOk' + i; ok.hidden = true;
+        ok.setAttribute('aria-live', 'polite');
+        el.closest('.field').appendChild(ok);
+      }
+    }
+    /* رابط بالبيانات أولًا، ثم المحفوظ على الجهاز، ثم الافتراضي */
+    const fromLink = areaStateFromHash(location.hash);
+    let restored = false;
+    if (fromLink) restored = applyAreaState(fromLink);
+    if (!restored) {
+      try { restored = applyAreaState(JSON.parse(localStorage.getItem('sayl-area-settings-v1') || 'null')); }
+      catch (e) {}
+    }
+    if (!restored) {
+      try {
+        const v = JSON.parse(localStorage.getItem('sayl-area-results-v1') || 'null');
+        if (Array.isArray(v)) document.querySelectorAll('[data-area-result]').forEach(cb => {
+          cb.checked = v.includes(cb.dataset.areaResult);
+        });
+      } catch (e) {}
+    }
+    /* وضع داكن محفوظ على الجهاز، ويبدأ من تفضيل النظام إن لم يُختر */
+    const themeBtn = $('areaTheme');
+    const applyTheme = dark => {
+      document.body.classList.toggle('dark', !!dark);
+      if (themeBtn) { themeBtn.setAttribute('aria-pressed', String(!!dark));
+        themeBtn.textContent = dark ? 'الوضع الفاتح' : 'الوضع الداكن'; }
+    };
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem('sayl-theme'); } catch (e) {}
+    applyTheme(savedTheme ? savedTheme === 'dark'
+      : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches));
+    if (themeBtn) themeBtn.addEventListener('click', () => {
+      const dark = !document.body.classList.contains('dark');
+      applyTheme(dark);
+      try { localStorage.setItem('sayl-theme', dark ? 'dark' : 'light'); } catch (e) {}
+    });
     const ids = ['towerCount', 'ridgeWidth', 'feddanM2', 'nominalFeddan', 'plantedSide'];
     document.querySelectorAll('[data-area-result]').forEach(cb =>
       cb.addEventListener('change', () => {
-        const v = [...document.querySelectorAll('[data-area-result]:checked')]
-          .map(x => x.dataset.areaResult);
-        try { localStorage.setItem('sayl-area-results-v1', JSON.stringify(v)); } catch (e) {}
-        renderArea();
+        if (['halfFeddan','halfHa','fullFeddan','fullHa'].includes(cb.dataset.areaResult) &&
+            $('areaCircleMode')) $('areaCircleMode').value = 'custom';
+        renderArea(); saveAreaSettings();
       }));
+    if ($('areaCircleMode')) $('areaCircleMode').addEventListener('change', () => {
+      const mode = $('areaCircleMode').value;
+      if (mode !== 'custom') document.querySelectorAll('[data-area-result]').forEach(cb => {
+        const id = cb.dataset.areaResult;
+        if (id === 'halfFeddan' || id === 'halfHa') cb.checked = mode === 'half' || mode === 'both';
+        if (id === 'fullFeddan' || id === 'fullHa') cb.checked = mode === 'full' || mode === 'both';
+      });
+      renderArea(); saveAreaSettings();
+    });
     for (let i = 1; i <= 20; i++) ids.push('len' + i, 'planted' + i);
-    ids.forEach(id => { const el = $(id); if (el) el.addEventListener('input', renderArea); });
+    ids.forEach(id => { const el = $(id); if (el) el.addEventListener('input', () => {
+      renderArea(); saveAreaSettings();
+    }); });
+    const clearBtn = $('areaClear'), resetBtn = $('areaReset'), copyBtn = $('areaCopyLink');
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+      for (let i = 1; i <= 20; i++) { $('len' + i).value = ''; $('planted' + i).value = ''; }
+      $('nominalFeddan').value = '';
+      renderArea();
+      saveAreaSettings('اتمسح الكل: الأطوال والجور المزروعة والمساحة الاسمية — عدد الأبراج والإعدادات زي ما هي، واتحفظ المسح.');
+      $('len1').focus();
+    });
+    if (resetBtn) resetBtn.addEventListener('click', () => {
+      applyAreaState(AREA_DEFAULTS);
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      renderArea();
+      saveAreaSettings('رجعت للقيم الافتراضية (6 أبراج: 56 + 54×5) واتحفظت.');
+    });
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      saveAreaSettings();
+      const link = location.origin + location.pathname + areaStateToHash(collectAreaState());
+      try {
+        await navigator.clipboard.writeText(link);
+        copyBtn.textContent = 'نُسخ الرابط بالبيانات ✓';
+        setAreaStatus('✓ اتنسخ رابط بالبيانات — اللي يفتحه يشوف نفس الأطوال والمزروعة والاختيارات.');
+      } catch (e) { prompt('انسخ رابط المساحات بالبيانات:', link); }
+      setTimeout(() => { copyBtn.textContent = 'نسخ رابط بالبيانات'; }, 2500);
+    });
+    const downloadArea = (name, text, type) => {
+      const blob = new Blob([text], { type });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    const exportGuard = () => {
+      renderArea();
+      if (!lastAreaResult) { setAreaStatus('راجع تنبيهات المدخلات الأول — مفيش نتيجة صالحة للتصدير أو الطباعة.'); return null; }
+      return lastAreaResult;
+    };
+    if ($('areaCsv')) $('areaCsv').addEventListener('click', () => {
+      const r = exportGuard(); if (r) downloadArea('sayl-area.csv', areaCsvText(r), 'text/csv;charset=utf-8');
+    });
+    if ($('areaExcel')) $('areaExcel').addEventListener('click', () => {
+      const r = exportGuard(); if (r) downloadArea('sayl-area.xls', areaExcelText(r), 'application/vnd.ms-excel;charset=utf-8');
+    });
+    if ($('areaPrint')) $('areaPrint').addEventListener('click', () => { if (exportGuard()) window.print(); });
+    const applyExample = (key, label) => {
+      applyAreaState(AREA_EXAMPLES[key]); renderArea();
+      saveAreaSettings('اتطبق مثال «' + label + '» القابل للتعديل واتحفظ — عدّل الأطوال وعرض الجرّة على فعليات جهازك.');
+    };
+    if ($('areaExamplePotato')) $('areaExamplePotato').addEventListener('click', () =>
+      applyExample('potato6', 'بيفوت 6 أبراج بطاطس'));
+    if ($('areaExampleWheat')) $('areaExampleWheat').addEventListener('click', () =>
+      applyExample('wheat8', 'بيفوت 8 أبراج قمح'));
+    if ($('areaApplyLengths')) $('areaApplyLengths').addEventListener('click', () => {
+      const err = $('areaRecipeError');
+      try {
+        const lengths = parseAreaLengthsText($('areaLengthsText').value);
+        $('towerCount').value = lengths.length;
+        for (let i = 1; i <= 20; i++) $('len' + i).value = lengths[i - 1] == null ? '' : lengths[i - 1];
+        if (err) { err.hidden = true; err.textContent = ''; }
+        renderArea();
+        saveAreaSettings('اتطبقت ' + lengths.length + ' أطوال من النص واتحفظت: ' + lengths.join('، ') + ' م.');
+      } catch (e) {
+        if (err) { err.hidden = false; err.textContent = e.message; }
+        setAreaStatus(e.message);
+      }
+    });
+    if ($('areaToSheet')) $('areaToSheet').addEventListener('click', () => {
+      try {
+        let record = null;
+        try { record = JSON.parse(localStorage.getItem('sayl-device-record-v1') || 'null'); } catch (e) {}
+        const hash = areaToSheetHash(collectAreaState(), record);
+        if (!confirm('هتتنقل أطوال الأبراج لتصميم الفواني، وعدد مواضع كل بحر تقدير بداية ' +
+            'على تباعد نحو 2 م. راجع العدد والتباعد على فعليات جهازك قبل الحساب والشراء. أكمل؟')) return;
+        saveAreaSettings('اتنقلت الأطوال لتصميم الفواني' +
+          (record && record.name ? ' بسجل الجهاز «' + record.name + '»' : '') +
+          ' — عدد مواضع كل بحر تقدير بداية على تباعد نحو 2 م، راجعه على فعليات الجهاز قبل الحساب والشراء.');
+        location.href = 'sheet.html' + hash;
+      } catch (e) { setAreaStatus(e.message); }
+    });
     renderArea();
+    if (fromLink) saveAreaSettings('اتفتحت البيانات من الرابط واتحفظت على هذا الجهاز ✓');
+    else if (restored) setAreaStatus('اتسترجعت إعداداتك المحفوظة على هذا الجهاز ✓');
   });
 }
-if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2 };
+if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2, sanitizeAreaState,
+  areaStateToHash, areaStateFromHash, AREA_DEFAULTS, AREA_EXAMPLES, parseAreaLengthsText,
+  areaExportRows, areaCsvText, areaExcelText, areaToSheetState, areaToSheetHash };

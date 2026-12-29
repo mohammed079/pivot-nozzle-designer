@@ -32,11 +32,12 @@ footer{border-top:1.5px solid var(--line);margin-top:20px;padding-bottom:20px}
 .step{display:inline-grid;place-items:center;width:30px;height:30px;border:2px solid var(--water);color:var(--water);font-size:16px;vertical-align:-6px;margin-inline-end:6px;direction:ltr;background:var(--paper)}
 .units-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .units-label{font-weight:700}
+.example-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
 .seg{display:flex;border:2px solid var(--water);overflow:hidden}
 .seg-btn{background:var(--paper);color:var(--water);border:0;border-radius:0;min-height:48px;padding:8px 18px}
 .seg-btn.on{background:var(--water);color:#fff}
-details.meta-fold,details.recipe-fold,details.more-details{margin-top:16px;border:1.5px solid var(--line);padding:12px;background:var(--straw)}
-details.meta-fold summary,details.recipe-fold summary,details.more-details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:48px;display:flex;align-items:center}
+details.meta-fold,details.recipe-fold,details.wind-fold,details.more-details{margin-top:16px;border:1.5px solid var(--line);padding:12px;background:var(--straw)}
+details.meta-fold summary,details.recipe-fold summary,details.wind-fold summary,details.more-details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:48px;display:flex;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
 .field{position:relative;border:1.5px solid var(--line);border-top:5px solid var(--water);border-radius:0;padding:12px;background:var(--straw);display:flex;flex-direction:column;gap:6px;min-width:0}
 .field[hidden]{display:none!important}
@@ -46,6 +47,8 @@ details.meta-fold summary,details.recipe-fold summary,details.more-details summa
 .field-wide{grid-column:span 2}
 @media (max-width:640px){.field-wide{grid-column:span 1}}
 label.check{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600}
+label.check input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none}
+.speed-full-toggle{display:inline-flex;width:fit-content;margin:0 0 8px;cursor:pointer}
 input,select,textarea{font:inherit;padding:10px;border:1.5px solid var(--ink);border-radius:0;background:#FFFDF6;color:var(--ink);min-height:48px;width:100%;min-width:0;font-size:17px}
 select{text-overflow:ellipsis}
 #family{width:100%}
@@ -74,7 +77,8 @@ input.bad,select.bad,textarea.bad{border:2.5px solid var(--warn);outline-color:v
 .plug-btn{width:48px;height:48px;min-height:48px;padding:0;border-radius:0;background:var(--paper);color:var(--ink);border:1.5px solid var(--line);font-weight:600;direction:ltr}
 .plug-btn.plugged{background:var(--straw);border-color:var(--copper);color:var(--copper);text-decoration:line-through;text-decoration-thickness:3px}
 .span-err{color:var(--warn);font-weight:700}
-.action-bar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;gap:8px;padding:10px 12px;background:var(--paper);border-top:2px solid var(--ink)}
+.action-bar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--paper);border-top:2px solid var(--ink)}
+.action-note{flex-basis:100%;margin:0;font-size:14px;color:var(--muted);text-align:center}
 .action-bar button{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap}
 .action-bar a{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
 button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:0;background:var(--water);color:#fff;cursor:pointer;min-height:48px}
@@ -330,3 +334,73 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 .result-box input{width:20px;height:20px;min-height:20px}
 .view-group{display:flex;flex-direction:column;gap:6px}
 .view-group .result-box{margin-inline-start:14px}
+
+.area-tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
+.area-tools button{flex:1 1 150px}
+.planted-ok{color:#1E6B3A;font-weight:700;margin:0;font-size:15px}
+.planted-ok[hidden]{display:none}
+input.saved{border:2.5px solid #1E6B3A}
+
+/* ملاحظات 4-6: شريط 3 أزرار وقائمة المزيد، معلومة مميزة، وحدات فوق النتائج */
+.action-bar{flex-wrap:wrap}
+.action-menu{position:absolute;inset-inline:12px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:8px;padding:12px;background:var(--paper);border:2px solid var(--ink);box-shadow:0 6px 18px rgba(23,33,29,.25)}
+.action-menu[hidden]{display:none}
+.action-menu button{flex:none;width:100%}
+.action-menu .action-note{margin:0;font-size:14px;color:var(--muted)}
+ul.warn li.info{border-inline-start-color:var(--water);background:#F2F7F4}
+ul.warn li.info .warn-code{border-color:var(--water);color:var(--water)}
+.results-units{justify-content:flex-end;margin-bottom:6px}
+
+/* مساحات متوسطة/منخفضة: أمثلة ووصفة ورسم شرائح وداكن وطباعة نظيفة */
+details.read-more{margin:10px 0;border:1.5px solid var(--line);padding:10px 12px;background:var(--straw)}
+details.read-more summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;color:var(--water)}
+.area-examples{align-items:center}
+.area-examples .note{flex:1 1 160px}
+.area-recipe .field{margin-top:10px}
+.area-circle-mode{margin:12px 0}
+.slice-chart{border:1.5px solid var(--line);border-top:5px solid var(--water);padding:14px;margin:14px 0;background:#FFFDF6}
+.slice-chart h3{margin:0 0 12px}
+.slice-row{display:grid;grid-template-columns:74px 1fr minmax(132px,auto);gap:10px;align-items:center;margin:7px 0}
+.slice-label{font-weight:700}
+.slice-track{height:22px;background:var(--straw);border:1.5px solid var(--line);overflow:hidden}
+.slice-bar{display:block;height:100%;background:var(--water);border-inline-end:4px solid var(--copper)}
+.slice-value{font-weight:600;white-space:nowrap}
+.area-print-head{display:none}
+body.dark{--paper:#101816;--ink:#F1EAD8;--water:#63B7C9;--copper:#E08A4C;--straw:#1D2925;--warn:#FF9A7A;--line:#43564F;--muted:#C4CFC8;background:var(--paper);color:var(--ink)}
+body.dark .hero,body.dark .topnav,body.dark .bottomnav,body.dark .action-bar{background:var(--paper)}
+body.dark input,body.dark select,body.dark textarea,body.dark .span-box,body.dark .view-box,
+body.dark .result-box,body.dark .slice-chart,body.dark ul.warn li,body.dark .error-banner,
+body.dark .span-card,body.dark .tool-card{background:#18211E;color:var(--ink)}
+body.dark button.ghost,body.dark .action-bar a.ghost,body.dark .chip-btn{background:#18211E;color:var(--water)}
+body.dark .seg-btn{background:#18211E;color:var(--water)}
+body.dark .seg-btn.on{background:var(--water);color:#101816}
+body.dark tbody tr:nth-child(even){background:rgba(99,183,201,.10)}
+body.dark .mobile-bar{background:#050807}
+@media (max-width:640px){
+  .area-length-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .area-length-grid .field{padding:8px;gap:4px}
+  .area-length-grid .field label{font-size:14px;min-height:0}
+  .area-length-grid input{font-size:16px;padding:8px;min-height:44px}
+  .area-length-grid .note,.area-length-grid .planted-ok,.area-length-grid .err{font-size:13px}
+  .area-tools button{flex:1 1 132px;padding:10px 8px}
+  .slice-row{grid-template-columns:58px 1fr;gap:6px 8px}
+  .slice-value{grid-column:2;font-size:14px}
+  .result-box{padding:7px 9px}
+}
+@media print{
+  body.area-page{background:#fff;color:#17211D}
+  body.area-page .hero,body.area-page .topnav,body.area-page .bottomnav,body.area-page footer,
+  body.area-page .area-tools,body.area-page #areaSaveStatus,body.area-page .area-recipe,
+  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,
+  body.area-page .area-total-top,body.area-page #areaWarnings,
+  body.area-page #areaCalc>h1,body.area-page #areaCalc>h2,body.area-page #areaCalc>.note,
+  body.area-page #areaCalc>.read-more,body.area-page #areaCalc>.grid{display:none!important}
+  body.area-page .area-print-head{display:block;border-bottom:3px solid #146C7E;margin-bottom:6mm}
+  body.area-page .area-print-head h2{margin:0 0 2mm}
+  body.area-page .slice-chart{break-inside:avoid;background:#fff}
+  body.area-page #areaResult table{display:table;min-width:0;width:100%;font-size:9.5pt}
+  body.area-page #areaResult thead{display:table-header-group}
+  body.area-page #areaResult tbody tr{display:table-row;border:0;background:#fff;padding:0;margin:0}
+  body.area-page #areaResult td{display:table-cell;text-align:center;border-bottom:1px solid #C9BFA3;padding:3px 4px}
+  body.area-page #areaResult td::before{content:none}
+}

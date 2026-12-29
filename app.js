@@ -902,6 +902,19 @@ const RESULT_DEFS = [
 ];
 const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
   'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'FAMILY_SIZE'];
+/* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
+   ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
+const ASSUMPTION_CODES = ['DIAMETER_NULL'];
+const INFO_CODES = ['COUNT_OVER_14'];
+function warningKind(w) {
+  return BLOCKING_CODES.includes(w.code) ? 'blocking'
+    : INFO_CODES.includes(w.code) ? 'info' : 'warn';
+}
+const WARNING_KIND_AR = { blocking: 'مانع', warn: 'تحذير', info: 'معلومة' };
+function visibleWarnings(warnings) {
+  return [...new Map((warnings || []).filter(w => !ASSUMPTION_CODES.includes(w.code))
+    .map(w => [w.code + '|' + w.text, w])).values()];
+}
 function blockingWarnings(warnings) {
   return [...new Map((warnings || []).filter(w => BLOCKING_CODES.includes(w.code))
     .map(w => [w.code + '|' + w.text, w])).values()];
@@ -998,11 +1011,11 @@ function neoPrintHTML(result, opts = {}) {
     return tbl(['المقاس', 'قطر الفتحة مم', 'العدد', 'المقاس', 'قطر الفتحة مم', 'العدد'],
       left.map((x, i) => '<tr>' + cell(x) + cell(right[i]) + '</tr>'), title);
   };
-  const warn = result.warnings.length
+  const warnList = visibleWarnings(result.warnings);
+  const warn = warnList.length
     ? '<h3>تحذيرات الحراس</h3><ul class="neo-warn">' +
-      [...new Map(result.warnings.map(w => [w.code + '|' + w.text, w])).values()]
-        .map(w => '<li>' + esc(w.text) + '</li>').join('') + '</ul>'
-    : '<p>لا تحذيرات حراس.</p>';
+      warnList.map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>'
+    : '<p>لا تحذيرات خطر فعلي.</p>';
   const sizes = Object.entries(result.counts).sort((a, b) => a[0] - b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
     (meta.length ? kv(meta.map(x => [x.label, esc(x.value)])) : '') +
@@ -1159,7 +1172,7 @@ function sanitizeState(st) {
     out.spanBoxes = st.spanBoxes.slice(0, 30).map(b => {
       if (!b || typeof b !== 'object') return null;
       const len = Number(b.len), cnt = Number(b.cnt);
-      if (!isFinite(len) || len < 0 || len > 10000 || !Number.isInteger(cnt) || cnt < 0 || cnt > 1000) return null;
+      if (!isFinite(len) || len <= 0 || len > 10000 || !Number.isInteger(cnt) || cnt < 1 || cnt > 1000) return null;
       const plugs = Array.isArray(b.plugs) ? [...new Set(b.plugs.map(Number)
         .filter(x => Number.isInteger(x) && x >= 1 && x <= Math.max(cnt, 1000)))].slice(0, 1000) : [];
       const distances = Array.isArray(b.distances) ? b.distances.slice(0, 1000).map(Number)
@@ -1169,8 +1182,8 @@ function sanitizeState(st) {
         distances: distances && distances.length ? distances : null,
         distAuto: !!b.distAuto, plugsOpen: !!b.plugsOpen,
         offset: offset === '' || (isFinite(offset) && offset >= 0 && offset <= 10000) ? offset : '' };
-    }).filter(Boolean);
-    if (!out.spanBoxes.length) delete out.spanBoxes;
+    });
+    if (!out.spanBoxes.length || out.spanBoxes.includes(null)) delete out.spanBoxes;
   }
   return out;
 }
@@ -1194,6 +1207,7 @@ if (typeof document !== 'undefined') {
     $('endPLabel').textContent = m ? 'ضغط النهاية (بار)' : 'ضغط النهاية (psi)';
     $('regSetLabel').textContent = m ? 'ضبط المنظم (بار، اختياري)' : 'ضبط المنظم (psi، اختياري)';
     $('regSet').placeholder = m ? 'مثال 0.41' : 'مثال 6';
+    if ($('endP')) $('endP').placeholder = m ? 'مثال: 1.03' : 'مثال: 15';
     $('unitMetric').classList.toggle('on', m);
     $('unitImperial').classList.toggle('on', !m);
   }
@@ -1268,8 +1282,9 @@ if (typeof document !== 'undefined') {
     `<button type="button" class="plug-btn${(b.plugs || []).includes(k + 1) ? ' plugged' : ''}" data-plug="${k + 1}" aria-pressed="${(b.plugs || []).includes(k + 1)}" title="موضع ${k + 1}${(b.plugs || []).includes(k + 1) ? ' مسدود' : ''}">${k + 1}</button>`).join('');
   function distSumText(b) {
     const { sum, bad } = distSumInfo(b.len, b.cnt, b.distances);
-    return { bad, text: 'مجموع المسافات ' + sum.toFixed(2) + ' م من طول البحر ' +
-      (+b.len || 0).toFixed(2) + ' م' + (bad ? ' — يجب أن يتساويا.' : ' — متساويان.') };
+    const showBad = bad && errorsVisibleFor('spans');
+    return { bad: showBad, text: 'مجموع المسافات ' + sum.toFixed(2) + ' م من طول البحر ' +
+      (+b.len || 0).toFixed(2) + ' م' + (showBad ? ' — يجب أن يتساويا.' : bad ? '.' : ' — متساويان.') };
   }
   /* سطر الجمع يتبع طول البحر وعدده الحاليين في كل تعديل، لا طولًا قديمًا */
   function updateDistSum(i, b) {
@@ -1280,14 +1295,17 @@ if (typeof document !== 'undefined') {
     elSum.textContent = text;
   }
   function bindDistInputs(box, i, b) {
-    box.querySelectorAll('input[data-dist]').forEach(el => el.addEventListener('input', () => {
+    box.querySelectorAll('input[data-dist]').forEach(el => {
+      el.addEventListener('blur', () => markTouched('spans'));
+      el.addEventListener('input', () => {
       touchBoxes();
       b.distAuto = false;
       if (!b.distances) b.distances = [];
       b.distances[+el.dataset.dist] = el.value === '' ? 0 : +el.value;
       updateDistSum(i, b);
       syncRecipe(); saveState(); scheduleRun();
-    }));
+      });
+    });
   }
   function bindPlugButtons(box, i, b) {
     box.querySelectorAll('button[data-plug]').forEach(btn => btn.addEventListener('click', () => {
@@ -1366,6 +1384,7 @@ if (typeof document !== 'undefined') {
     $('spanBoxes').querySelectorAll('.span-box').forEach(box => {
       const i = +box.dataset.span, b = spanBoxes[i];
       box.querySelectorAll('input[data-k]').forEach(el => {
+        el.addEventListener('blur', () => markTouched('spans'));
         el.addEventListener('input', () => {
           touchBoxes();
           b[el.dataset.k] = el.value === '' ? '' : +el.value;
@@ -1417,7 +1436,9 @@ if (typeof document !== 'undefined') {
     const live = $('recipeLive'), err = $('err-recipe');
     if (recipeStaleError && !recipeEditedWhileStale) {
       live.textContent = '';
-      err.textContent = recipeStaleError; err.hidden = false; $('spans').classList.add('bad');
+      if (errorsVisibleFor('spans')) {
+        err.textContent = recipeStaleError; err.hidden = false; $('spans').classList.add('bad');
+      } else { err.textContent = ''; err.hidden = true; $('spans').classList.remove('bad'); }
       return null;
     }
     try {
@@ -1429,7 +1450,9 @@ if (typeof document !== 'undefined') {
       return spans;
     } catch (e) {
       live.textContent = '';
-      err.textContent = e.message; err.hidden = false; $('spans').classList.add('bad');
+      if (errorsVisibleFor('spans')) {
+        err.textContent = e.message; err.hidden = false; $('spans').classList.add('bad');
+      } else { err.textContent = ''; err.hidden = true; $('spans').classList.remove('bad'); }
       return null;
     }
   }
@@ -1444,6 +1467,9 @@ if (typeof document !== 'undefined') {
     if (Array.isArray(v) && v.length) selectedViews = v.filter(x => VIEW_DEFS.some(d => d.id === x)); } catch (e) {}
   if (!selectedViews.length) selectedViews = [...DEFAULT_VIEWS];
   let hasCalculated = false, editingInputs = false, technicianMode = false,
+    calcAttempted = false;
+  const touchedFields = new Set();
+  const errorsVisibleFor = id => calcAttempted || touchedFields.has(id);
     importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
   function deviceRecord() {
     try { return JSON.parse(localStorage.getItem(RECORD_KEY) || '{}'); } catch (e) { return null; }
@@ -1495,7 +1521,15 @@ if (typeof document !== 'undefined') {
     if (st.transferredFrom) transferredFrom = st.transferredFrom;
     if (st.version != null) linkVersion = st.version;
     if (st.units && st.units !== units) { units = st.units; }
-    FIELD_IDS.forEach(id => { if (st[id] != null && $(id)) $(id).value = st[id]; });
+    const REQUIRED_DEFAULTS = ['Q','IDmm','C','dropM','endP','minSize','shape','revH100','sectorAngle','pcAngle'];
+    FIELD_IDS.forEach(id => {
+      if (st[id] != null && $(id) && !(st[id] === '' && REQUIRED_DEFAULTS.includes(id)))
+        $(id).value = st[id];
+    });
+    if (units === 'imperial') {
+      if (!st.Q) $('Q').value = '1000';
+      if (!st.endP) $('endP').value = '15';
+    }
     if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
     if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) {
@@ -1511,8 +1545,6 @@ if (typeof document !== 'undefined') {
   function saveState() {
     if (!importedFromLink && !technicianMode)
       try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) { /* تخزين ممتلئ أو محظور */ }
-    const rl = $('reportLink');
-    if (rl) rl.href = 'report.html' + designLink().slice(designLink().indexOf('#'));
   }
   function loadState() {
     if (location.hash.startsWith('#d=')) {
@@ -1548,30 +1580,49 @@ if (typeof document !== 'undefined') {
     if (err) { err.textContent = msg || ''; err.hidden = !msg; }
     if (el) el.classList.toggle('bad', !!msg);
   }
+  /* رسائل الخطأ لا تظهر عند الفتح الأول: بعد أول محاولة حساب تظهر كلها،
+     وقبلها لا يظهر إلا خطأ حقل غادره المستخدم بنفسه (touched). */
   function showErrors(errors, focusFirst) {
-    ['Q', 'IDmm', 'C', 'dropM', 'endP', 'minSize', 'shape', 'regSet', 'revH100', 'marks', 'spans']
-      .forEach(id => setFieldError(id, errors[id] || ''));
-    const msgs = Object.values(errors);
+    const visible = {};
+    Object.entries(errors).forEach(([id, msg]) => {
+      if (errorsVisibleFor(id)) visible[id] = msg;
+    });
+    ['Q', 'IDmm', 'C', 'dropM', 'endP', 'minSize', 'shape', 'regSet', 'revH100',
+     'sectorAngle', 'pcAngle', 'marks', 'spans']
+      .forEach(id => setFieldError(id, visible[id] || ''));
+    const msgs = Object.values(errors), visibleMsgs = Object.values(visible);
     const banner = $('errorBanner');
-    if (msgs.length) {
-      banner.innerHTML = 'راجع المدخلات: ' + msgs.map(esc).join(' ');
+    if (msgs.length && calcAttempted) {
+      banner.innerHTML = 'راجع المدخلات: ' + visibleMsgs.map(esc).join(' ');
       banner.hidden = false;
       document.querySelectorAll('[data-view]').forEach(p => { p.hidden = true; });
       /* الملخص السابق يبقى ظاهرًا موسومًا قديمًا، لا يختفي ولا يُقرأ كحالي */
       $('summary').hidden = !$('summary').innerHTML.trim();
       markStale(); stampPrintStale();
       if (focusFirst) {
-        const firstId = Object.keys(errors)[0];
+        const firstId = Object.keys(visible)[0];
         const el = $(firstId) || $('spanBoxes');
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (el.focus) el.focus({ preventScroll: true });
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (el.focus) el.focus({ preventScroll: true });
+        }
       }
+    } else if (msgs.length) {
+      /* قبل أول حساب: إطار/رسالة الحقل المغادَر فقط، بلا بانر ولا إخفاء لوحات */
+      banner.hidden = true;
+      markStale(); stampPrintStale();
     } else {
       banner.hidden = true;
-      applyViews();
-      clearStale();
+      if (!editingInputs) { applyViews(); clearStale(); }
     }
     return msgs.length === 0;
+  }
+  function markTouched(id) {
+    touchedFields.add(id);
+    const { errors } = collectErrors();
+    showErrors(errors, false);
+    recipeLive();
+    if (id === 'spans') spanBoxes.forEach((b, i) => updateDistSum(i, b));
   }
 
   /* النتائج القديمة تُعتّم وتُوسم حتى تصل إعادة الحساب، فلا تُقرأ كأنها للمدخلات الحالية */
@@ -1693,6 +1744,8 @@ if (typeof document !== 'undefined') {
     return 'الأساس: ضغط نهاية ' + (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج') +
       ' — نظام مقاس n/' + (r ? r.system.denominator : '') +
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
+      (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
+        ? ' — افتراض معلن: قطر الابتلال غير منشور لهذه العائلة فلا يُحسب ولا تُعرض شدة لحظية' : '') +
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
       ' — إصدار ' + currentVersion();
   }
@@ -1703,18 +1756,18 @@ if (typeof document !== 'undefined') {
     lastBlockers = blockingWarnings(r.warnings);
     const box = $('mandatoryWarnings');
     if (box) {
-      const all = [...new Map(r.warnings.map(w => [w.code + '|' + w.text, w])).values()];
+      const all = visibleWarnings(r.warnings);
       box.innerHTML = (lastBlockers.length
         ? '<h2 class="blocker-title">تحذيرات مانعة (' + lastBlockers.length + ')</h2>' : '') +
         (all.length ? '<ul class="warn">' + all.map(w => {
-          const t = warningTarget(w, r), blocking = BLOCKING_CODES.includes(w.code);
-          return '<li data-code="' + w.code + '"' + (blocking ? ' class="blocking"' : '') + '>' +
-            (blocking ? '<b>مانع:</b> ' : '') + '<span class="warn-text">' + esc(w.text) + '</span> ' +
+          const t = warningTarget(w, r), kind = warningKind(w);
+          return '<li data-code="' + w.code + '" class="' + kind + '">' +
+            '<b>' + WARNING_KIND_AR[kind] + ':</b> <span class="warn-text">' + esc(w.text) + '</span> ' +
             '<a class="warn-link" href="' + t.href + '" data-warn-view="' + t.view + '">روح لـ' + esc(t.label) + '</a>' +
             '<span class="warn-code" dir="ltr">' + w.code + '</span>' +
             '<span class="warn-decisive">القياس أو المستند الحاسم: ' +
             esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة') + '.</span></li>';
-        }).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>');
+        }).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>');
       box.querySelectorAll('.warn-link').forEach(a => a.addEventListener('click', e => {
         e.preventDefault();
         if (!selectedViews.includes(a.dataset.warnView)) {
@@ -1753,11 +1806,7 @@ if (typeof document !== 'undefined') {
     line.append(span, btn);
   }
   let last = null, lastMeta = '';
-  function run(scrollToSummary) {
-    if (editingInputs && !scrollToSummary) { markStale(); saveState(); return; }
-    updatePrintMeta();
-    const family = FAMILIES_DATA.find(f => f.id === famSel.value);
-    if (family && $('autosys').checked) sysSel.value = family.system;
+  function collectErrors() {
     const errors = validateInputs({ Q: inputQgpm(), IDmm: $('IDmm').value, C: $('C').value,
       dropM: $('dropM').value, endP: inputEndPsi(), endBasis: $('endBasis').value,
       minSize: $('minSize').value, shapePct: $('shape').value,
@@ -1780,6 +1829,14 @@ if (typeof document !== 'undefined') {
       });
     } catch (e) { errors.spans = e.message; }
     try { marks = parseMarks($('marks').value); } catch (e) { errors.marks = e.message; }
+    return { errors, spans, marks };
+  }
+  function run(scrollToSummary) {
+    if (editingInputs && !scrollToSummary) { markStale(); saveState(); return; }
+    updatePrintMeta();
+    const family = FAMILIES_DATA.find(f => f.id === famSel.value);
+    if (family && $('autosys').checked) sysSel.value = family.system;
+    const { errors, spans, marks } = collectErrors();
     if (!showErrors(errors, scrollToSummary)) { last = null; saveState(); return; }
     try {
       const input = { Q: inputQgpm(), spans, IDmm: +$('IDmm').value, C: +$('C').value,
@@ -1816,7 +1873,7 @@ if (typeof document !== 'undefined') {
         <p class="note">التشكيل ${input.shapePct}%: أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         ${r.regulator ? `<p class="note">وضع منظم ${press(r.regulator.setPsi)} مفعّل: التحجيم عند ضغط الضبط الثابت، وحارس دخول كل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b> — ${esc(r.regulator.marginLabel)}. هامش الأنبوب وحده للمقارنة فقط ولا يحكم الحارس.${r.regulator.ok ? ' كل المخارج سليمة.' : ' ' + r.regulator.starvedCount + ' مخرجًا جائعًا تصرفه تقدير عند الضغط المتاح.'}</p>` : ''}
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a> — ${esc(r.system.kBasis)}.</p>` : ''}
-        ${r.warnings.length ? '<ul class="warn">' + [...new Map(r.warnings.map(w => [w.code + '|' + w.text, w])).values()].map(w => `<li data-code="${w.code}"><span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>'}`;
+        ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
 
       $('profile').innerHTML = profileSVG(r);
       $('rateStrip').innerHTML = rateStripSVG(r);
@@ -1987,7 +2044,11 @@ if (typeof document !== 'undefined') {
     fillFamilies();
     renderSpanBoxes(); syncRecipe(); applyUnitLabels();
     loadState();
-    if (importedFromLink || technicianMode) hasCalculated = true;
+    if (importedFromLink || technicianMode) { hasCalculated = true; calcAttempted = true; }
+    /* طية الرياح مطوية افتراضيًا، وتفتح فقط إن وُجدت بيانات رياح محفوظة/منقولة */
+    if ($('windFold') && (($('placeName') && $('placeName').value.trim()) ||
+        ($('windManual') && $('windManual').value !== '') ||
+        ($('windLat') && $('windLat').value !== ''))) $('windFold').open = true;
     run(false);
     renderViewBoxes(); renderDeviceRecord(); applyViews();
     if (hasCalculated) {
@@ -2003,6 +2064,7 @@ if (typeof document !== 'undefined') {
         .forEach(el => { el.hidden = true; });
     }
     const doCalc = () => {
+      calcAttempted = true;
       editingInputs = false; hasCalculated = true; recordEvent(); run(true);
       if ($('viewPanel') && !technicianMode) $('viewPanel').hidden = false;
       if ($('viewLine')) $('viewLine').hidden = true;
@@ -2011,6 +2073,29 @@ if (typeof document !== 'undefined') {
     $('calc').addEventListener('click', doCalc);
     if ($('calcMain')) $('calcMain').addEventListener('click', doCalc);
     $('refresh').addEventListener('click', doCalc);
+    if ($('fillExample')) $('fillExample').addEventListener('click', () => {
+      const m = units === 'metric';
+      const vals = { Q: m ? '227.1247' : '1000', IDmm: '150', C: '150', dropM: '1.8',
+        endP: m ? '1.0342' : '15', endBasis: 'pipe', marks: '', system: 'senninger_up3',
+        family: 'senninger.super_spray', minSize: '5', shape: '0', regSet: '', pipeH: '',
+        clearance: '', revH100: '12', lastTowerR: '', sectorAngle: '360', pcAngle: '180' };
+      Object.entries(vals).forEach(([id, v]) => { if ($(id)) $(id).value = v; });
+      if ($('autosys')) $('autosys').checked = true;
+      spanBoxes = Array.from({ length: 6 }, () =>
+        ({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, distAuto: true, offset: '' }));
+      openSpan = 0; touchBoxes();
+      calcAttempted = false; touchedFields.clear();
+      hasCalculated = false; editingInputs = false;
+      if ($('inputsPanel')) $('inputsPanel').hidden = false;
+      if ($('inputsLine')) $('inputsLine').hidden = true;
+      renderSpanBoxes(); syncRecipe(); applyUnitLabels(); saveState(); run(false);
+      renderViewBoxes(); applyViews();
+    });
+    /* مغادرة حقل = إظهار خطئه هو فقط قبل أول حساب */
+    document.querySelectorAll('.inputs input,.inputs select,.inputs textarea').forEach(el => {
+      if (!el.id) return;
+      el.addEventListener('blur', () => markTouched(el.id === 'spans' ? 'spans' : el.id));
+    });
     document.querySelectorAll('[data-preset]').forEach(btn =>
       btn.addEventListener('click', () => {
         selectedViews = [...VIEW_PRESETS[btn.dataset.preset]];
@@ -2030,10 +2115,12 @@ if (typeof document !== 'undefined') {
       syncUnitButtons();
     }); };
     function syncUnitButtons() {
-      [['unitMetric','metric'],['unitImperial','imperial'],['unitMetric2','metric'],['unitImperial2','imperial']]
+      [['unitMetric','metric'],['unitImperial','imperial'],['unitMetric2','metric'],['unitImperial2','imperial'],
+       ['unitMetric3','metric'],['unitImperial3','imperial']]
         .forEach(([id, u]) => { const el = $(id); if (el) el.classList.toggle('on', units === u); });
     }
-    unitBtn('unitMetric2', 'metric'); unitBtn('unitImperial2', 'imperial'); syncUnitButtons();
+    unitBtn('unitMetric2', 'metric'); unitBtn('unitImperial2', 'imperial');
+    unitBtn('unitMetric3', 'metric'); unitBtn('unitImperial3', 'imperial'); syncUnitButtons();
     $('unitMetric').addEventListener('click', () => { convertUnitInputs('metric'); saveState(); run(false); });
     $('unitImperial').addEventListener('click', () => { convertUnitInputs('imperial'); saveState(); run(false); });
     $('addSpan').addEventListener('click', () => {
@@ -2056,6 +2143,7 @@ if (typeof document !== 'undefined') {
       recipeLive();
     });
     $('applyRecipe').addEventListener('click', () => {
+      calcAttempted = true; touchedFields.add('spans');
       /* ممنوع الكتابة فوق مربعات أحدث من النص: التطبيق يُرفض حتى تتزامن أو يُعدَّل النص يدويًا */
       if (boxesRev > recipeRev && !recipeEditedWhileStale) {
         const err = $('err-recipe');
@@ -2071,7 +2159,10 @@ if (typeof document !== 'undefined') {
       renderSpanBoxes(); syncRecipe(); saveState(); run(true);
     });
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
-      el.addEventListener('change', () => { saveState(); run(false); }));
+      el.addEventListener('change', () => {
+        if (el.id) touchedFields.add(el.id);
+        saveState(); run(false);
+      }));
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
     on('csv', 'click', () => {
       if (!last) return;
@@ -2080,6 +2171,7 @@ if (typeof document !== 'undefined') {
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
     function openPrintChoice() {
+      calcAttempted = true;
       if (!hasCalculated) { hasCalculated = true; editingInputs = false; run(false); }
       const pc = $('printChoice'), gate = $('calcGate');
       if (!pc) { document.body.classList.add('print-full'); window.print(); return; }
@@ -2095,6 +2187,7 @@ if (typeof document !== 'undefined') {
       pc.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function doPrint(mode) {
+      calcAttempted = true;
       if (!editingInputs) run(false); else stampPrintStale();
       document.body.classList.toggle('print-full', mode === 'full');
       document.body.classList.toggle('print-partial', mode === 'partial');
@@ -2105,15 +2198,32 @@ if (typeof document !== 'undefined') {
         head.innerHTML = '<h2>سَيل — طباعة جزئية (المعروض فقط)</h2><p>' +
           esc($('basisLine') ? $('basisLine').textContent : '') +
           ' — ' + new Date().toLocaleDateString('ar-EG') + '</p>' +
-          (last.warnings.length ? '<h3>التحذيرات</h3><ul>' +
-            [...new Map(last.warnings.map(w => [w.code + '|' + w.text, w])).values()]
-              .map(w => '<li>' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات.</p>') +
+          (visibleWarnings(last.warnings).length ? '<h3>التحذيرات</h3><ul>' +
+            visibleWarnings(last.warnings)
+              .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
           (lastBlockers.length ? '<p><b>تحذير مانع: ورق التركيب محجوب من هذه الطباعة.</b></p>' : '') +
           (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '');
       }
       if ($('printChoice')) $('printChoice').hidden = true;
       window.print();
     }
+    on('moreBtn', 'click', () => {
+      const menu = $('actionMenu'); if (!menu) return;
+      menu.hidden = !menu.hidden;
+      $('moreBtn').setAttribute('aria-expanded', String(!menu.hidden));
+    });
+    document.querySelectorAll('#actionMenu button').forEach(b =>
+      b.addEventListener('click', () => {
+        if ($('actionMenu')) $('actionMenu').hidden = true;
+        if ($('moreBtn')) $('moreBtn').setAttribute('aria-expanded', 'false');
+      }));
+    document.addEventListener('click', e => {
+      const menu = $('actionMenu');
+      if (menu && !menu.hidden && !e.target.closest('.action-bar')) {
+        menu.hidden = true;
+        if ($('moreBtn')) $('moreBtn').setAttribute('aria-expanded', 'false');
+      }
+    });
     on('print', 'click', openPrintChoice);
     on('printBtn', 'click', openPrintChoice);
     on('printBtnMobile', 'click', openPrintChoice);
@@ -2193,6 +2303,7 @@ if (typeof document !== 'undefined') {
        قبل الطباعة وأعد حالته بعدها. */
     let printFolded = [];
     window.addEventListener('beforeprint', () => {
+      calcAttempted = true;
       if (!document.body.classList.contains('print-partial'))
         document.body.classList.add('print-full');
       if (!editingInputs) run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
@@ -2214,4 +2325,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
-  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget, stripProjectData, stateHash, sanitizeState };
+  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget,
+  ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState };

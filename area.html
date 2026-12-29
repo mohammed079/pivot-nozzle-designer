@@ -14,13 +14,37 @@
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="area-page">
 <header class="hero"><div class="hero-inner"><img class="logo" src="logo.svg" alt=""><div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div><p class="credit">إعداد: م. محمد أحمد نوح</p></div></header>
-<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html" aria-current="page">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html" aria-current="page">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
 <section class="panel" id="areaCalc">
 <h1>حاسبة المساحات وعدد الجرر</h1>
-<p class="note">أداة مستقلة بنفس منطق ملف المساحات: أطوال الأبراج من فوق لتحت (برج 1 ناحية السنتر وآخر برج عند الطرف) حتى 20 برجًا، واترك خانة البرج غير الموجود فارغة. نصف القطر الفعلي مجموع الأطوال، وعدد جرر كل برج = طوله ÷ عرض الجرة مقربًا لأقرب صحيح وآخر برج يأخذ الباقي حتى يطابق المجموع نصف القطر ÷ عرض الجرة مقربًا. مساحة كل برج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، لذلك برج الطرف أقل مساحة من برج السنتر ولو تساوى الطول تقريبًا.</p>
+<p class="note">أداة مستقلة بنفس منطق ملف المساحات: أطوال الأبراج من فوق لتحت (برج 1 ناحية السنتر وآخر برج عند الطرف) حتى 20 برجًا.</p>
+<details class="read-more"><summary>اقرأ المزيد عن منطق الحساب</summary><p class="note">اترك خانة البرج غير الموجود فارغة. نصف القطر الفعلي مجموع الأطوال، وعدد جرر كل برج = طوله ÷ عرض الجرّة مقربًا لأقرب صحيح وآخر برج يأخذ الباقي حتى يطابق المجموع نصف القطر ÷ عرض الجرّة مقربًا. مساحة كل برج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، لذلك برج الطرف أقل مساحة من برج السنتر ولو تساوى الطول تقريبًا.</p></details>
+<div class="area-tools" role="group" aria-label="إجراءات حاسبة المساحات">
+<button id="areaCopyLink" type="button">نسخ رابط بالبيانات</button>
+<button id="areaClear" type="button" class="ghost">مسح الكل</button>
+<button id="areaReset" type="button" class="ghost">إعادة تعيين</button>
+<button id="areaCsv" type="button" class="ghost">تصدير CSV</button>
+<button id="areaExcel" type="button" class="ghost">تصدير Excel</button>
+<button id="areaPrint" type="button" class="ghost">طباعة نظيفة</button>
+<button id="areaToSheet" type="button">استخدم الأطوال دي في تصميم الفواني</button>
+<button id="areaTheme" type="button" class="ghost" aria-pressed="false">الوضع الداكن</button>
+</div>
+<div class="area-tools area-examples" role="group" aria-label="أمثلة جاهزة قابلة للتعديل">
+<span class="note">أمثلة جاهزة قابلة للتعديل:</span>
+<button id="areaExamplePotato" type="button" class="ghost">بيفوت 6 أبراج بطاطس</button>
+<button id="areaExampleWheat" type="button" class="ghost">بيفوت 8 أبراج قمح</button>
+</div>
+<details class="read-more area-recipe"><summary>إدخال أطوال بسرعة من نص</summary>
+<div class="field"><label for="areaLengthsText">أطوال الأبراج كنص</label>
+<textarea id="areaLengthsText" rows="3" dir="ltr" placeholder="56, 54x5"></textarea>
+<small>افصل بمسافة أو فاصلة أو سطر، و<code dir="ltr">54x5</code> تعني خمسة أبراج طول كل واحد 54 م. الأرقام العربية مقبولة.</small>
+<p class="err" id="areaRecipeError" hidden></p>
+<button id="areaApplyLengths" type="button">طبّق الأطوال</button></div></details>
+<p class="note" id="areaSaveStatus" aria-live="polite">الإعدادات تُحفظ تلقائيًا على هذا الجهاز، و«نسخ رابط بالبيانات» يشارك نفس الأطوال والمزروعة والاختيارات.</p>
+<div class="error-banner" id="areaWarnings" role="alert" hidden></div>
 <div class="grid">
 <div class="field"><label for="towerCount">عدد الأبراج كام؟</label><input id="towerCount" type="number" value="6" min="1" max="20" step="1"><small>قبل الحساب: حدد عدد الأبراج وتظهر خانات أطوالها بس.</small><p class="err" id="err-towerCount" hidden></p></div>
 <div class="field"><label for="ridgeWidth">عرض الجرة (م)</label><input id="ridgeWidth" type="number" value="1.8" min="0" step="any"><small>1.8 م للبطاطس.</small><p class="err" id="err-ridgeWidth" hidden></p></div>
@@ -29,8 +53,9 @@
 <div class="field"><label for="plantedSide">مكان الجرر المزروعة في كل برج</label><select id="plantedSide"><option value="center">ناحية السنتر</option><option value="tip">ناحية الطرف</option></select><small>المساحة تختلف حسب المكان لأن شريحة الدائرة تضيق ناحية الطرف.</small></div>
 </div>
 <h2>أطوال الأبراج من فوق لتحت (م)</h2>
-<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جرر البرج ومساحته الدائرية بالفدان والهكتار، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن. النتيجة الأساسية إجمالي الجرر والمساحة وسطر كل برج، الإجمالي ثابت فوق، وكل نتيجة بعلامة اختيار لوحدها.</p>
-<div class="grid">
+<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جور البرج ومساحته.</p>
+<details class="read-more"><summary>اقرأ المزيد</summary><p class="note">المساحة بالفدان والهكتار، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن. النتيجة الأساسية إجمالي الجور والمساحة وسطر كل برج، والإجمالي ثابت فوق، وكل نتيجة بعلامة اختيار لوحدها.</p></details>
+<div class="grid area-length-grid">
 <div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="number" min="0" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
 <div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
 <div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p><p class="note" id="lenInfo3" aria-live="polite"></p></div>
@@ -54,7 +79,7 @@
 </div>
 <h2>الجرر المزروعة في كل برج</h2>
 <p class="note">اختياري: عدد الجرر المزروعة فعلًا في كل برج، والباقي يظهر مساحة وجررًا متبقية. فارغ = صفر.</p>
-<div class="grid">
+<div class="grid area-length-grid">
 <div class="field"><label for="planted1">جرر مزروعة في برج 1</label><input id="planted1" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted1" hidden></p></div>
 <div class="field"><label for="planted2">جرر مزروعة في برج 2</label><input id="planted2" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted2" hidden></p></div>
 <div class="field"><label for="planted3">جرر مزروعة في برج 3</label><input id="planted3" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted3" hidden></p></div>
@@ -77,13 +102,19 @@
 <div class="field" hidden><label for="planted20">جرر مزروعة في برج 20</label><input id="planted20" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted20" hidden></p></div>
 </div>
 <div class="area-total-top" id="areaTotalTop" aria-live="polite"></div>
-<h2>إيه اللي يظهر؟</h2><div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalRidges" checked> عدد الجور</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan" checked> مساحة نصف الدائرة فدان</label><label class="result-box"><input type="checkbox" data-area-result="halfHa" checked> مساحة نصف الدائرة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة العجلة فدان</label><label class="result-box"><input type="checkbox" data-area-result="fullHa"> مساحة العجلة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر الاسمي</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> فرق نصف القطر</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> فرق المساحة عن الاسمية</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجور المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجور المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="towerTable" checked> جدول مساحة كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label></div>
+<h2>إيه اللي يظهر؟</h2><p class="note">«نصف الدائرة» هي مساحة الجهاز الفعلية اللي بيرويها، و«العجلة» هي الدائرة الكاملة (ضعفها).</p>
+<div class="field area-circle-mode"><label for="areaCircleMode">عرض المساحة: نصف الدائرة أم العجلة الكاملة؟</label>
+<select id="areaCircleMode"><option value="half">نصف الدائرة فقط — مساحة الجهاز الفعلية</option><option value="full">العجلة الكاملة فقط — ضعف نصف الدائرة</option><option value="both">الاتنين معًا</option><option value="custom">حسب علامات الاختيار تحت</option></select>
+<small>الاختيار هنا يظبط علامات مساحات نصف الدائرة والعجلة، وتقدر تعدّل أي علامة بعدها.</small></div>
+<details class="read-more area-equation"><summary>شرح مبسط لمعادلة شريحة الدائرة</summary>
+<p class="note">مساحة برج مش طوله × عرضه، لأن حدوده قوسان من دائرة نصف قطرها طول الجهاز كله <bdi dir="ltr">R</bdi>. لو البرج يبدأ على بعد <bdi dir="ltr">a</bdi> من السنتر وينتهي على بعد <bdi dir="ltr">b</bdi>، فمساحته على نصف الدائرة هي <bdi dir="ltr">F(b) − F(a)</bdi>، حيث <bdi dir="ltr">F(x) = x√(R²−x²) + R²·asin(x/R)</bdi>. عشان كده شريحة قريبة من السنتر أكبر من شريحة بنفس الطول عند الطرف، ومجموع الشرائح كلها = نصف مساحة الدائرة <bdi dir="ltr">½πR²</bdi>، والعجلة الكاملة ضعفها <bdi dir="ltr">πR²</bdi>.</p></details><div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalRidges" checked> عدد الجور</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan" checked> مساحة نصف الدائرة فدان</label><label class="result-box"><input type="checkbox" data-area-result="halfHa" checked> مساحة نصف الدائرة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة العجلة فدان</label><label class="result-box"><input type="checkbox" data-area-result="fullHa"> مساحة العجلة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر الاسمي</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> فرق نصف القطر</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> فرق المساحة عن الاسمية</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجور المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجور المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="sliceChart" checked> رسم شرائح المساحة</label><label class="result-box"><input type="checkbox" data-area-result="towerTable" checked> جدول مساحة كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label></div>
+<div class="area-print-head" id="areaPrintHead"></div>
 <div id="areaResult" aria-live="polite"></div>
 </section>
 
 </main>
 <footer><p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع. <a href="sheet.html">حاسبة الفواني</a> · <a href="speed.html">سرعة البيفوت</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p><p>إعداد: م. محمد أحمد نوح</p></footer>
-<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">السرعة</a><a href="area.html" aria-current="page">المساحات</a><a href="report.html">التقرير</a></nav>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">السرعة</a><a href="area.html" aria-current="page">المساحات</a></nav>
 <script src="area.js"></script>
 </body>
 </html>
