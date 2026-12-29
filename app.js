@@ -851,6 +851,86 @@ function coordsFromMapClick(fracX, fracY, centerLat, centerLon, spanLat, spanLon
 }
 
 
+
+/* إعادة تنظيم العرض: أقسام قابلة للاختيار، تحذيرات مانعة، سجل جهاز، روابط بلا بيانات مشروع.
+   الحسابات نفسها لا تُمس — هذا تنظيم عرض وربط فقط. */
+const VIEW_DEFS = [
+  { id: 'summary', label: 'ملخص القرار' },
+  { id: 'install', label: 'شيت التركيب' },
+  { id: 'materials', label: 'قائمة المواد' },
+  { id: 'hydraulics', label: 'الهيدروليكا والتوزيع' },
+  { id: 'timing', label: 'الماء والتوقيت' },
+];
+const VIEW_PRESETS = {
+  engineer: ['summary', 'hydraulics', 'timing', 'materials'],
+  installer: ['install', 'materials'],
+  farmer: ['summary', 'timing'],
+};
+const DEFAULT_VIEWS = ['summary', 'install'];
+/* مبدأ ملزم: كل نتيجة على حدة بعلامة اختيار، ويعرض اختياراته فقط */
+const RESULT_DEFS = [
+  { id: 'sumLength', view: 'summary', label: 'طول الجهاز' },
+  { id: 'sumBase', view: 'summary', label: 'ضغط قاعدة لازم' },
+  { id: 'sumForward', view: 'summary', label: 'مجموع الباقة أمامي' },
+  { id: 'sumEnd', view: 'summary', label: 'ضغط نهاية أنبوب فعلي' },
+  { id: 'sumAvg', view: 'summary', label: 'متوسط مقاس كامل' },
+  { id: 'sumDepth', view: 'summary', label: 'عمق إجمالي فعلي' },
+  { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
+  { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
+  { id: 'rateStrip', view: 'hydraulics', label: 'شريط معدل الإضافة' },
+  { id: 'spanTable', view: 'hydraulics', label: 'جدول هيدروليكا كل بحر' },
+  { id: 'timingTable', view: 'timing', label: 'جدول الماء والتوقيت' },
+  { id: 'speedSummary', view: 'timing', label: 'ملخص حاسبة السرعة' },
+  { id: 'installSheet', view: 'install', label: 'شيت التركيب مخرجًا بمخرج' },
+  { id: 'materialsList', view: 'materials', label: 'قائمة المواد' },
+];
+const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
+  'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'FAMILY_SIZE'];
+function blockingWarnings(warnings) {
+  return [...new Map((warnings || []).filter(w => BLOCKING_CODES.includes(w.code))
+    .map(w => [w.code + '|' + w.text, w])).values()];
+}
+function warningTarget(w, result) {
+  const rows = (result && result.rows) || [];
+  const first = pred => { const r = rows.find(pred); return r ? r.i : null; };
+  let view = 'summary', outlet = null, span = null;
+  if (w.code === 'REGULATOR_STARVED') { view = 'install'; outlet = first(r => r.regOk === false); }
+  else if (w.code === 'FAMILY_SIZE') { view = 'install';
+    const f = result && result.family;
+    outlet = f && f.nozzle ? first(r => r.nFull != null && (r.nFull < f.nozzle[0] || r.nFull > f.nozzle[1])) : null; }
+  else if (w.code === 'COUNT_OVER_14') { view = 'install';
+    const m = /#(\d+)/.exec(w.text); outlet = m ? first(r => r.nFull === +m[1]) : null; }
+  else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
+  else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
+    const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
+  else if (['SPACING_OVER_3M', 'FAMILY_SPACING', 'BASE_PRESSURE_HIGH'].includes(w.code)) {
+    view = 'hydraulics';
+    if (result && result.spanMeta) {
+      const worst = [...result.spanMeta].sort((a, b) => b.sprinklerSpacingM - a.sprinklerSpacingM)[0];
+      span = worst ? worst.span : null;
+    }
+  }
+  if (outlet != null) { const r = rows[outlet - 1]; if (r) span = r.span; }
+  const href = outlet != null ? '#outlet-' + outlet
+    : span != null ? '#span-' + span
+    : '#' + ({ summary: 'summary', install: 'installSection', materials: 'materialsSection',
+        hydraulics: 'hydraulicsSection', timing: 'timingSection' }[view]);
+  return { view, outlet, span, href,
+    label: outlet != null ? 'مخرج ' + outlet + (span ? ' (بحر ' + span + ')' : '')
+      : span != null ? 'بحر ' + span : VIEW_DEFS.find(v => v.id === view).label };
+}
+const PROJECT_FIELDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaCrop', 'metaNotes'];
+function stripProjectData(state, includeProject) {
+  const st = { ...state };
+  if (!includeProject) PROJECT_FIELDS.forEach(id => { delete st[id]; });
+  return st; /* metaDevice (اسم/رقم الجهاز) يبقى دائمًا */
+}
+function stateHash(state) {
+  const s = JSON.stringify(state || {}); let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+
 /* طباعة شيت الفواني بهيكل «نيو ماستر» (نظرة عامة/مواصفات/هيدروليكا/معدل تطبيق/
    تجميعة دروب/فواني كل مخرج) ببيانات سَيل فقط، بلا أي شعار أو اسم مصنّع في الترويسة.
    قسم طباعة فقط: لا يظهر على الشاشة، والشاشة تفضل مختصرة. */
@@ -873,6 +953,8 @@ function neoPrintHTML(result, opts = {}) {
   const meta = reportMeta(opts.meta || {});
   const head = title => '<div class="neo-head"><span class="neo-brand">سَيل</span>' +
     '<span class="neo-title">' + title + '</span>' +
+    '<span class="neo-version">إصدار ' + esc(opts.version == null ? 1 : opts.version) +
+    (opts.date ? ' — ' + esc(opts.date) : '') + '</span>' +
     '<span class="neo-credit">إعداد: م. محمد أحمد نوح</span></div>';
   const kv = rows => '<table class="neo-kv"><tbody>' + rows.map(r =>
     '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
@@ -989,7 +1071,7 @@ function neoPrintHTML(result, opts = {}) {
           '</td><td>' + (result.regulator && !plug
             ? press(result.regulator.setPsi) + (r.regOk ? '' : ' — جائع') : '—') +
           '</td><td>' + press(r.pPipe) + ' / ' + press(r.pNozActual) + '</td><td>' +
-          flow(r.qReq) + ' / ' + flow(r.qActual) + '</td></tr>';
+          flow(r.qReq) + ' / ' + flow(r.qActual) + '</td><td class="neo-tick">☐</td></tr>';
       });
       /* دفعات قصيرة لا تنكسر داخل الصفحة، وكل دفعة تحمل سطر تعريف البحر
          في رأسها (و«تابع» بعد الأولى) فتقرأ كل ورقة مستمرة لوحدها حتى لو
@@ -998,12 +1080,17 @@ function neoPrintHTML(result, opts = {}) {
       for (let k = 0; k < outletRows.length; k += 20) chunks.push(outletRows.slice(k, k + 20));
       return chunks.map((chunk, ci) =>
         tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
-            'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], chunk,
+            'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي', 'تأشير فني'], chunk,
           'بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + x.lengthM.toFixed(1) + ' م' +
             (ci ? ' — تابع' : ''), 'neo-outlet-chunk')).join('');
     }).join('') +
     '<p class="neo-note">ترتيب التركيب مخرجًا بمخرج من المركز للخارج — طابِق رقم اللوحة عند كل مخرج.</p></section>';
-  return page1 + page2 + page3 + page4 + page5 + page6;
+  const blockers = blockingWarnings(result.warnings);
+  const installBlocked = opts.installBlocked != null ? opts.installBlocked : blockers.length > 0;
+  const blockedPage = '<section class="neo-page">' + head('ورق التركيب محجوب') +
+    '<p class="neo-warn"><b>تحذير مانع: لا تُطبع جداول التركيب</b> حتى يزول المانع: ' +
+    esc(blockers.map(w => w.text).join('؛ ')) + '</p></section>';
+  return page1 + page2 + page3 + page4 + page5 + (installBlocked ? blockedPage : page6);
 }
 
 /* ===== واجهة المتصفح ===== */
@@ -1266,17 +1353,64 @@ if (typeof document !== 'undefined') {
   }
   /* 10) حفظ تلقائي ورابط تصميم بالوصفة في hash */
   const LS_KEY = 'pivot-nozzle-design-v2';
+  const VIEWS_KEY = 'sayl-sheet-views-v1', RECORD_KEY = 'sayl-device-record-v1';
+  let selectedViews = [...DEFAULT_VIEWS];
+  let selectedResults = RESULT_DEFS.map(r => r.id);
+  try { const v = JSON.parse(localStorage.getItem('sayl-sheet-results-v1') || '{}');
+    if (Array.isArray(v)) selectedResults = v; } catch (e) {}
+  try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || '{}');
+    if (Array.isArray(v) && v.length) selectedViews = v.filter(x => VIEW_DEFS.some(d => d.id === x)); } catch (e) {}
+  if (!selectedViews.length) selectedViews = [...DEFAULT_VIEWS];
+  let hasCalculated = false, editingInputs = false, technicianMode = false,
+    importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
+  function deviceRecord() {
+    try { return JSON.parse(localStorage.getItem(RECORD_KEY) || '{}'); } catch (e) { return null; }
+  }
+  function currentVersion() {
+    const rec = deviceRecord();
+    return linkVersion != null ? linkVersion : (rec ? rec.version : 1);
+  }
+  function renderDeviceRecord() {
+    const box = $('deviceRecord'); if (!box) return;
+    const rec = deviceRecord();
+    const name = ($('metaDevice') && $('metaDevice').value.trim()) || (rec && rec.name) || 'بلا اسم/رقم';
+    box.textContent = 'سجل الجهاز: ' + name + ' — إصدار ' + currentVersion() +
+      (transferredFrom ? ' — منقول من جهاز: ' + transferredFrom : '') +
+      (importedFromLink ? ' — رابط زميل: لا يكتب فوق سجلك المحلي' : '');
+    const mb = $('mobileBlockers');
+    if (mb) mb.textContent = 'موانع: ' + lastBlockers.length;
+  }
+  /* حدث السجل = ضغطة «احسب»: تعديل محلي قبلها لا يغيّر السجل ولا الإصدار.
+     رابط زميل لا يكتب فوق السجل أبدًا. */
+  function recordEvent() {
+    if (importedFromLink || technicianMode) { renderDeviceRecord(); return; }
+    const st = stripProjectData(collectState(), true); delete st.views;
+    const hash = stateHash(st), rec = deviceRecord();
+    const name = ($('metaDevice') && $('metaDevice').value.trim()) || (rec && rec.name) || '';
+    if (!rec) localStorage.setItem(RECORD_KEY, JSON.stringify(
+      { name, version: 1, hash, origin: 'local', updatedAt: new Date().toISOString() }));
+    else if (rec.hash !== hash) localStorage.setItem(RECORD_KEY, JSON.stringify(
+      { ...rec, name, version: (rec.version || 1) + 1, hash, updatedAt: new Date().toISOString() }));
+    else if (rec.name !== name) localStorage.setItem(RECORD_KEY, JSON.stringify({ ...rec, name }));
+    renderDeviceRecord();
+  }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
     'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
-    const st = { units, spanBoxes, autosys: $('autosys').checked };
+    const st = { units, spanBoxes, autosys: $('autosys').checked, views: selectedViews, results: selectedResults };
     FIELD_IDS.forEach(id => { if ($(id)) st[id] = $(id).value; });
     return st;
   }
   function applyState(st) {
     if (!st) return;
+    if (Array.isArray(st.views) && st.views.length)
+      selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
+    if (Array.isArray(st.results)) selectedResults = st.results;
+    if (st.tech) { technicianMode = true; selectedViews = ['install']; }
+    if (st.transferredFrom) transferredFrom = st.transferredFrom;
+    if (st.version != null) linkVersion = st.version;
     if (st.units && st.units !== units) { units = st.units; }
     FIELD_IDS.forEach(id => { if (st[id] != null && $(id)) $(id).value = st[id]; });
     if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
@@ -1292,7 +1426,8 @@ if (typeof document !== 'undefined') {
     applyUnitLabels(); renderSpanBoxes(); syncRecipe();
   }
   function saveState() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) { /* تخزين ممتلئ أو محظور */ }
+    if (!importedFromLink && !technicianMode)
+      try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) { /* تخزين ممتلئ أو محظور */ }
     const rl = $('reportLink');
     if (rl) rl.href = 'report.html' + designLink().slice(designLink().indexOf('#'));
   }
@@ -1300,13 +1435,21 @@ if (typeof document !== 'undefined') {
     if (location.hash.startsWith('#d=')) {
       try {
         const json = decodeURIComponent(escape(atob(location.hash.slice(3).replace(/-/g, '+').replace(/_/g, '/'))));
-        applyState(JSON.parse(json)); return;
+        importedFromLink = true; applyState(JSON.parse(json)); return;
       } catch (e) { /* رابط تالف: نكمل بالحفظ المحلي */ }
     }
     try { applyState(JSON.parse(localStorage.getItem(LS_KEY) || '{}')); } catch (e) { /* لا حفظ */ }
   }
-  function designLink() {
-    const st = collectState();
+  function designLink(opts = {}) {
+    const includeProject = opts.includeProject != null ? opts.includeProject
+      : !!($('includeProjectData') && $('includeProjectData').checked);
+    let st = stripProjectData(collectState(), includeProject);
+    st.views = opts.tech ? ['install'] : selectedViews;
+    st.results = opts.tech ? ['installSheet'] : selectedResults;
+    if (opts.tech) st.tech = 1;
+    const rec = deviceRecord();
+    st.version = currentVersion();
+    if (rec && rec.name) st.transferredFrom = rec.name;
     /* الوصفة في الرابط من المربعات الحالية فقط؛ إن لم تتزامن تُحذف ويبقى spanBoxes هو المرجع */
     try { st.recipe = spansToRecipe(spanBoxes.map(boxToSpan)); }
     catch (e) { delete st.recipe; }
@@ -1330,8 +1473,7 @@ if (typeof document !== 'undefined') {
     if (msgs.length) {
       banner.innerHTML = 'راجع المدخلات: ' + msgs.map(esc).join(' ');
       banner.hidden = false;
-      document.querySelectorAll('.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
-        .forEach(p => { p.hidden = true; });
+      document.querySelectorAll('[data-view]').forEach(p => { p.hidden = true; });
       /* الملخص السابق يبقى ظاهرًا موسومًا قديمًا، لا يختفي ولا يُقرأ كحالي */
       $('summary').hidden = !$('summary').innerHTML.trim();
       markStale();
@@ -1343,9 +1485,7 @@ if (typeof document !== 'undefined') {
       }
     } else {
       banner.hidden = true;
-      document.querySelectorAll('.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
-        .forEach(p => { p.hidden = false; });
-      $('summary').hidden = false;
+      applyViews();
       clearStale();
     }
     return msgs.length === 0;
@@ -1354,13 +1494,13 @@ if (typeof document !== 'undefined') {
   /* النتائج القديمة تُعتّم وتُوسم حتى تصل إعادة الحساب، فلا تُقرأ كأنها للمدخلات الحالية */
   let runTimer = null;
   function markStale() {
-    document.querySelectorAll('#summary,.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
+    document.querySelectorAll('[data-view]')
       .forEach(p => p.classList.add('stale'));
     const sum = $('summary');
     if (sum.innerHTML.trim() && !sum.querySelector('.stale-badge')) {
       const badge = document.createElement('p');
       badge.className = 'stale-badge';
-      badge.textContent = 'نتائج قديمة — المدخلات تغيّرت، جارٍ إعادة الحساب أو راجع الخطأ أعلاه.';
+      badge.textContent = 'غير محدثة — عدّلت المدخلات، اضغط «احسب» لتحديث النتائج.';
       sum.prepend(badge);
     }
   }
@@ -1386,8 +1526,134 @@ if (typeof document !== 'undefined') {
     REGULATOR_STARVED: 'قياس ضغط دخول المنظم عند المخارج الجائعة أثناء التشغيل',
     REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
     STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان' };
+
+  function forcedViews() {
+    const set = new Set(selectedViews);
+    lastBlockers.forEach(w => set.add(warningTarget(w, last).view));
+    if (technicianMode) return new Set(['install']);
+    return set;
+  }
+  function applyViews() {
+    const show = forcedViews();
+    const forcedResults = new Set(lastBlockers.map(w =>
+      ({ install: 'installSheet', materials: 'materialsList', hydraulics: 'spanTable' })
+        [warningTarget(w, last).view]).filter(Boolean));
+    document.querySelectorAll('[data-result]').forEach(el => {
+      el.hidden = !(selectedResults.includes(el.dataset.result) ||
+        forcedResults.has(el.dataset.result) || technicianMode);
+    });
+    document.querySelectorAll('[data-view]').forEach(el => {
+      const subs = el.querySelectorAll('[data-result]');
+      const anySub = !subs.length || [...subs].some(x => !x.hidden) ||
+        el.dataset.result && !el.hidden;
+      el.hidden = !(hasCalculated && show.has(el.dataset.view) && anySub);
+    });
+    const al = document.querySelector('.assumptions-link');
+    if (al) al.hidden = !hasCalculated || technicianMode;
+    renderViewLine();
+  }
+  function renderViewBoxes() {
+    const box = $('viewBoxes'); if (!box) return;
+    box.innerHTML = VIEW_DEFS.map(v =>
+      '<div class="view-group"><label class="view-box"><input type="checkbox" data-view-box="' + v.id + '"' +
+      (selectedViews.includes(v.id) ? ' checked' : '') + '> ' + v.label + '</label>' +
+      RESULT_DEFS.filter(r => r.view === v.id).map(r =>
+        '<label class="result-box"><input type="checkbox" data-result-box="' + r.id + '"' +
+        (selectedResults.includes(r.id) ? ' checked' : '') + '> ' + r.label + '</label>').join('') +
+      '</div>').join('');
+    box.querySelectorAll('[data-result-box]').forEach(cb => cb.addEventListener('change', () => {
+      selectedResults = [...box.querySelectorAll('[data-result-box]:checked')].map(x => x.dataset.resultBox);
+      try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults)); } catch (e) {}
+      applyViews();
+    }));
+    box.querySelectorAll('[data-view-box]').forEach(cb => cb.addEventListener('change', () => {
+      selectedViews = [...box.querySelectorAll('[data-view-box]:checked')].map(x => x.dataset.viewBox);
+      if (!selectedViews.length) selectedViews = ['summary'];
+      try { localStorage.setItem(VIEWS_KEY, JSON.stringify(selectedViews)); } catch (e) {}
+      applyViews();
+    }));
+  }
+  function renderViewLine() {
+    const line = $('viewLine'); if (!line) return;
+    const names = VIEW_DEFS.filter(v => forcedViews().has(v.id)).map(v => v.label).join('، ');
+    line.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = 'بتعرض: ' + names + ' · ';
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'ghost'; btn.id = 'changeViews'; btn.textContent = 'تغيير';
+    btn.addEventListener('click', () => {
+      if ($('viewPanel')) $('viewPanel').hidden = false;
+      line.hidden = true; renderViewBoxes();
+    });
+    line.append(span, btn);
+  }
+  function basisLineText(input, r) {
+    const f = r && r.family;
+    return 'الأساس: ضغط نهاية ' + (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج') +
+      ' — نظام مقاس n/' + (r ? r.system.denominator : '') +
+      (f ? ' — ' + f.brand + ' ' + f.name : '') +
+      ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
+      ' — إصدار ' + currentVersion();
+  }
+  function renderGate(input, r) {
+    const gate = $('calcGate'); if (!gate) return;
+    gate.hidden = !hasCalculated;
+    if ($('basisLine')) $('basisLine').textContent = basisLineText(input, r);
+    lastBlockers = blockingWarnings(r.warnings);
+    const box = $('mandatoryWarnings');
+    if (box) {
+      const all = [...new Map(r.warnings.map(w => [w.code + '|' + w.text, w])).values()];
+      box.innerHTML = (lastBlockers.length
+        ? '<h2 class="blocker-title">تحذيرات مانعة (' + lastBlockers.length + ')</h2>' : '') +
+        (all.length ? '<ul class="warn">' + all.map(w => {
+          const t = warningTarget(w, r), blocking = BLOCKING_CODES.includes(w.code);
+          return '<li data-code="' + w.code + '"' + (blocking ? ' class="blocking"' : '') + '>' +
+            (blocking ? '<b>مانع:</b> ' : '') + '<span class="warn-text">' + esc(w.text) + '</span> ' +
+            '<a class="warn-link" href="' + t.href + '" data-warn-view="' + t.view + '">روح لـ' + esc(t.label) + '</a>' +
+            '<span class="warn-code" dir="ltr">' + w.code + '</span>' +
+            '<span class="warn-decisive">القياس أو المستند الحاسم: ' +
+            esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة') + '.</span></li>';
+        }).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>');
+      box.querySelectorAll('.warn-link').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault();
+        if (!selectedViews.includes(a.dataset.warnView)) {
+          selectedViews.push(a.dataset.warnView);
+          try { localStorage.setItem(VIEWS_KEY, JSON.stringify(selectedViews)); } catch (err) {}
+        }
+        applyViews();
+        const target = document.querySelector(a.getAttribute('href'));
+        if (target) { target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('warn-flash'); setTimeout(() => target.classList.remove('warn-flash'), 2000); }
+      }));
+    }
+    renderDeviceRecord();
+  }
+  function inputsSummaryLine(input, r) {
+    const m = units === 'metric';
+    const flow = m ? f2(input.Q * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(input.Q, 1) + ' GPM';
+    const press = m ? f2(input.endP * PSI_TO_BAR) + ' بار' : f2(input.endP) + ' psi';
+    return 'المدخلات: ' + flow + ' · ' + input.spans.length + ' بحور · ' + f2(r.L, 1) +
+      ' م · قطر داخلي ' + input.IDmm + ' مم · C=' + input.C + ' · دروب ' + input.dropM +
+      ' م · ضغط نهاية ' + press + ' (' + (input.endBasis === 'pipe' ? 'أنبوب' : 'فوهة') + ')' +
+      (editingInputs ? ' — غير محدثة: عدّلت المدخلات، اضغط احسب' : '');
+  }
+  function collapseInputs(input, r) {
+    const panel = $('inputsPanel'), line = $('inputsLine');
+    if (!panel || !line) return;
+    panel.hidden = true; line.hidden = false;
+    line.innerHTML = '';
+    const span = document.createElement('span'); span.textContent = inputsSummaryLine(input, r);
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'ghost'; btn.id = 'editInputs'; btn.textContent = 'تعديل';
+    btn.addEventListener('click', () => {
+      editingInputs = true; panel.hidden = false; line.hidden = true;
+      markStale(); panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    line.append(span, btn);
+  }
   let last = null, lastMeta = '';
   function run(scrollToSummary) {
+    if (editingInputs && !scrollToSummary) { markStale(); saveState(); return; }
     updatePrintMeta();
     const family = FAMILIES_DATA.find(f => f.id === famSel.value);
     if (family && $('autosys').checked) sysSel.value = family.system;
@@ -1426,12 +1692,12 @@ if (typeof document !== 'undefined') {
       /* 13) شبكة 3×2، رقم واحد لكل بطاقة، وسطر الوحدة الأخرى مسمى */
       $('summary').innerHTML = '<h2>ملخص التصميم</h2>' +
         `<div class="cards">
-          <div class="card"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
-          <div class="card"><b>${press(r.Pp)}</b><span>ضغط قاعدة لازم</span></div>
-          <div class="card"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
-          <div class="card"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية أنبوب فعلي</span></div>
+          <div class="card" data-result="sumLength"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
+          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>ضغط قاعدة لازم</span></div>
+          <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
+          <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية أنبوب فعلي</span></div>
           <div class="card"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل</span></div>
-          <div class="card"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي عند تشغيل 24 ساعة (على تصرف الباقة الفعلي)</span></div>
+          <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي عند تشغيل 24 ساعة (على تصرف الباقة الفعلي)</span></div>
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
         احتكاك ${press(r.fric)}، ضغط فوهة أخيرة ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
@@ -1450,7 +1716,7 @@ if (typeof document !== 'undefined') {
 
       const sr = spanReport(r);
       $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر (برج)</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة ها</th><th>مطلوب م³/ساعة</th><th>فعلي م³/ساعة</th><th>انحراف %</th><th>فقد تراكمي بار</th><th>معدل متوسط مم/س</th><th>أقسام البحر 1–5 مم/س</th></tr></thead><tbody>' +
-        sr.map(s => `<tr><td>بحر ${s.span} (برج ${s.span})</td><td>${f2(s.lengthM, 1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${f2(s.areaHa, 3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR, 3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'لا رشاش' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
+        sr.map(s => `<tr id="span-${s.span}"><td>بحر ${s.span} (برج ${s.span})</td><td>${f2(s.lengthM, 1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${f2(s.areaHa, 3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR, 3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'لا رشاش' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
         `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a, s) => a + s.lengthM, 0), 1)}</b></td><td><b>${sr.reduce((a, s) => a + s.pipeOutlets, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.plugs, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.sprinklers, 0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a, s) => a + s.areaHa, 0), 3)}</b></td><td><b>${f2(sr.reduce((a, s) => a + s.qRequiredGpm, 0) * GPM_TO_M3H, 1)}</b></td><td><b>${f2(sr.reduce((a, s) => a + s.qActualGpm, 0) * GPM_TO_M3H, 1)}</b></td><td colspan="4"></td></tr>` +
         '</tbody></table>';
       /* 7) بطاقة لكل بحر على الموبايل بأرقام أساسية */
@@ -1489,7 +1755,7 @@ if (typeof document !== 'undefined') {
         const col = x.nFull != null ? sizeColor(input.systemId, x.nFull) : null;
         const pUnit = m ? 'بار' : 'psi', qUnit = m ? 'م³/ساعة' : 'GPM';
         const pv = psi => f2(m ? psi * PSI_TO_BAR : psi), qv = gpm => f2(m ? gpm * GPM_TO_M3H : gpm);
-        return sep + `<tr><td data-label="مخرج">${x.i}</td><td data-label="رشاش">${isPlug ? '—' : sprinklerNo}</td><td data-label="مسافة من المركز م">${f2(x.r, 1)}</td><td data-label="خطوة مخرج م">${f2(x.outletStep)}</td><td data-label="تباعد رشاشات م">${f2(x.sprinklerSpacing)}</td>
+        return sep + `<tr id="outlet-${x.i}"><td data-label="مخرج">${x.i}</td><td data-label="رشاش">${isPlug ? '—' : sprinklerNo}</td><td data-label="مسافة من المركز م">${f2(x.r, 1)}</td><td data-label="خطوة مخرج م">${f2(x.outletStep)}</td><td data-label="تباعد رشاشات م">${f2(x.sprinklerSpacing)}</td>
           <td class="size" data-label="مقاس ولون توضيحي">${isPlug ? 'سدادة' : '<span class="chip" style="background:' + col.css + '"></span>#' + x.nFull}</td>
           <td data-label="قطر فتحة">${col ? f2(col.diameterMm) + ' مم' : '—'}</td>
           <td data-label="علامة">${x.mark === 'pc' ? 'جزئي الدائرة' : x.mark === 'dual' ? 'مزدوج ÷2' : isPlug ? 'سدادة' : ''}</td>
@@ -1520,13 +1786,21 @@ if (typeof document !== 'undefined') {
           project: $('metaProject').value, client: $('metaClient').value,
           farm: $('metaFarm').value, location: $('metaLocation').value, device: $('metaDevice').value,
           crop: $('metaCrop').value, notes: $('metaNotes').value },
-        date: ($('printDate') || {}).textContent || '', systemId: input.systemId,
+        date: new Date().toLocaleDateString('ar-EG'), version: currentVersion(), systemId: input.systemId,
         IDmm: input.IDmm, C: input.C, revHours100: +$('revH100').value || 12,
         lastTowerR: $('lastTowerR').value === '' ? null : +$('lastTowerR').value,
         pipeHeightM: $('pipeH').value === '' ? null : +$('pipeH').value,
         clearanceM: $('clearance').value === '' ? null : +$('clearance').value });
       saveState();
-      if (scrollToSummary) $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      renderGate(input, r); applyViews();
+      if (scrollToSummary) {
+        collapseInputs(input, r);
+        const gate = $('calcGate');
+        if (gate && !technicianMode) { gate.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        else $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (hasCalculated && !editingInputs && $('inputsPanel') && $('inputsPanel').hidden) {
+        collapseInputs(input, r);
+      }
     } catch (e) {
       showErrors({ spans: e.message }, scrollToSummary);
       last = null;
@@ -1606,9 +1880,53 @@ if (typeof document !== 'undefined') {
     fillFamilies();
     renderSpanBoxes(); syncRecipe(); applyUnitLabels();
     loadState();
+    if (importedFromLink || technicianMode) hasCalculated = true;
     run(false);
-    $('calc').addEventListener('click', () => run(true));
-    $('refresh').addEventListener('click', () => run(true));
+    renderViewBoxes(); renderDeviceRecord(); applyViews();
+    if (hasCalculated) {
+      if ($('viewPanel')) $('viewPanel').hidden = true;
+      if ($('viewLine')) $('viewLine').hidden = false;
+    }
+    if (technicianMode) {
+      document.body.classList.add('technician');
+      ['inputsPanel','inputsLine'].forEach(id => { if ($(id)) $(id).hidden = true; });
+      if ($('viewPanel')) $('viewPanel').hidden = true;
+      if ($('viewLine')) $('viewLine').hidden = true;
+      document.querySelectorAll('.action-bar #calc,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
+        .forEach(el => { el.hidden = true; });
+    }
+    const doCalc = () => {
+      editingInputs = false; hasCalculated = true; recordEvent(); run(true);
+      if ($('viewPanel') && !technicianMode) $('viewPanel').hidden = false;
+      if ($('viewLine')) $('viewLine').hidden = true;
+      renderViewBoxes(); applyViews();
+    };
+    $('calc').addEventListener('click', doCalc);
+    if ($('calcMain')) $('calcMain').addEventListener('click', doCalc);
+    $('refresh').addEventListener('click', doCalc);
+    document.querySelectorAll('[data-preset]').forEach(btn =>
+      btn.addEventListener('click', () => {
+        selectedViews = [...VIEW_PRESETS[btn.dataset.preset]];
+        try { localStorage.setItem(VIEWS_KEY, JSON.stringify(selectedViews)); } catch (e) {}
+        renderViewBoxes(); applyViews();
+      }));
+    if ($('applyViews')) $('applyViews').addEventListener('click', () => {
+      if ($('viewPanel')) $('viewPanel').hidden = true;
+      if ($('viewLine')) $('viewLine').hidden = false;
+      renderViewLine(); applyViews();
+      const first = document.querySelector('[data-view]:not([hidden])');
+      if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    const unitBtn = (id, u) => { const el = $(id); if (el) el.addEventListener('click', () => {
+      convertUnitInputs(u); saveState();
+      if (editingInputs) markStale(); else run(false);
+      syncUnitButtons();
+    }); };
+    function syncUnitButtons() {
+      [['unitMetric','metric'],['unitImperial','imperial'],['unitMetric2','metric'],['unitImperial2','imperial']]
+        .forEach(([id, u]) => { const el = $(id); if (el) el.classList.toggle('on', units === u); });
+    }
+    unitBtn('unitMetric2', 'metric'); unitBtn('unitImperial2', 'imperial'); syncUnitButtons();
     $('unitMetric').addEventListener('click', () => { convertUnitInputs('metric'); saveState(); run(false); });
     $('unitImperial').addEventListener('click', () => { convertUnitInputs('imperial'); saveState(); run(false); });
     $('addSpan').addEventListener('click', () => {
@@ -1654,12 +1972,84 @@ if (typeof document !== 'undefined') {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
-    on('print', 'click', () => { run(false); window.print(); });
+    function openPrintChoice() {
+      if (!hasCalculated) { hasCalculated = true; editingInputs = false; run(false); }
+      const pc = $('printChoice'), gate = $('calcGate');
+      if (!pc) { document.body.classList.add('print-full'); window.print(); return; }
+      if (gate) gate.hidden = false;
+      pc.hidden = false;
+      const msg = $('printBlockerMsg');
+      if (msg) {
+        msg.hidden = !lastBlockers.length;
+        msg.textContent = lastBlockers.length
+          ? 'تحذير مانع: ورق التركيب لن يُطبع حتى يزول المانع (' +
+            lastBlockers.map(w => w.code).join('، ') + ').' : '';
+      }
+      pc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function doPrint(mode) {
+      if (!editingInputs) run(false);
+      document.body.classList.toggle('print-full', mode === 'full');
+      document.body.classList.toggle('print-partial', mode === 'partial');
+      document.body.classList.toggle('print-block-install', mode === 'partial' && lastBlockers.length > 0);
+      const head = $('partialPrintHead');
+      if (head && last) {
+        head.innerHTML = '<h2>سَيل — طباعة جزئية (المعروض فقط)</h2><p>' +
+          esc($('basisLine') ? $('basisLine').textContent : '') + ' — إصدار ' + currentVersion() +
+          ' — ' + new Date().toLocaleDateString('ar-EG') + '</p>' +
+          (last.warnings.length ? '<h3>التحذيرات</h3><ul>' +
+            [...new Map(last.warnings.map(w => [w.code + '|' + w.text, w])).values()]
+              .map(w => '<li>' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات.</p>') +
+          (lastBlockers.length ? '<p><b>تحذير مانع: ورق التركيب محجوب من هذه الطباعة.</b></p>' : '') +
+          (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '');
+      }
+      if ($('printChoice')) $('printChoice').hidden = true;
+      window.print();
+    }
+    on('print', 'click', openPrintChoice);
+    on('printBtn', 'click', openPrintChoice);
+    on('printBtnMobile', 'click', openPrintChoice);
+    on('printShown', 'click', () => doPrint('partial'));
+    on('printFull', 'click', () => doPrint('full'));
+    on('printCancel', 'click', () => { if ($('printChoice')) $('printChoice').hidden = true; });
     on('copyLink', 'click', async () => {
       const link = designLink();
       try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'نُسخ الرابط'; }
       catch (e) { prompt('انسخ رابط التصميم:', link); }
       setTimeout(() => { $('copyLink').textContent = 'نسخ رابط'; }, 2000);
+    });
+    on('techLink', 'click', async () => {
+      const link = designLink({ tech: true, includeProject: false });
+      try { await navigator.clipboard.writeText(link); $('techLink').textContent = 'نُسخ رابط الفني'; }
+      catch (e) { prompt('انسخ رابط الفني (تركيب للقراءة فقط):', link); }
+      setTimeout(() => { $('techLink').textContent = 'رابط فني'; }, 2000);
+    });
+    on('exportRecord', 'click', () => {
+      const payload = { kind: 'sayl-device-record', record: deviceRecord() ||
+        { name: $('metaDevice').value.trim(), version: currentVersion() },
+        state: stripProjectData(collectState(), true) };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'sayl-device-record.json'; a.click(); URL.revokeObjectURL(a.href);
+    });
+    on('importRecordFile', 'change', async e => {
+      const file = e.target.files && e.target.files[0]; if (!file) return;
+      try {
+        const payload = JSON.parse(await file.text());
+        if (!payload || !payload.state) throw new Error('ملف بلا حالة جهاز');
+        const existing = deviceRecord();
+        if (existing && !confirm('استيراد سجل جهاز سيكتب فوق سجلك المحلي الحالي (' +
+          (existing.name || 'بلا اسم') + ' إصدار ' + existing.version + '). أكتب فوقه؟')) return;
+        const rec = payload.record || {};
+        transferredFrom = rec.name || 'جهاز آخر';
+        localStorage.setItem(RECORD_KEY, JSON.stringify({ name: rec.name || '',
+          version: rec.version || 1, hash: stateHash(stripProjectData(payload.state, true)),
+          origin: 'imported', transferredFrom, updatedAt: new Date().toISOString() }));
+        importedFromLink = false; linkVersion = null;
+        applyState(payload.state); hasCalculated = true; editingInputs = false;
+        renderSpanBoxes(); syncRecipe(); run(false); renderViewBoxes(); applyViews(); renderDeviceRecord();
+      } catch (err) { alert('تعذر استيراد سجل الجهاز: ' + err.message); }
+      e.target.value = '';
     });
     on('windFetch', 'click', fetchWind);
     ['windFetchPeriodType','windSeasonStart','windSeasonEnd'].forEach(id => on(id, 'change', async () => {
@@ -1695,7 +2085,9 @@ if (typeof document !== 'undefined') {
        قبل الطباعة وأعد حالته بعدها. */
     let printFolded = [];
     window.addEventListener('beforeprint', () => {
-      run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
+      if (!document.body.classList.contains('print-partial'))
+        document.body.classList.add('print-full');
+      if (!editingInputs) run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
       if (printFolded.length) return;
       printFolded = Array.from(document.querySelectorAll('details:not([open])'));
       printFolded.forEach(d => { d.open = true; });
@@ -1711,4 +2103,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
-  validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
+  validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
+  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget, stripProjectData, stateHash };

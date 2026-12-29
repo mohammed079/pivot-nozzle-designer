@@ -22,13 +22,14 @@
 <h1>حاسبة المساحات وعدد الجرر</h1>
 <p class="note">أداة مستقلة بنفس منطق ملف المساحات: أطوال الأبراج من فوق لتحت (برج 1 ناحية السنتر وآخر برج عند الطرف) حتى 20 برجًا، واترك خانة البرج غير الموجود فارغة. نصف القطر الفعلي مجموع الأطوال، وعدد جرر كل برج = طوله ÷ عرض الجرة مقربًا لأقرب صحيح وآخر برج يأخذ الباقي حتى يطابق المجموع نصف القطر ÷ عرض الجرة مقربًا. مساحة كل برج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، لذلك برج الطرف أقل مساحة من برج السنتر ولو تساوى الطول تقريبًا.</p>
 <div class="grid">
+<div class="field"><label for="towerCount">عدد الأبراج كام؟</label><input id="towerCount" type="number" value="6" min="1" max="20" step="1"><small>قبل الحساب: حدد عدد الأبراج وتظهر خانات أطوالها بس.</small><p class="err" id="err-towerCount" hidden></p></div>
 <div class="field"><label for="ridgeWidth">عرض الجرة (م)</label><input id="ridgeWidth" type="number" value="1.8" min="0" step="any"><small>1.8 م للبطاطس.</small><p class="err" id="err-ridgeWidth" hidden></p></div>
 <div class="field"><label for="feddanM2">حجم الفدان (م²)</label><input id="feddanM2" type="number" value="4200" min="0" step="any"><p class="err" id="err-feddanM2" hidden></p></div>
 <div class="field"><label for="nominalFeddan">المساحة الاسمية (فدان، اختياري)</label><input id="nominalFeddan" type="number" value="71.4" min="0" step="any" placeholder="مثال: 71.4"><p class="err" id="err-nominalFeddan" hidden></p></div>
 <div class="field"><label for="plantedSide">مكان الجرر المزروعة في كل برج</label><select id="plantedSide"><option value="center">ناحية السنتر</option><option value="tip">ناحية الطرف</option></select><small>المساحة تختلف حسب المكان لأن شريحة الدائرة تضيق ناحية الطرف.</small></div>
 </div>
 <h2>أطوال الأبراج من فوق لتحت (م)</h2>
-<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جرر البرج ومساحته الدائرية بالفدان والهكتار، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن. النتيجة الأساسية إجمالي الجرر والمساحة وسطر كل برج، وباقي المخرجات (المقارنة الاسمية وطول الجرة الطولي والبطاقات الإضافية) تحت زرار «تفاصيل أكتر».</p>
+<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جرر البرج ومساحته الدائرية بالفدان والهكتار، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن. النتيجة الأساسية إجمالي الجرر والمساحة وسطر كل برج، الإجمالي ثابت فوق، وكل نتيجة بعلامة اختيار لوحدها.</p>
 <div class="grid">
 <div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="number" min="0" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
 <div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
@@ -75,12 +76,14 @@
 <div class="field"><label for="planted19">جرر مزروعة في برج 19</label><input id="planted19" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted19" hidden></p></div>
 <div class="field"><label for="planted20">جرر مزروعة في برج 20</label><input id="planted20" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted20" hidden></p></div>
 </div>
+<div class="area-total-top" id="areaTotalTop" aria-live="polite"></div>
+<h2>إيه اللي يظهر؟</h2><div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalRidges" checked> عدد الجرر الكلي</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan" checked> مساحة نصف الدائرة فدان</label><label class="result-box"><input type="checkbox" data-area-result="halfHa" checked> مساحة نصف الدائرة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة الدائرة الكاملة فدان</label><label class="result-box"><input type="checkbox" data-area-result="fullHa"> مساحة الدائرة الكاملة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر الاسمي</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> فرق نصف القطر</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> فرق المساحة عن الاسمية</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجرر المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة مزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجرر المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة متبقية</label><label class="result-box"><input type="checkbox" data-area-result="towerTable" checked> جدول مساحة كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرة والتراكمية</label></div>
 <div id="areaResult" aria-live="polite"></div>
 </section>
 
 </main>
 <footer><p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع. <a href="sheet.html">حاسبة الفواني</a> · <a href="speed.html">سرعة البيفوت</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p><p>إعداد: م. محمد أحمد نوح</p></footer>
-<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="area.html" aria-current="page">المساحات</a><a href="guide.html">الشرح</a><a href="report.html">التقرير</a></nav>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">السرعة</a><a href="area.html" aria-current="page">المساحات</a><a href="report.html">التقرير</a></nav>
 <script src="area.js"></script>
 </body>
 </html>

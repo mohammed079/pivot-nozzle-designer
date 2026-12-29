@@ -102,27 +102,44 @@ if (typeof document !== 'undefined') {
       const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start });
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
       const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
-      const wasOpen = !!(box.querySelector && box.querySelector('details.more-details') &&
-        box.querySelector('details.more-details').open);
+      const fullBox = box.querySelector && box.querySelector('#speedFullTable');
+      const showFull = !!(fullBox && fullBox.checked);
+      /* كل نتيجة بعلامة اختيار: زمن وكمية وساعة انتهاء، والافتراضي الكل */
+      let chosen = ['speedTime', 'speedWater', 'speedEnd'];
+      try { const v = JSON.parse(localStorage.getItem('sayl-speed-results-v1') || '{}');
+        if (Array.isArray(v)) chosen = v; } catch (e) {}
+      const has = id => chosen.includes(id);
       const pctCell = r => `<td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td>`;
-      /* الأساسي ظاهر: جدول السرعات وأزمنتها فقط.
-         الثانوي (كمية مياه الدورة وساعة الانتهاء وأساس الحساب) تحت «تفاصيل أكتر». */
-      box.innerHTML = '<table><thead><tr><th>نسبة السرعة %</th><th>زمن الدورة (ساعة)</th>' +
+      /* أعمدة ثابتة دائمًا: نسبة وزمن وكمية وساعة انتهاء (— عند غياب مدخلها)،
+         ومفتاح «اعرض الجدول كامل» يوسع الصفوف من المختصرة لكل 5%. */
+      const shown = showFull ? st.rows
+        : st.rows.filter(r => r.pct % 10 === 0 || r.known || r.custom);
+      box.innerHTML = '<div class="result-choices">' +
+        [['speedTime', 'زمن الدورة'], ['speedWater', 'كمية مياه الدورة'], ['speedEnd', 'ساعة الانتهاء']]
+          .map(([id, label]) => '<label class="result-box"><input type="checkbox" data-speed-result="' + id + '"' +
+            (has(id) ? ' checked' : '') + '> ' + label + '</label>').join('') + '</div>' +
+        '<label class="check speed-full-toggle"><input type="checkbox" id="speedFullTable"' +
+        (showFull ? ' checked' : '') + '> اعرض الجدول كامل</label>' +
+        '<table><thead><tr><th>نسبة السرعة %</th>' +
+        (has('speedTime') ? '<th>زمن الدورة (ساعة)</th>' : '') +
+        (has('speedWater') ? '<th>كمية مياه الدورة (' + waterUnit + ')</th>' : '') +
+        (has('speedEnd') ? '<th>ساعة الانتهاء</th>' : '') +
         '</tr></thead><tbody>' +
-        st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}<td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td></tr>`).join('') +
-        '</tbody></table>' +
-        '<details class="more-details"' + (wasOpen ? ' open' : '') + '><summary>تفاصيل أكتر</summary>' +
-        (flow == null && start == null ? '' :
-          '<div class="tablewrap"><table><thead><tr><th>نسبة السرعة %</th>' +
-          (flow == null ? '' : '<th>كمية مياه الدورة (' + waterUnit + ')</th>') +
-          (start == null ? '' : '<th>ساعة الانتهاء</th>') +
-          '</tr></thead><tbody>' +
-          st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}` +
-            (flow == null ? '' : `<td data-label="كمية مياه الدورة (${waterUnit})">${num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>`) +
-            (start == null ? '' : `<td data-label="ساعة الانتهاء"><bdi dir="ltr" class="num">${r.endClock}</bdi> (${dayLabel(r.endDayOffset)})</td>`) +
-            '</tr>').join('') +
-          '</tbody></table></div>') +
-        '<p class="note">' + st.basis + '.</p></details>';
+        shown.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}` +
+          (has('speedTime') ? `<td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td>` : '') +
+          (has('speedWater') ? `<td data-label="كمية مياه الدورة (${waterUnit})">${flow == null ? '—' : num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>` : '') +
+          (has('speedEnd') ? `<td data-label="ساعة الانتهاء">${start == null ? '—' : '<bdi dir="ltr" class="num">' + r.endClock + '</bdi> (' + dayLabel(r.endDayOffset) + ')'}</td>` : '') +
+          '</tr>').join('') +
+        '</tbody></table><p class="note">' + st.basis + '.</p>';
+      const tgl = box.querySelector('#speedFullTable');
+      if (tgl) tgl.addEventListener('change', renderSpeed);
+      box.querySelectorAll('[data-speed-result]').forEach(cb =>
+        cb.addEventListener('change', () => {
+          const v = [...box.querySelectorAll('[data-speed-result]:checked')]
+            .map(x => x.dataset.speedResult);
+          try { localStorage.setItem('sayl-speed-results-v1', JSON.stringify(v)); } catch (e) {}
+          renderSpeed();
+        }));
     } catch (e) {
       if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
       box.innerHTML = '<p class="note">' + e.message + '</p>';

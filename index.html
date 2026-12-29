@@ -22,6 +22,7 @@
 <div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
 <p class="credit">إعداد: م. محمد أحمد نوح</p>
 </div></header>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html" aria-current="page">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
 <section class="landing-intro">
 <h1>أدوات حساب السنتر بيفوت</h1>
@@ -35,15 +36,19 @@
 <a href="guide.html">الشرح</a> · <a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
 <p>إعداد: م. محمد أحمد نوح</p>
 </footer>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html" aria-current="page">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">السرعة</a><a href="area.html">المساحات</a><a href="report.html">التقرير</a></nav>
 <script>
 /* قائمة الأدوات: إضافة أداة جديدة = سطر واحد هنا، والبطاقة تتولد تلقائيًا */
 const TOOLS = [
   { title: 'حساب السرعة', href: 'speed.html',
-    desc: 'سرعة واحدة مع زمن الدورة، وجدول كل السرعات وأزمنتها وكمية المياه وساعة الانتهاء.' },
+    need: 'هتحتاج: سرعة معروفة وزمن دورتها، وتصرف البير وساعة البدء لو عايز كمية وانتهاء.',
+    out: 'هتطلع بـ: جدول السرعات وأزمنتها وكمية مياه الدورة وساعة الانتهاء.' },
   { title: 'توزيع الفواني', href: 'sheet.html',
-    desc: 'تصميم الشيت: مقاسات الفواني من المركز للطرف بالضغط والتصرف وحراس الكتالوجات.' },
+    need: 'هتحتاج: تصرف البير وأطوال البحور وعدد مخارجها وقطر الأنبوب وضغط النهاية ونوع الرشاش.',
+    out: 'هتطلع بـ: مقاسات فواني مخرجًا بمخرج وشيت تركيب وقائمة مواد وتقرير طباعة.' },
   { title: 'حساب المساحة', href: 'area.html',
-    desc: 'مساحة كل برج وعدد الجرر والمزروع والمتبقي من أطوال الأبراج.' },
+    need: 'هتحتاج: عدد الأبراج وأطوالها وعرض الجرة، والمزروع في كل برج لو معروف.',
+    out: 'هتطلع بـ: إجمالي الجرر والمساحة ومساحة كل برج والمزروع والمتبقي.' },
 ];
 const list = document.getElementById('toolList');
 TOOLS.forEach((t, i) => {
@@ -51,7 +56,10 @@ TOOLS.forEach((t, i) => {
   a.className = 'tool-card'; a.href = t.href;
   const num = document.createElement('span'); num.className = 'tool-num'; num.textContent = String(i + 1).padStart(2, '0');
   const h = document.createElement('h2'); h.textContent = t.title;
-  const p = document.createElement('p'); p.textContent = t.desc;
+  const p = document.createElement('p');
+  const need = document.createElement('span'); need.className = 'tool-need'; need.textContent = t.need;
+  const out = document.createElement('span'); out.className = 'tool-out'; out.textContent = t.out;
+  p.append(need, out);
   const go = document.createElement('span'); go.className = 'tool-go'; go.textContent = 'افتح الأداة ←';
   a.append(num, h, p, go); list.appendChild(a);
 });
