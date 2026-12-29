@@ -131,15 +131,22 @@
       <button type="button" id="windFetch" class="ghost">اجلب متوسط الرياح واقترح</button></div>
     <div class="field field-wide"><label for="windMap">أو دبوس على الخريطة</label>
       <div class="wind-map" id="windMapBox">
-        <iframe id="windMap" title="خريطة OpenStreetMap لوضع دبوس المكان" loading="lazy"></iframe>
+        <iframe id="windMap" title="خريطة OpenStreetMap لوضع دبوس المكان" src="https://www.openstreetmap.org/export/embed.html?bbox=30.00000%2C16.00000%2C54.00000%2C34.00000&amp;layer=mapnik"></iframe>
+        <span id="windPinMark" class="wind-pin-mark" hidden aria-hidden="true">📍</span>
         <button type="button" id="windMapPin" class="wind-map-pin" aria-label="اضغط على الخريطة لوضع الدبوس وجلب متوسط الرياح"></button>
       </div>
       <div class="wind-map-tools">
         <button type="button" id="windZoomIn" class="ghost">تكبير +</button>
         <button type="button" id="windZoomOut" class="ghost">تصغير −</button>
-        <span id="windCoords" aria-live="polite">اضغط على الخريطة لوضع الدبوس.</span>
+        <span id="windCoords" aria-live="polite">الخريطة ظاهرة — اضغط عليها لوضع الدبوس، وستظهر إحداثياته هنا.</span>
       </div>
       <small>الخريطة والدبوس من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors)؛ إحداثيات الدبوس يُجلب عليها متوسط الرياح من Open-Meteo (ERA5).</small></div>
+    <div class="field"><label for="windFetchPeriodType">فترة جلب الرياح</label>
+      <select id="windFetchPeriodType"><option value="annual" selected>متوسط سنوي (السنة الميلادية السابقة كاملة)</option><option value="seasonal">متوسط موسمي (شهور تختارها)</option></select>
+      <small>اختيارك يغيّر فترة الجلب من Open-Meteo فعليًا.</small></div>
+    <div class="field"><label for="windSeasonStart">بداية الموسم</label><select id="windSeasonStart"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6" selected>يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select></div>
+    <div class="field"><label for="windSeasonEnd">نهاية الموسم</label><select id="windSeasonEnd"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8" selected>أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select>
+      <small>يُستخدم الموسم الكامل الأخير بهذه الشهور.</small></div>
     <div class="field"><label for="windManual">متوسط سرعة الرياح يدويًا (كم/ساعة، اختياري)</label>
       <input id="windManual" type="number" min="0" step="any" placeholder="مثال 12">
       <small>بديل لو تعذر الجلب، ويُوسم «مدخل من المستخدم» لا مصدر. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small></div>
