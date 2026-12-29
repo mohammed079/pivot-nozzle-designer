@@ -96,7 +96,7 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
    مزروع أخضر #009E73، محدد #006B4F، غير مزروع #E6E8EB، حدود #475569، سنتر #263238. */
 const AREA_CIRCLE_COLORS = { planted: '#009E73', selected: '#006B4F',
   unplanted: '#E6E8EB', border: '#475569', center: '#263238', nominal: '#8A8F98' };
-function areaCircleGeometry(r, mode = 'half', displayWidthPx = 480) {
+function areaCircleGeometry(r, mode = 'half', displayWidthPx = 480, selectedTower = 0) {
   if (!r || !(r.radiusM > 0)) return null;
   const scale = 480 / r.radiusM;
   const pxPerUnit = (displayWidthPx > 0 ? displayWidthPx : 480) / 1000;
@@ -107,18 +107,38 @@ function areaCircleGeometry(r, mode = 'half', displayWidthPx = 480) {
     const arcPx = midRadiusPx * (mode === 'full' ? Math.PI / 2 : Math.PI / 2);
     const labelPx = String(x.tower).length * 7.2 + 4;
     return { tower: x.tower, fromM: x.fromM, toM: x.toM, lengthM: x.lengthM,
-      inner: x.fromM * scale, outer: x.toM * scale, thicknessPx,
-      labelVisible: thicknessPx >= 12 && arcPx >= labelPx,
+      inner: x.fromM * scale, outer: x.toM * scale, thicknessPx, midRadiusPx,
+      /* مرشح للرقم لو قوسه يتسع لخط 12px؛ الاختيار النهائي تحت بقاعدة تباعد */
+      labelVisible: false, labelCandidate: arcPx >= labelPx,
       plantedRangeM: x.plantedInput == null || !x.plantedRidges ? null
         : [Math.max(x.fromM, Math.min(x.toM, x.plantedFromM)),
            Math.max(x.fromM, Math.min(x.toM, x.plantedToM))],
       row: x };
   });
+  /* قاعدة أرقام بلا تداخل: كل الأرقام على زاوية واحدة، فلا يظهر رقم
+     إلا لو بعده الشعاعي عن آخر رقم ظاهر ≥ 16px (خط 12 + فاصل 4).
+     في 20 برجًا متساويًا تظهر الأرقام الزوجية بترتيب ثابت، ورقم البرج
+     المحدد يظهر دائمًا ويحجب جيرانه داخل مسافة التباعد. */
+  const LABEL_GAP_PX = 16;
+  const selRing = rings.find(x => x.tower === selectedTower && x.labelCandidate);
+  let lastLabelMidPx = -Infinity;
+  for (const ring of rings) {
+    if (!ring.labelCandidate) continue;
+    if (selRing && ring !== selRing &&
+        Math.abs(ring.midRadiusPx - selRing.midRadiusPx) < LABEL_GAP_PX) continue;
+    if (ring === selRing || ring.midRadiusPx - lastLabelMidPx >= LABEL_GAP_PX) {
+      ring.labelVisible = true; lastLabelMidPx = ring.midRadiusPx;
+    }
+  }
   const furrowRadiiM = [];
   for (const x of r.rows)
     for (let d = x.fromM + r.ridgeWidthM; d < x.toM - 1e-9; d += r.ridgeWidthM)
       furrowRadiiM.push(d);
-  return { mode: mode === 'full' ? 'full' : 'half', scale, center: [500, 500],
+  return { mode: mode === 'full' ? 'full' : 'half',
+    /* نصف الدائرة تُقص على 520 فلا فراغ سفلي؛ العجلة مربعة كاملة */
+    viewBox: mode === 'full' ? '0 0 1000 1000' : '0 0 1000 520',
+    labelVisibleCount: rings.filter(x => x.labelVisible).length,
+    scale, center: [500, 500],
     maxRadius: 480, rings, ridgePx, furrowsVisible: ridgePx >= 4,
     furrowRadiiM: furrowRadiiM.slice(0, 300), furrowTotal: furrowRadiiM.length,
     nominalRadiusUnits: r.nominal ? r.nominal.nominalRadiusM * scale : null };
@@ -143,14 +163,16 @@ function areaSectorPath(inner, outer, mode = 'half') {
 
 /* حفظ الإعدادات ومشاركة رابط بالبيانات: حالة أرقام واختيارات بس،
    وتتنقى بقوائم بيضاء قبل ما تدخل أي خانة أو قالب. */
-const AREA_RESULT_IDS = ['radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff','totalRidgesExact','totalRidges','halfFeddan','halfHa','fullFeddan','fullHa','radius',
-  'nominalRadius','radiusDiff','areaDiff','plantedRidges','plantedArea','remainingRidges',
-  'remainingArea','sliceChart','circleChart','towerTable','plantedTable','towerDetail'];
+const AREA_RESULT_IDS = ['totalTop','sideWarning','radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff',
+  'totalRidgesExact','totalRidges','halfFeddan','halfHa','plantedRidges','plantedArea',
+  'remainingRidges','remainingArea','sliceChart','circleChart','towerTable','plantedTable',
+  'towerDetail','equation','tips'];
 const AREA_CIRCLE_MODES = ['half','full','both','custom'];
 const AREA_DEFAULTS = { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
   plantedSide: 'center', circleMode: 'custom', lengths: ['56','54','54','54','54','54'], planted: [],
-  resultsVersion: 3,
-  results: ['circleChart','radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff','totalRidgesExact','totalRidges','towerTable','plantedTable'] };
+  resultsVersion: 5,
+  /* مبدأ محمد: فلتر من أول النتيجة لتحت كله؛ الرسم ظاهر افتراضيًا والباقي مخفي لحد ما يعلّم عليه */
+  results: ['circleChart'] };
 function sanitizeAreaState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const numStr = v => {
@@ -159,17 +181,18 @@ function sanitizeAreaState(raw) {
   };
   const arr20 = v => Array.from({ length: 20 }, (_, i) => numStr(Array.isArray(v) ? v[i] : ''));
   const tc = Math.round(+raw.towerCount);
-  const results = Array.isArray(raw.results)
-    ? raw.results.filter(x => AREA_RESULT_IDS.includes(x)) : AREA_DEFAULTS.results.slice();
-  if (raw.resultsVersion !== 2 && raw.resultsVersion !== 3 && !results.includes('plantedTable')) results.push('plantedTable');
-  if (raw.resultsVersion !== 3 && !results.includes('circleChart')) results.unshift('circleChart');
+  /* إصدار 5: فلتر من أول النتيجة لتحت كله. اختيارات إصدار 4 تُحفظ كما هي
+     (والإجمالي والتنبيه الجديدان غير مختارين)، وأي حالة أقدم تتصفّر للرسم فقط. */
+  const results = (raw.resultsVersion === 4 || raw.resultsVersion === 5) && Array.isArray(raw.results)
+    ? [...new Set(raw.results.filter(x => AREA_RESULT_IDS.includes(x)))]
+    : AREA_DEFAULTS.results.slice();
   return { towerCount: isFinite(tc) ? Math.min(20, Math.max(1, tc)) : 6,
     ridgeWidth: numStr(raw.ridgeWidth), feddanM2: numStr(raw.feddanM2),
     nominalFeddan: numStr(raw.nominalFeddan),
     plantedSide: raw.plantedSide === 'tip' ? 'tip' : 'center',
     circleMode: AREA_CIRCLE_MODES.includes(raw.circleMode) ? raw.circleMode : 'custom',
     lengths: arr20(raw.lengths), planted: arr20(raw.planted),
-    resultsVersion: 3, results };
+    resultsVersion: 5, results };
 }
 function areaStateToHash(state) {
   return '#a=' + btoa(JSON.stringify(sanitizeAreaState(state)))
@@ -188,11 +211,11 @@ function areaStateFromHash(hash) {
 const AREA_EXAMPLES = {
   potato6: { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
     plantedSide: 'center', circleMode: 'custom', lengths: ['56','54','54','54','54','54'],
-    planted: [], results: AREA_DEFAULTS.results.slice() },
+    planted: [], resultsVersion: 5, results: AREA_DEFAULTS.results.slice() },
   wheat8: { towerCount: 8, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '',
     plantedSide: 'center', circleMode: 'custom',
     lengths: ['54','54','54','54','54','54','54','54'], planted: [],
-    results: AREA_DEFAULTS.results.slice() },
+    resultsVersion: 5, results: AREA_DEFAULTS.results.slice() },
 };
 /* وصفة أطوال سريعة: 56, 54x5 أو أسطر/مسافات، بأرقام عربية أو إنجليزية */
 function parseAreaLengthsText(text) {
@@ -401,7 +424,19 @@ if (typeof document !== 'undefined') {
     circleLast = { r: r || null, error: error || '' };
     const mode = circleModeNow(chosen);
     const displayW = circleEls.svg.clientWidth || 480;
-    const g = areaCircleGeometry(r, mode, displayW);
+    if (r && circleSelected > r.rows.length) circleSelected = r.rows.length;
+    const g = areaCircleGeometry(r, mode, displayW, circleSelected);
+    circleEls.svg.setAttribute('viewBox',
+      mode === 'full' ? '0 0 1000 1000' : '0 0 1000 520');
+    const centerLabel = $('areaCircleCenterLabel');
+    if (centerLabel) {
+      /* في نصف الدائرة الاسم بجانب نقطة السنتر داخل قص 520 */
+      centerLabel.setAttribute('x', mode === 'full' ? 500 : 522);
+      centerLabel.setAttribute('y', mode === 'full' ? 548 : 516);
+      centerLabel.setAttribute('text-anchor', mode === 'full' ? 'middle' : 'start');
+      centerLabel.setAttribute('font-size', mode === 'full' ? 30 : 26);
+      centerLabel.setAttribute('direction', 'ltr');
+    }
     const sideAr = r && r.plantedSide === 'tip' ? 'ناحية الطرف' : 'ناحية السنتر';
     const msg = $('areaCircleMessage');
     if (!g) {
@@ -421,7 +456,6 @@ if (typeof document !== 'undefined') {
       $('areaCircleCardTitle').textContent = 'بيانات البرج المحدد';
       return;
     }
-    if (circleSelected > g.rings.length) circleSelected = g.rings.length;
     const fontUnits = 12 * 1000 / displayW;
     g.rings.forEach((ring, i) => {
       const x = ring.row, base = circleEls.rings[i], sel = ring.tower === circleSelected;
@@ -430,6 +464,8 @@ if (typeof document !== 'undefined') {
       base.setAttribute('fill', AREA_CIRCLE_COLORS.unplanted);
       base.setAttribute('stroke', sel ? AREA_CIRCLE_COLORS.selected : AREA_CIRCLE_COLORS.border);
       base.setAttribute('stroke-width', sel ? 3 : 2);
+      /* تفتيح باقي الحلقات وقت التحديد عشان المحددة الخضراء تبرز */
+      base.setAttribute('opacity', sel || !circleSelected ? 1 : 0.35);
       base.setAttribute('tabindex', sel || (!circleSelected && i === 0) ? 0 : -1);
       base.setAttribute('aria-pressed', String(sel));
       base.setAttribute('aria-label', 'برج ' + x.tower + ': من ' + x.fromM.toFixed(2) +
@@ -441,6 +477,7 @@ if (typeof document !== 'undefined') {
       const pr = ring.plantedRangeM;
       const pd = pr ? areaSectorPath(pr[0] * g.scale, pr[1] * g.scale, mode) : '';
       [circleEls.planted[i], circleEls.hatch[i]].forEach(e => {
+        e.setAttribute('opacity', sel || !circleSelected ? 1 : 0.3);
         if (pd) { e.removeAttribute('hidden'); e.setAttribute('d', pd); }
         else e.setAttribute('hidden', '');
       });
@@ -450,6 +487,7 @@ if (typeof document !== 'undefined') {
       label.setAttribute('x', (500 + mid * Math.cos(ang)).toFixed(2));
       label.setAttribute('y', (500 + mid * Math.sin(ang)).toFixed(2));
       label.setAttribute('font-size', fontUnits.toFixed(2));
+      label.setAttribute('opacity', sel || !circleSelected ? 1 : 0.45);
       label.toggleAttribute('hidden', !ring.labelVisible);
       const cells = circleEls.altRows[i].cells;
       circleEls.altRows[i].tr.hidden = false;
@@ -518,7 +556,11 @@ if (typeof document !== 'undefined') {
     } else selArrow.setAttribute('hidden', '');
     if (msg) msg.textContent = (mode === 'full' ? 'عجلة كاملة 360°' : 'نصف دائرة 180°') +
       ' · نصف القطر الفعلي ' + r.radiusM.toFixed(2) + ' م · الزراعة ' + sideAr +
-      (g.furrowsVisible ? ' · خطوط الجرر ظاهرة (' + g.furrowRadiiM.length + ' خطًا)' : '');
+      (g.furrowsVisible ? ' · خطوط الجرر ظاهرة (' + g.furrowRadiiM.length + ' خطًا)' : '') +
+      (g.labelVisibleCount < g.rings.length
+        ? ' · أرقام الأبراج الظاهرة ' + g.labelVisibleCount + ' من ' + g.rings.length +
+          ' بتباعد ثابت بلا تداخل، والباقي في البطاقة والجدول'
+        : '');
     const x = selRing ? selRing.row : null;
     $('areaCircleCardTitle').textContent = x ? 'بيانات برج ' + x.tower : 'بيانات البرج المحدد';
     $('areaCardTower').textContent = x ? x.tower : '—';
@@ -532,6 +574,18 @@ if (typeof document !== 'undefined') {
     $('areaCardSide').textContent = x ? sideAr : '—';
   }
 
+  function updateAreaDetailFilter(chosen) {
+    const list = chosen || [...document.querySelectorAll('[data-area-result]:checked')]
+      .map(cb => cb.dataset.areaResult);
+    const eq = $('areaEquation'), tips = $('areaTips'), status = $('areaFilterStatus');
+    const sideWarning = $('areaSideWarning');
+    if (sideWarning) sideWarning.hidden = !list.includes('sideWarning');
+    if (eq) eq.hidden = !list.includes('equation');
+    if (tips) tips.hidden = !list.includes('tips');
+    if (status) status.textContent = list.length
+      ? 'المعروض الآن: ' + list.length + ' من بنود النتيجة'
+      : 'المعروض الآن: لا حاجة من النتيجة';
+  }
   function renderArea() {
     const box = $('areaResult'); if (!box) return;
     const warnings = [];
@@ -620,6 +674,7 @@ if (typeof document !== 'undefined') {
       const chosen = [...document.querySelectorAll('[data-area-result]:checked')]
         .map(cb => cb.dataset.areaResult);
       const has = id => chosen.includes(id);
+      updateAreaDetailFilter(chosen);
       const showDetail = has('towerTable'), showNominal = has('nominalRadius');
       const top = $('areaTotalTop');
       if (top) {
@@ -632,7 +687,7 @@ if (typeof document !== 'undefined') {
         if (has('halfFeddan')) parts.push(num(r.halfFeddan, 3) + ' فدان نصف دائرة');
         if (has('halfHa')) parts.push(num(r.halfHa, 3) + ' هكتار');
         top.innerHTML = parts.length ? 'الإجمالي: ' + parts.join(' · ') : '';
-        top.hidden = !parts.length;
+        top.hidden = !has('totalTop') || !parts.length;
       }
       /* إجمالي ثابت فوق، وكل نتيجة بعلامة اختيار لوحدها */
       const card = (id, label, val) => has(id)
@@ -776,8 +831,9 @@ if (typeof document !== 'undefined') {
         'عدد الجرر المتبقية: ' + r.remainingRidges + ' — مساحة المتبقية: ' + r.remainingFeddan.toFixed(3) + ' فدان'
       ].concat(warnings.length ? ['تنبيهات: ' + warnings.join(' · ')] : []).join('\n'));
       updateAreaCircle(r, '');
-      box.innerHTML = '<h2>النتيجة</h2>' +
-        (cards ? '<div class="cards">' + cards + '</div>' : '') + sliceChart + towerTable + plantedTable + detailTable;
+      const detailHtml = (cards ? '<div class="cards">' + cards + '</div>' : '') +
+        sliceChart + towerTable + plantedTable + detailTable;
+      box.innerHTML = detailHtml;
     } catch (e) {
       lastAreaResult = null;
       const top = $('areaTotalTop');
@@ -794,10 +850,11 @@ if (typeof document !== 'undefined') {
           if (chosen0.includes('halfFeddan')) parts0.push(num(0, 3) + ' فدان نصف دائرة');
           if (chosen0.includes('halfHa')) parts0.push(num(0, 3) + ' هكتار');
           top.innerHTML = parts0.length ? 'الإجمالي: ' + parts0.join(' · ') : '';
-          top.hidden = !parts0.length;
+          top.hidden = !chosen0.includes('totalTop') || !parts0.length;
         } else { top.innerHTML = ''; top.hidden = true; }
       }
       if (window.SaylShare) SaylShare.clearResults();
+      updateAreaDetailFilter();
       updateAreaCircle(null, e.message);
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
@@ -822,6 +879,7 @@ if (typeof document !== 'undefined') {
       circleMode: $('areaCircleMode') ? $('areaCircleMode').value : 'custom',
       lengths: Array.from({ length: 20 }, (_, i) => $('len' + (i + 1)).value),
       planted: Array.from({ length: 20 }, (_, i) => $('planted' + (i + 1)).value),
+      resultsVersion: 5,
       results: [...document.querySelectorAll('[data-area-result]:checked')]
         .map(x => x.dataset.areaResult) });
   }
@@ -831,6 +889,7 @@ if (typeof document !== 'undefined') {
       const st = collectAreaState();
       localStorage.setItem('sayl-area-settings-v1', JSON.stringify(st));
       localStorage.setItem('sayl-area-results-v1', JSON.stringify(st.results));
+      localStorage.setItem('sayl-area-results-version', '5');
       setAreaStatus(msg || '✓ اتحفظت الإعدادات تلقائيًا على هذا الجهاز.');
     } catch (e) { setAreaStatus('الحفظ التلقائي مش متاح في المتصفح ده — انسخ رابط بالبيانات عشان ما تضيعش.'); }
   }
@@ -872,7 +931,8 @@ if (typeof document !== 'undefined') {
     }
     if (!restored) {
       try {
-        const v = JSON.parse(localStorage.getItem('sayl-area-results-v1') || 'null');
+        const v = ['4','5'].includes(localStorage.getItem('sayl-area-results-version'))
+          ? JSON.parse(localStorage.getItem('sayl-area-results-v1') || 'null') : null;
         if (Array.isArray(v)) document.querySelectorAll('[data-area-result]').forEach(cb => {
           cb.checked = v.includes(cb.dataset.areaResult);
         });
@@ -901,6 +961,12 @@ if (typeof document !== 'undefined') {
             $('areaCircleMode')) $('areaCircleMode').value = 'custom';
         renderArea(); saveAreaSettings();
       }));
+    const setAllAreaDetails = show => {
+      document.querySelectorAll('[data-area-result]').forEach(cb => { cb.checked = show; });
+      renderArea(); saveAreaSettings();
+    };
+    if ($('areaShowAllDetails')) $('areaShowAllDetails').addEventListener('click', () => setAllAreaDetails(true));
+    if ($('areaHideAllDetails')) $('areaHideAllDetails').addEventListener('click', () => setAllAreaDetails(false));
     if ($('areaCircleMode')) $('areaCircleMode').addEventListener('change', () => {
       const mode = $('areaCircleMode').value;
       if (mode !== 'custom') document.querySelectorAll('[data-area-result]').forEach(cb => {

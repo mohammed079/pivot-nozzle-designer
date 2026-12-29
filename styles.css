@@ -421,7 +421,7 @@ body.dark .mobile-bar{background:#050807}
   body.area-page{background:#fff;color:#17211D}
   body.area-page .hero,body.area-page .topnav,body.area-page .bottomnav,body.area-page footer,
   body.area-page .area-tools,body.area-page #areaSaveStatus,body.area-page .area-recipe,
-  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
+  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-detail-filter,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
   body.area-page .area-total-top,body.area-page #areaWarnings,
   body.area-page #areaCalc>h1,body.area-page #areaCalc>h2,body.area-page #areaCalc>.note,
   body.area-page #areaCalc>.read-more,body.area-page #areaCalc>.grid{display:none!important}
@@ -453,16 +453,13 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 #areaCircleSvg [hidden]{display:none}
 .area-ring{cursor:pointer;outline:none}
 .area-ring:focus-visible{stroke:#006B4F;stroke-width:4}
-.area-ring-label{fill:#263238;font-weight:700;direction:ltr;unicode-bidi:isolate;pointer-events:none}
-#areaCircleCenterLabel{fill:#263238;font-size:30px;font-weight:700}
+.area-ring-label{fill:#263238;font-weight:700;direction:ltr;unicode-bidi:isolate;pointer-events:none;paint-order:stroke;stroke:rgba(255,253,246,.85);stroke-width:3}
+#areaCircleCenterLabel{fill:#263238;font-weight:700;paint-order:stroke;stroke:var(--paper);stroke-width:6}
 .area-ring-hatch{display:none}
 .area-circle-legend{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;padding:0;margin:10px 0;font-weight:600}
 .area-circle-legend li{display:inline-flex;align-items:center;gap:7px;min-height:32px}
-.area-swatch{display:inline-block;width:22px;height:22px;border:2px solid #475569;flex:none}
-.area-swatch.planted{background:#009E73}.area-swatch.unplanted{background:#E6E8EB}
-.area-swatch.selected{background:#E6E8EB;border:4px solid #006B4F}
-.area-swatch.center{background:#263238;border-radius:50%;width:16px;height:16px}
-.area-swatch.nominal{background:transparent;border:3px dashed #8A8F98}
+/* مربعات المفتاح SVG بخصائص fill/stroke فتطبع بلا Background graphics */
+.area-swatch{display:inline-block;width:22px;height:22px;flex:none}
 .area-direction-icon{color:var(--muted)}
 .area-direction-icon svg{width:22px;height:22px;flex:none}
 .area-direction-icon.active{color:#006B4F;text-decoration:underline;text-underline-offset:4px}
@@ -485,9 +482,26 @@ body.dark .area-direction-icon.active{color:#35C48D}
 }
 @media print{
   body.area-page .area-circle-chart:not([hidden]){display:block;border:0;background:#fff;padding:0;margin:0 0 6mm;break-inside:avoid}
-  body.area-page #areaCircleSvg{width:150mm;max-width:150mm;height:150mm;margin:0 auto}
-  body.area-page .area-circle-controls,body.area-page .area-circle-card,
+  /* الارتفاع يتبع viewBox: نصف الدائرة ~78مم والعجلة 150مم، بلا فراغ */
+  body.area-page #areaCircleSvg{width:150mm;max-width:150mm;height:auto;max-height:150mm;margin:0 auto}
+  body.area-page .area-circle-controls,body.area-page .area-nominal-compare,
+  body.area-page .area-circle-card,
   body.area-page #areaCircleFurrows{display:none!important}
+  /* الطباعة بلا تفتيح تحديد: كل الحلقات كاملة */
+  body.area-page #areaCircleSvg .area-ring,body.area-page #areaCircleSvg .area-ring-planted,
+  body.area-page #areaCircleSvg .area-ring-hatch,body.area-page #areaCircleSvg .area-ring-label{opacity:1!important}
+  body.area-page .area-direction-icon{color:#475569}
+  body.area-page .area-direction-icon.active{color:#006B4F}
   body.area-page .area-ring-hatch{display:block}
   body.area-page .area-circle-legend{justify-content:center}
 }
+
+/* فلتر نتيجة المساحات من أولها لتحت: المختار بس يظهر */
+.area-detail-filter{border:1.5px solid var(--line);border-top:5px solid var(--water);padding:14px;margin:14px 0;background:#FFFDF6}
+.area-detail-filter h3{margin:0 0 8px}
+.area-filter-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.area-filter-actions button{flex:0 1 auto}
+.area-detail-filter .result-choices{margin-bottom:0}
+.area-equation[hidden],.area-tips[hidden],.area-side-warning[hidden],.area-total-top[hidden]{display:none!important}
+body.dark .area-detail-filter{background:#18211E;color:var(--ink)}
+@media print{body.area-page .area-detail-filter{display:none!important}}
