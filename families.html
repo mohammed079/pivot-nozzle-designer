@@ -28,16 +28,13 @@
 <div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html" aria-current="page">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
 <main><section class="panel">
 <h1>عائلات الرشاشات</h1>
-<p class="note">فهرس بالمديات المنشورة وحالة البيانات ومصدر كل عائلة، بلا جداول مصنّع كاملة. غير المنشور موسوم «غير منشور» بلا استقراء، والعائلة غير القابلة للتصميم لا تُصمم عليها.</p>
+<p class="note">فهرس بالعائلات الموثّقة بمصدر رسمي ومدياتها المنشورة وحالة بياناتها ومصدر كل عائلة، بلا جداول مصنّع كاملة.</p>
 <div class="fam-tools">
 <div class="field"><label for="famSearch">بحث بالاسم أو العلامة</label><input id="famSearch" type="search" placeholder="مثال: Super Spray"></div>
-<div class="field"><label for="famFilter">الحالة</label><select id="famFilter">
-<option value="">كل العائلات</option><option value="usable">قابلة للتصميم</option><option value="notusable">غير قابلة للتصميم</option>
-</select></div>
 </div>
 <p class="note" id="famCount" aria-live="polite"></p>
 <div class="tablewrap"><table id="famTable"><thead><tr>
-<th>العائلة</th><th>نظام المقاس</th><th>ضغط منشور psi</th><th>مقاسات منشورة</th><th>حد تباعد م</th><th>حالة البيانات</th><th>قطر الابتلال</th><th>المصدر</th>
+<th>العائلة</th><th>نظام المقاس</th><th>المديات الموثّقة</th><th>حالة البيانات</th><th>المصدر</th>
 </tr></thead><tbody></tbody></table></div>
 </section></main>
 <footer>
@@ -49,32 +46,38 @@
 <script src="families.js"></script>
 <script>
 (function(){
-  var STATUS={manufacturer_published:'منشورة من المصنّع',conflicting:'متعارضة المصادر',derived:'مشتقة موسومة',unverified:'غير مؤكدة',not_designable:'غير قابلة للتصميم',no_published_table:'لا جدول منشور'};
+  var STATUS={manufacturer_published:'منشورة من المصنّع',conflicting:'متعارضة بين المصادر',manufacturer_model:'نموذج مصنّع'};
+  var BASIS={cells:'أساس قطر: خلايا منشورة',range_per_deflector_at_h0_91m_only:'أساس قطر: مدى لكل عاكس عند ارتفاع 0.91 م فقط',radius_range_per_height:'أساس قطر: مدى نصف قطر لكل ارتفاع',family_range:'أساس قطر: مدى عائلة',anchors:'أساس قطر: نقاط ارتكاز',anchors_10psi_no_wind:'أساس قطر: نقاط ارتكاز عند 10 psi بلا ريح',anchor:'أساس قطر: نقطة ارتكاز',manufacturer_model_table:'أساس قطر: جدول نموذج المصنّع',table_heights_ft:'أساس قطر: جدول بارتفاعات بالقدم',range_at_h3_66m_only:'أساس قطر: مدى عند ارتفاع 3.66 م فقط',range_per_deflector_per_clearance_only:'أساس قطر: مدى لكل عاكس ولكل خلوص فقط'};
   var SYSTEM={senninger_up3:'Senninger UP3 — n/64',nelson_3tn_3nv:'Nelson 3TN/3NV — n/128',komet_rapid_fit:'Komet Rapid Fit — n/128'};
   var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  /* قاعدة محمد: غير الموثّق بمصدر رسمي يختفي تمامًا حتى يتوثق — نفس شرط app.js */
+  var DOCUMENTED=['manufacturer_published','manufacturer_model','conflicting'];
+  var VISIBLE=FAMILIES.filter(function(x){return x.usable&&x.source&&DOCUMENTED.indexOf(x.status)>=0;});
   var tbody=document.querySelector('#famTable tbody'),count=document.getElementById('famCount');
+  function ranges(x){
+    var parts=[];
+    if(x.psi)parts.push('ضغط '+x.psi[0]+'–'+x.psi[1]+' psi');
+    if(x.nozzle)parts.push('مقاسات #'+x.nozzle[0]+'–#'+x.nozzle[1]);
+    if(x.spacingMaxM!=null)parts.push('حد تباعد '+x.spacingMaxM+' م');
+    var b=x.diameterBasis?BASIS[String(x.diameterBasis).replace(/\./g,'_')]:'';
+    if(b)parts.push(b);
+    return parts.join(' · ');
+  }
   function render(){
     var q=document.getElementById('famSearch').value.trim().toLowerCase();
-    var f=document.getElementById('famFilter').value;
-    var rows=FAMILIES.filter(function(x){
-      if(f==='usable'&&!x.usable)return false;
-      if(f==='notusable'&&x.usable)return false;
+    var rows=VISIBLE.filter(function(x){
       return !q||(x.brand+' '+x.name).toLowerCase().indexOf(q)>=0;
     });
     tbody.innerHTML=rows.map(function(x){
-      return '<tr><td style="white-space:normal;text-align:start"><b>'+esc(x.brand)+'</b> '+esc(x.name)+(x.usable?'':' — غير قابلة للتصميم')+'</td>'
+      return '<tr><td style="white-space:normal;text-align:start"><b>'+esc(x.brand)+'</b> '+esc(x.name)+'</td>'
       +'<td>'+esc(SYSTEM[x.system]||x.system)+'</td>'
-      +'<td>'+(x.psi?x.psi[0]+'–'+x.psi[1]:'غير منشور')+'</td>'
-      +'<td>'+(x.nozzle?'#'+x.nozzle[0]+'–#'+x.nozzle[1]:'غير منشورة')+'</td>'
-      +'<td>'+(x.spacingMaxM!=null?x.spacingMaxM:'غير منشور')+'</td>'
+      +'<td style="white-space:normal;text-align:start">'+esc(ranges(x))+'</td>'
       +'<td>'+esc(STATUS[x.status]||x.status)+'</td>'
-      +'<td style="white-space:normal;text-align:start">'+(x.diameterNull?esc(x.diameterNull):'غير منشور')+'</td>'
-      +'<td>'+(x.source?'<a href="'+esc(x.source)+'" target="_blank" rel="noopener">مصدر المصنّع</a>':'لا رابط مصدر')+'</td></tr>';
+      +'<td><a href="'+esc(x.source)+'" target="_blank" rel="noopener">مصدر المصنّع</a></td></tr>';
     }).join('');
-    count.textContent=rows.length+' عائلة من '+FAMILIES.length;
+    count.textContent=rows.length+' عائلة موثّقة';
   }
   document.getElementById('famSearch').addEventListener('input',render);
-  document.getElementById('famFilter').addEventListener('change',render);
   render();
 })();
 </script>

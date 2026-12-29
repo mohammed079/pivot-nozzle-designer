@@ -2,7 +2,7 @@
 /* سَيل — محرك عام بالمعادلات.
    الأساس: تصرف مطلوب بمساحة الحلقة، احتكاك Hazen-Williams قطعة قطعة،
    q = k·n²·√P، مقاسات كاملة رتيبة. لا جداول مصنّع خلية بخلية،
-   وغير المنشور null موسوم بلا استقراء. */
+   وغير الموثّق مخفي من الواجهة تمامًا حتى يتوثق بمصدر رسمي أو قياس حاسم. */
 const FAMILIES_DATA = (typeof FAMILIES !== 'undefined') ? FAMILIES
   : (typeof require !== 'undefined' ? require('./families.js') : []);
 
@@ -216,7 +216,15 @@ const BASIS_AR = { 'cells': 'خلايا منشورة', 'range_per_deflector_at_h
   'cells_at_h4m_legacy_generation_only': 'خلايا عند ارتفاع 4 م لجيل قديم فقط',
   range_per_deflector_per_clearance_only: 'مدى لكل عاكس ولكل خلوص فقط' };
 const statusAr = s => STATUS_AR[s] || s;
-const basisAr = b => b == null ? 'غير منشور' : (BASIS_AR[b] || 'أساس غير مصنّف');
+/* قاعدة محمد: العائلة/المقاس غير الموثّق بمصدر رسمي أو قياس حاسم يختفي من
+   الاختيار والعرض تمامًا، لا رمادي ولا موسوم، حتى يتوثق فيظهر قابلًا للتصميم.
+   الظاهر: قابلة للتصميم + رابط مصدر رسمي + حالة موثقة (منشورة/نموذج مصنّع/
+   متعارضة بين مصادر رسمية فتوسم بالتعارض). البيانات الكاملة تبقى في
+   families.js داخليًا للبحث، والإخفاء هنا في طبقة العرض فقط. */
+const DOCUMENTED_STATUS = ['manufacturer_published', 'manufacturer_model', 'conflicting'];
+const isFamilyVisible = f => !!(f && f.usable && f.source && DOCUMENTED_STATUS.includes(f.status));
+const VISIBLE_FAMILIES = FAMILIES_DATA.filter(isFamilyVisible);
+const basisAr = b => b == null ? '' : (BASIS_AR[b] || '');
 /* بوابة خلط نظامي المقاسات: نفس الرقم في n/64 مقابل n/128 = ربع التصرف. */
 function assertSameSystem(a, b) {
   if (a !== b) {
@@ -363,17 +371,16 @@ function design(input) {
     const pMin = Math.min(...rows.map(x => x.pNoz)), pMax = Math.max(...rows.map(x => x.pNoz));
     if (pMin < family.psi[0] || pMax > family.psi[1]) warnings.push({ code: 'FAMILY_PRESSURE',
       text: 'ضغط فوهة ' + pMin.toFixed(1) + '–' + pMax.toFixed(1) + ' psi خارج مدى ' + family.name +
-        ' المنشور ' + family.psi.join('–') + ' psi، وتحت الحد الأدنى التصرف تقدير موسوم وقطر الابتلال والانتظامية غير منشورين.' });
+        ' المنشور ' + family.psi.join('–') + ' psi، وتحت الحد الأدنى التصرف تقدير موسوم.' });
   }
   if (family && family.nozzle) {
     const bad = rows.filter(x => x.nFull != null && (x.nFull < family.nozzle[0] || x.nFull > family.nozzle[1]));
     if (bad.length) warnings.push({ code: 'FAMILY_SIZE',
       text: bad.length + ' مخرجًا بمقاس خارج مدى ' + family.name + ' المنشور #' + family.nozzle.join('–#') + '.' });
   }
-  if (family) warnings.push({ code: 'DIAMETER_NULL',
-    text: 'قطر ابتلال ' + family.name + ' لا يُحسب هنا (لا نشر خلايا جداول): أساسه المنشور ' +
-      basisAr(family.diameterBasis) + (family.diameterNull ? ' — ' + family.diameterNull : '') +
-      '؛ الحاسم وثيقة المصنّع المرتبطة أو قياس عينة، بلا استقراء' });
+  if (family && family.diameterBasis) warnings.push({ code: 'DIAMETER_NULL',
+    text: 'قطر ابتلال ' + family.name + ' لا يُحسب هنا (لا نشر خلايا جداول): أساسه الموثّق ' +
+      basisAr(family.diameterBasis) + '؛ الحاسم وثيقة المصنّع المرتبطة أو قياس عينة، بلا استقراء' });
   let regulator = null;
   if (regSet != null) {
     const live = rows.filter(x => x.mark !== 'plug');
@@ -765,7 +772,7 @@ if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const famSel = $('family'), sysSel = $('system');
   /* كل قيمة رقمية معزولة LTR حتى لا تنفصل الإشارة السالبة عن الرقم في سياق RTL */
-  const f2 = (v, d = 2) => v == null || !isFinite(v) ? 'غير منشور' : '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
+  const f2 = (v, d = 2) => v == null || !isFinite(v) ? '—' : '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* 8) وحدات: متري افتراضي، وGPM/psi إدخالًا وإخراجًا بتبديل واحد.
@@ -795,8 +802,9 @@ if (typeof document !== 'undefined') {
     : units === 'metric' ? P_PSI(+$('regSet').value) : +$('regSet').value;
 
   function fillFamilies() {
-    famSel.innerHTML = FAMILIES_DATA.map(f =>
-      `<option value="${f.id}">${f.brand} — ${f.name}${f.usable ? '' : ' (غير قابلة للتصميم)'}</option>`).join('');
+    /* غير الموثّق لا يظهر في الاختيار أصلًا (قاعدة محمد) */
+    famSel.innerHTML = VISIBLE_FAMILIES.map(f =>
+      `<option value="${f.id}">${f.brand} — ${f.name}</option>`).join('');
     famSel.value = 'senninger.super_spray';
   }
   function parseMarks(txt) {
@@ -1031,6 +1039,7 @@ if (typeof document !== 'undefined') {
     if (!st) return;
     if (st.units && st.units !== units) { units = st.units; }
     FIELD_IDS.forEach(id => { if (st[id] != null && $(id)) $(id).value = st[id]; });
+    if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
     if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) {
       spanBoxes = st.spanBoxes;
@@ -1192,7 +1201,7 @@ if (typeof document !== 'undefined') {
           ' م³/ساعة — نهاية أنبوب ' + f2(ms.endPipeBar) + ' بار.'}</p>
         <p class="note">التشكيل ${input.shapePct}%: أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         ${r.regulator ? `<p class="note">وضع منظم ${press(r.regulator.setPsi)} مفعّل: التحجيم عند ضغط الضبط الثابت، وحارس دخول كل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b> — ${esc(r.regulator.marginLabel)}. هامش الأنبوب وحده للمقارنة فقط ولا يحكم الحارس.${r.regulator.ok ? ' كل المخارج سليمة.' : ' ' + r.regulator.starvedCount + ' مخرجًا جائعًا تصرفه تقدير عند الضغط المتاح.'}</p>` : ''}
-        ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)} — ضغط منشور ${f.psi ? press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : 'غير منشور'}، مقاسات ${f.nozzle ? '#' + f.nozzle.join('–#') : 'غير منشورة'}، حد تباعد ${f.spacingMaxM ? f.spacingMaxM + ' م' : 'غير منشور'}، حالة البيانات ${statusAr(f.status)}. ${f.source ? `<a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a>` : 'لا رابط مصدر'} — ${esc(r.system.kBasis)}.</p>` : ''}
+        ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a> — ${esc(r.system.kBasis)}.</p>` : ''}
         ${r.warnings.length ? '<ul class="warn">' + r.warnings.map(w => `<li data-code="${w.code}">${esc(w.text)}<span class="warn-code">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>'}`;
 
       $('profile').innerHTML = profileSVG(r);
@@ -1426,5 +1435,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
-  windManualTag, osmEmbedUrl, coordsFromMapClick,
+  windManualTag, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
