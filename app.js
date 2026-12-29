@@ -24,9 +24,11 @@ function hwPsi(Qgpm, Lm, C, IDm) {
   const Q = Qgpm * 6.30902e-5; // m³/s
   return 10.67 * Lm * Math.pow(Q, 1.852) / (Math.pow(C, 1.852) * Math.pow(IDm, 4.8704)) * PSI_PER_M;
 }
-/* نمط سدادات بحر: مواضع أنبوب مسدودة بصيغة مدى/تناوب/قائمة، مفصولة بـ + :
+/* نمط سدادات بحر: مواضع أنبوب مسدودة بصيغة مدى/تناوب/قائمة، مفصولة بـ + أو فاصلة:
    «1-8+alt» سد أول 8 ثم سد بالتناوب في الباقي (يبقى أول باقٍ رشاشًا)،
-   «alt:1-22» تناوب داخل مدى، «even»/«odd» سد الزوجي/الفردي، «3+5+9» قائمة مواضع.
+   «alt:1-22» تناوب داخل مدى، «even»/«odd» سد الزوجي/الفردي، «3+5+9» أو «3,5,9» قائمة مواضع.
+   الفاصلتان مقبولتان معًا لأن وصفة الموقع تكتب قائمة السدادات بفواصل،
+   فيجب أن يعيد البارسر قراءة نص الموقع نفسه (round-trip).
    المواضع ترقيمها داخل البحر من 1 عند جهة المركز. */
 function parsePlugPattern(pattern, cnt) {
   const plugs = new Set();
@@ -37,7 +39,7 @@ function parsePlugPattern(pattern, cnt) {
     plugs.add(n);
   };
   if (Array.isArray(pattern)) { pattern.forEach(add); return plugs; }
-  String(pattern).split('+').map(s => s.trim().toLowerCase()).filter(Boolean).forEach(tok => {
+  String(pattern).split(/[+,،]/).map(s => s.trim().toLowerCase()).filter(Boolean).forEach(tok => {
     let m;
     if (tok === 'alt') {
       const rest = [];
