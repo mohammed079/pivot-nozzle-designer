@@ -78,11 +78,30 @@ if (typeof document !== 'undefined') {
     if (el) el.classList.toggle('bad', !!msg);
   }
   let flowUnit = 'm3h';
+  /* القيمة الأصلية كما أدخلها المستخدم ووحدتها. التبديل يعرض تحويلًا
+     مقرّبًا لأربع خانات، فالتحويل منه عند العودة يراكم انحراف تدوير
+     (1160 GPM ← 263.4647 ← 1160.0002). لذلك كل عرض وكل حساب يشتق
+     من الأصلية، والعودة لوحدتها تعيد نصها كما كُتب تمامًا. ولا تتغير
+     الأصلية إلا بكتابة المستخدم نفسه في الخانة. */
+  let flowOriginal = null; // { value, unit, text }
+  function captureFlowOriginal() {
+    const el = $('speedFlow');
+    if (!el || el.value.trim() === '') { flowOriginal = null; return; }
+    const v = +el.value;
+    flowOriginal = isFinite(v) ? { value: v, unit: flowUnit, text: el.value.trim() } : null;
+  }
+  function flowDisplayValue(unit) {
+    if (!flowOriginal) return null;
+    if (unit === flowOriginal.unit) return flowOriginal.text;
+    return String(Math.round(m3hToFlow(flowToM3h(flowOriginal.value, flowOriginal.unit), unit) * 10000) / 10000);
+  }
   function setFlowUnit(unit) {
     if (unit === flowUnit) return;
-    const el = $('speedFlow'), v = el && el.value.trim() !== '' ? +el.value : null;
-    if (v != null && isFinite(v)) el.value = String(Math.round(m3hToFlow(flowToM3h(v, flowUnit), unit) * 10000) / 10000);
+    const el = $('speedFlow');
+    if (!flowOriginal) captureFlowOriginal(); // قيمة مستعادة/معبأة قبل أي كتابة
     flowUnit = unit;
+    const shown = flowDisplayValue(unit);
+    if (el && shown != null) el.value = shown;
     const m = unit === 'm3h';
     if ($('speedFlowLabel')) $('speedFlowLabel').textContent = m ? 'تصرف البير (م³/ساعة، اختياري)' : 'تصرف البير (GPM، اختياري)';
     if (el) el.placeholder = m ? 'مثال: 227' : 'مثال: 1000';
@@ -94,7 +113,11 @@ if (typeof document !== 'undefined') {
     const box = $('speedTable'); if (!box) return;
     const kp = +$('speedKnownPct').value, kh = +$('speedKnownHours').value;
     const cv = $('speedCustomPct').value.trim(), cp = cv === '' ? null : +cv;
-    const fv = $('speedFlow').value.trim(), flow = fv === '' ? null : +fv;
+    const fv = $('speedFlow').value.trim(), entered = fv === '' ? null : +fv;
+    /* الحساب من القيمة الأصلية بدقتها الكاملة، لا من المعروض المقرّب بعد تبديل */
+    const flowM3h = flowOriginal ? flowToM3h(flowOriginal.value, flowOriginal.unit)
+      : entered == null ? null : flowToM3h(entered, flowUnit);
+    const flow = flowM3h == null ? null : m3hToFlow(flowM3h, flowUnit);
     const start = $('speedStart').value.trim() || null;
     const av = $('speedAreaHa') ? $('speedAreaHa').value.trim() : '', areaHa = av === '' ? null : +av;
     fieldError('speedKnownPct', kp > 0 && kp <= 100 ? '' : 'النسبة بين 1 و100%.');
@@ -104,7 +127,7 @@ if (typeof document !== 'undefined') {
     fieldError('speedStart', '');
     fieldError('speedAreaHa', areaHa == null || areaHa > 0 ? '' : 'مساحة الجهاز أكبر من صفر.');
     try {
-      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start, areaHa });
+      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flowM3h, flowUnit, startTime: start, areaHa });
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
       const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
       const fullBox = box.querySelector && box.querySelector('#speedFullTable');
@@ -177,9 +200,12 @@ if (typeof document !== 'undefined') {
     printFolded = [];
   });
   document.addEventListener('DOMContentLoaded', () => {
-    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart', 'speedAreaHa'].forEach(id => {
+    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedStart', 'speedAreaHa'].forEach(id => {
       const el = $(id); if (el) el.addEventListener('input', renderSpeed);
     });
+    /* كتابة المستخدم وحدها تحدّث القيمة الأصلية؛ عرض التبديل البرمجي لا يمسها */
+    if ($('speedFlow')) $('speedFlow').addEventListener('input', () => { captureFlowOriginal(); renderSpeed(); });
+    captureFlowOriginal();
     if ($('speedFlowUnitM3h')) $('speedFlowUnitM3h').addEventListener('click', () => setFlowUnit('m3h'));
     if ($('speedFlowUnitGpm')) $('speedFlowUnitGpm').addEventListener('click', () => setFlowUnit('gpm'));
     renderSpeed();
