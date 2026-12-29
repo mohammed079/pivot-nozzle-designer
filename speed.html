@@ -37,15 +37,26 @@
 <main>
 <section class="panel speed-panel" id="speedCalc">
   <h1>حاسبة سرعة البيفوت</h1>
-  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة، ومساحة الجهاز لعمق اللفة بالمليمتر.</p>
+  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — وأدخل نسبة السرعة اللي شغال عليها فيظهر كارت بارز بنتايجها فورًا، والجدول تحت يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة، ومساحة الجهاز لعمق اللفة بالمليمتر.</p>
+  <div class="speed-devices" id="speedDevices">
+    <h2>أجهزتي المحفوظة</h2>
+    <p class="note">احفظ كل رشاش باسمه ومرجعه وتصرفه ومساحته على جهازك، واختياره من القائمة يعبّي الخانات ويطلع كارت نتايجه فورًا. الحفظ على جهازك بس، ومش بيتبعت لأي مكان.</p>
+    <div id="speedDeviceList" class="speed-device-list" aria-live="polite"></div>
+    <div class="speed-device-save">
+      <div class="field"><label for="speedDeviceName">اسم الجهاز</label><input id="speedDeviceName" type="text" placeholder="مثال: جهاز ٧" maxlength="80" autocomplete="off"><p class="err" id="err-speedDeviceName" hidden></p></div>
+      <button type="button" id="speedDeviceSave">احفظ الجهاز الحالي</button>
+    </div>
+    <p class="note speed-device-status" id="speedDeviceStatus" aria-live="polite"></p>
+  </div>
   <div class="grid">
     <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
     <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
-    <div class="field"><label for="speedCustomPct">نسبة يدوية (اختياري، %)</label><input id="speedCustomPct" type="number" placeholder="مثال: 62" min="1" max="100" step="any"><p class="err" id="err-speedCustomPct" hidden></p></div>
+    <div class="field"><label for="speedCustomPct">نسبة السرعة اللي شغال عليها (%)</label><input id="speedCustomPct" type="number" value="65" placeholder="مثال: 65" min="1" max="100" step="any"><small>نتايجها في الكارت البارز تحت على طول، من غير ما تدور في الجدول.</small><p class="err" id="err-speedCustomPct" hidden></p></div>
     <div class="field"><label for="speedFlow" id="speedFlowLabel">تصرف البير (م³/ساعة، اختياري)</label><div class="seg" role="group" aria-label="وحدة تصرف البير"><button type="button" id="speedFlowUnitM3h" class="seg-btn on" aria-pressed="true">م³/ساعة</button><button type="button" id="speedFlowUnitGpm" class="seg-btn" aria-pressed="false">GPM</button></div><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
     <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time"><p class="err" id="err-speedStart" hidden></p></div>
     <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="number" placeholder="مثال: 30" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
   </div>
+  <div id="speedOperatingCard" aria-live="polite"></div>
   <div class="share-tools" role="group" aria-label="نسخ ومشاركة النتائج"><button type="button" class="ghost" data-copy-results>نسخ النتائج</button><button type="button" class="ghost" data-whatsapp-results>مشاركة واتساب</button></div>
   <div id="speedTable" class="tablewrap" aria-live="polite"></div>
 </section>

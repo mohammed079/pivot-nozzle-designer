@@ -40,7 +40,7 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, fl
   if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
   if (!(knownHours > 0)) throw new Error('زمن الدورة المعروف أكبر من صفر');
   if (customPct != null && !(customPct > 0 && customPct <= 100))
-    throw new Error('النسبة اليدوية بين 1 و100%');
+    throw new Error('نسبة السرعة اللي شغال عليها بين 1 و100%');
   if (flowM3h != null && !(flowM3h > 0)) throw new Error('تصرف البير أكبر من صفر');
   if (areaHa != null && !(areaHa > 0)) throw new Error('مساحة الجهاز أكبر من صفر');
   const startMin = parseStartTime(startTime);
@@ -63,11 +63,50 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, fl
       known: p === knownPct
     };
   });
-  return { knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
+  return { operating: customPct == null ? null : rows.find(r => r.pct === customPct), knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
     basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
       (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة' + (flowUnit === 'gpm' ? ' (1 GPM = 0.227125 م³/ساعة، والكمية بالجالون)' : ' (الكمية بالمتر المكعب)')) +
       (areaHa == null ? '' : '؛ عمق اللفة (مم) = كمية مياه الدورة (م³) ÷ (مساحة الجهاز بالهكتار × 10)') +
       (startMin == null ? '' : '؛ ساعة الانتهاء = ساعة البدء + زمن الدورة') };
+}
+/* أجهزة محفوظة على جهاز المستخدم (localStorage): الاسم والمرجع
+   (نسبة معروفة + زمن دورة) ونسبة التشغيل والتصرف بوحدته والمساحة
+   وساعة البدء. التنقية بقوائم بيضاء: أي قيمة فاسدة تسقط الجهاز كله
+   بدل تعبئة خانات بقيم خبيثة أو مستحيلة. */
+const SPEED_DEVICES_KEY = 'sayl-speed-devices-v1';
+function sanitizeSpeedDevice(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  const name = typeof d.name === 'string' ? d.name.trim().slice(0, 80) : '';
+  const numOrNull = v => (v == null || v === '' ? null : +v);
+  const knownPct = +d.knownPct, knownHours = +d.knownHours;
+  const customPct = numOrNull(d.customPct), flow = numOrNull(d.flow), areaHa = numOrNull(d.areaHa);
+  const flowUnit = d.flowUnit === 'gpm' ? 'gpm' : d.flowUnit === 'm3h' ? 'm3h' : null;
+  const startTime = d.startTime == null || d.startTime === '' ? null : String(d.startTime);
+  if (!name || !(knownPct > 0 && knownPct <= 100) || !(knownHours > 0)) return null;
+  if (customPct != null && !(customPct > 0 && customPct <= 100)) return null;
+  if (flow != null && !(flow > 0 && flowUnit)) return null;
+  if (areaHa != null && !(areaHa > 0)) return null;
+  try { parseStartTime(startTime); } catch (e) { return null; }
+  return { id: typeof d.id === 'string' && d.id ? d.id.slice(0, 64) : name,
+    name, knownPct, knownHours, customPct, flow, flowUnit: flowUnit || 'm3h',
+    areaHa, startTime, updatedAt: +d.updatedAt || 0 };
+}
+function sanitizeSpeedDevices(list) {
+  if (!Array.isArray(list)) return [];
+  const byName = new Map();
+  for (const raw of list) {
+    const d = sanitizeSpeedDevice(raw);
+    if (d) byName.set(d.name.toLocaleLowerCase('ar'), d); // الأحدث بنفس الاسم يكسب
+  }
+  return [...byName.values()];
+}
+function upsertSpeedDevice(list, device) {
+  const clean = sanitizeSpeedDevice(device);
+  if (!clean) throw new Error('بيانات الجهاز غير صالحة للحفظ');
+  const rest = sanitizeSpeedDevices(list)
+    .filter(d => d.name.toLocaleLowerCase('ar') !== clean.name.toLocaleLowerCase('ar'));
+  return { devices: rest.concat(clean), device: clean,
+    updated: rest.length !== sanitizeSpeedDevices(list).length };
 }
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -109,6 +148,103 @@ if (typeof document !== 'undefined') {
     if ($('speedFlowUnitGpm')) { $('speedFlowUnitGpm').classList.toggle('on', !m); $('speedFlowUnitGpm').setAttribute('aria-pressed', String(!m)); }
     renderSpeed();
   }
+  let speedDevices = [], selectedDeviceId = null;
+  const escHtml = s => String(s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function deviceStatus(msg) { if ($('speedDeviceStatus')) $('speedDeviceStatus').textContent = msg || ''; }
+  function loadSpeedDevices() {
+    try { speedDevices = sanitizeSpeedDevices(JSON.parse(localStorage.getItem(SPEED_DEVICES_KEY) || '[]')); }
+    catch (e) { speedDevices = []; }
+    return speedDevices;
+  }
+  function persistSpeedDevices() {
+    try { localStorage.setItem(SPEED_DEVICES_KEY, JSON.stringify(speedDevices)); return true; }
+    catch (e) { deviceStatus('الحفظ على الجهاز مش متاح دلوقتي (التخزين محظور أو ممتلئ).'); return false; }
+  }
+  function renderSpeedDevices() {
+    const box = $('speedDeviceList'); if (!box) return;
+    if (!speedDevices.length) {
+      box.innerHTML = '<p class="note">لسه مفيش أجهزة محفوظة — عبّي بيانات الجهاز واكتب اسمه واضغط «احفظ الجهاز الحالي».</p>';
+      return;
+    }
+    box.innerHTML = speedDevices.map(d =>
+      '<span class="speed-device-item' + (d.id === selectedDeviceId ? ' selected' : '') + '">' +
+      '<button type="button" class="speed-device-pick" data-speed-device="' + escHtml(d.id) + '"' +
+      ' aria-pressed="' + String(d.id === selectedDeviceId) + '"><strong>' + escHtml(d.name) + '</strong>' +
+      '<small>' + d.knownPct + '% ← ' + d.knownHours + ' ساعة' +
+      (d.flow == null ? '' : ' · ' + d.flow + ' ' + (d.flowUnit === 'gpm' ? 'GPM' : 'م³/ساعة')) +
+      (d.areaHa == null ? '' : ' · ' + d.areaHa + ' هكتار') + '</small></button>' +
+      '<button type="button" class="speed-device-delete" data-speed-device-delete="' + escHtml(d.id) + '"' +
+      ' aria-label="حذف جهاز ' + escHtml(d.name) + '" title="حذف">×</button></span>').join('');
+    box.querySelectorAll('[data-speed-device]').forEach(b =>
+      b.addEventListener('click', () => applySpeedDevice(b.dataset.speedDevice)));
+    box.querySelectorAll('[data-speed-device-delete]').forEach(b =>
+      b.addEventListener('click', () => deleteSpeedDevice(b.dataset.speedDeviceDelete)));
+  }
+  function applySpeedDevice(id) {
+    const d = speedDevices.find(x => x.id === id); if (!d) return;
+    selectedDeviceId = d.id;
+    $('speedKnownPct').value = String(d.knownPct);
+    $('speedKnownHours').value = String(d.knownHours);
+    $('speedCustomPct').value = d.customPct == null ? '' : String(d.customPct);
+    if ($('speedDeviceName')) $('speedDeviceName').value = d.name;
+    if ($('speedStart')) $('speedStart').value = d.startTime || '';
+    if ($('speedAreaHa')) $('speedAreaHa').value = d.areaHa == null ? '' : String(d.areaHa);
+    /* التصرف بوحدته المحفوظة، والأصلية منه حتى لا ينحرف التبديل بعدها */
+    flowUnit = d.flowUnit;
+    flowOriginal = d.flow == null ? null : { value: d.flow, unit: d.flowUnit, text: String(d.flow) };
+    if ($('speedFlow')) $('speedFlow').value = d.flow == null ? '' : String(d.flow);
+    const m = flowUnit === 'm3h';
+    if ($('speedFlowLabel')) $('speedFlowLabel').textContent = m ? 'تصرف البير (م³/ساعة، اختياري)' : 'تصرف البير (GPM، اختياري)';
+    if ($('speedFlow')) $('speedFlow').placeholder = m ? 'مثال: 227' : 'مثال: 1000';
+    if ($('speedFlowUnitM3h')) { $('speedFlowUnitM3h').classList.toggle('on', m); $('speedFlowUnitM3h').setAttribute('aria-pressed', String(m)); }
+    if ($('speedFlowUnitGpm')) { $('speedFlowUnitGpm').classList.toggle('on', !m); $('speedFlowUnitGpm').setAttribute('aria-pressed', String(!m)); }
+    fieldError('speedDeviceName', '');
+    deviceStatus('اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، والجدول كامل بعده.');
+    renderSpeedDevices();
+    renderSpeed();
+    const card = $('speedOperatingCard');
+    if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function deleteSpeedDevice(id) {
+    const d = speedDevices.find(x => x.id === id); if (!d) return;
+    speedDevices = speedDevices.filter(x => x.id !== id);
+    if (selectedDeviceId === id) selectedDeviceId = null;
+    if (persistSpeedDevices()) deviceStatus('اتحذف جهاز «' + d.name + '» من المحفوظة.');
+    renderSpeedDevices();
+  }
+  function saveSpeedDevice() {
+    const nameEl = $('speedDeviceName');
+    const name = nameEl ? nameEl.value.trim() : '';
+    if (!name) { fieldError('speedDeviceName', 'اكتب اسم الجهاز الأول.'); if (nameEl) nameEl.focus(); return; }
+    const cv = $('speedCustomPct').value.trim(), fv = $('speedFlow').value.trim(),
+      av = $('speedAreaHa') ? $('speedAreaHa').value.trim() : '';
+    const candidate = { id: 'dev-' + Date.now().toString(36), name,
+      knownPct: +$('speedKnownPct').value, knownHours: +$('speedKnownHours').value,
+      customPct: cv === '' ? null : +cv,
+      flow: flowOriginal ? flowOriginal.value : fv === '' ? null : +fv,
+      flowUnit: flowOriginal ? flowOriginal.unit : flowUnit,
+      areaHa: av === '' ? null : +av,
+      startTime: $('speedStart') && $('speedStart').value ? $('speedStart').value : null,
+      updatedAt: Date.now() };
+    let result;
+    try {
+      speedTable({ knownPct: candidate.knownPct, knownHours: candidate.knownHours,
+        customPct: candidate.customPct, flow: candidate.flow, flowUnit: candidate.flowUnit,
+        startTime: candidate.startTime, areaHa: candidate.areaHa });
+      result = upsertSpeedDevice(speedDevices, candidate);
+    } catch (e) {
+      deviceStatus('مش هيتحفظ: ' + e.message + ' — صلّح الخانات وحاول تاني.');
+      renderSpeed(); return;
+    }
+    speedDevices = result.devices;
+    selectedDeviceId = result.device.id;
+    fieldError('speedDeviceName', '');
+    if (persistSpeedDevices())
+      deviceStatus(result.updated ? 'اتحدّث جهاز «' + name + '» في المحفوظة.'
+        : 'اتحفظ جهاز «' + name + '» — هتلاقيه في القائمة لما ترجع للصفحة.');
+    renderSpeedDevices();
+  }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
     const kp = +$('speedKnownPct').value, kh = +$('speedKnownHours').value;
@@ -137,11 +273,25 @@ if (typeof document !== 'undefined') {
       try { const v = JSON.parse(localStorage.getItem('sayl-speed-results-v1') || '{}');
         if (Array.isArray(v)) chosen = v; } catch (e) {}
       const has = id => chosen.includes(id);
-      const pctCell = r => `<td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td>`;
+      const pctCell = r => `<td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (شغال عليها)' : ''}</td>`;
       /* أعمدة ثابتة دائمًا: نسبة وزمن وكمية وساعة انتهاء (— عند غياب مدخلها)،
          ومفتاح «اعرض الجدول كامل» يوسع الصفوف من المختصرة لكل 5%. */
       const shown = showFull ? st.rows
         : st.rows.filter(r => r.pct % 10 === 0 || r.known || r.custom);
+      const cardBox = $('speedOperatingCard');
+      if (cardBox) {
+        const op = st.operating;
+        cardBox.innerHTML = op
+          ? '<div class="speed-operating-card"><h2>شغال على ' + num(op.pct, Number.isInteger(op.pct) ? 0 : 1) + '%</h2>' +
+            '<div class="speed-operating-grid">' +
+            '<div><span>زمن اللفة</span><strong>' + num(op.revHours, 2) + ' ساعة</strong></div>' +
+            '<div><span>كمية مية اللفة</span><strong>' + (op.waterM3 == null ? '—' : num(flowUnit === 'gpm' ? op.waterGal : op.waterM3, flowUnit === 'gpm' ? 0 : 1) + ' ' + waterUnit) + '</strong>' +
+            (op.waterM3 == null ? '<small>أدخل تصرف البير</small>' : '') + '</div>' +
+            '<div><span>عمق اللفة</span><strong>' + (op.depthMm == null ? '—' : num(op.depthMm, 2) + ' مم') + '</strong>' +
+            (op.depthMm == null ? '<small>أدخل تصرف البير ومساحة الجهاز</small>' : '') + '</div>' +
+            '</div></div>'
+          : '<div class="speed-operating-card speed-operating-empty"><h2>نسبة السرعة اللي شغال عليها</h2><p>أدخل النسبة فوق، وتظهر هنا زمن اللفة وكمية المية وعمق اللفة على طول.</p></div>';
+      }
       if (window.SaylShare) SaylShare.setResults(() => {
         const pick = st.rows.filter(r => r.known || r.custom || r.pct === 100);
         return ['سَيل — إجماليات حاسبة السرعة',
@@ -184,6 +334,7 @@ if (typeof document !== 'undefined') {
     } catch (e) {
       if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
       if (window.SaylShare) SaylShare.clearResults();
+      if ($('speedOperatingCard')) $('speedOperatingCard').innerHTML = '';
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
@@ -206,9 +357,15 @@ if (typeof document !== 'undefined') {
     /* كتابة المستخدم وحدها تحدّث القيمة الأصلية؛ عرض التبديل البرمجي لا يمسها */
     if ($('speedFlow')) $('speedFlow').addEventListener('input', () => { captureFlowOriginal(); renderSpeed(); });
     captureFlowOriginal();
+    loadSpeedDevices();
+    renderSpeedDevices();
+    if ($('speedDeviceSave')) $('speedDeviceSave').addEventListener('click', saveSpeedDevice);
+    if ($('speedDeviceName')) $('speedDeviceName').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); saveSpeedDevice(); }
+    });
     if ($('speedFlowUnitM3h')) $('speedFlowUnitM3h').addEventListener('click', () => setFlowUnit('m3h'));
     if ($('speedFlowUnitGpm')) $('speedFlowUnitGpm').addEventListener('click', () => setFlowUnit('gpm'));
     renderSpeed();
   });
 }
-if (typeof module !== 'undefined') module.exports = { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, GPM_TO_M3H, M3_TO_GALLONS };
+if (typeof module !== 'undefined') module.exports = { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, GPM_TO_M3H, M3_TO_GALLONS, SPEED_DEVICES_KEY, sanitizeSpeedDevice, sanitizeSpeedDevices, upsertSpeedDevice };

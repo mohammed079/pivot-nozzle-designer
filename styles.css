@@ -226,6 +226,31 @@ details.assumptions summary h2{display:inline}
 }
 
 .speed-panel tr.speed-mark td{background:#E4D9BE;font-weight:700}
+.speed-operating-card{border:2px solid var(--ink);border-top:8px solid var(--copper);background:#FFFDF6;padding:16px 18px;margin:18px 0 6px}
+.speed-operating-card h2{margin:0 0 12px;font-size:26px;color:var(--water)}
+.speed-operating-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.speed-operating-grid>div{border:1.5px solid var(--line);padding:12px;background:var(--paper,#F6F1E7)}
+.speed-operating-grid span{display:block;color:var(--muted);font-weight:600}
+.speed-operating-grid strong{display:block;font-size:24px;color:var(--copper);margin-top:4px}
+.speed-operating-grid small{display:block;color:var(--muted);margin-top:4px}
+.speed-operating-empty p{margin:0;color:var(--muted)}
+body.dark .speed-operating-card,body.dark .speed-operating-grid>div{background:#1d2622}
+@media (max-width:640px){.speed-operating-grid{grid-template-columns:1fr}.speed-operating-card h2{font-size:22px}}
+.speed-devices{border:2px solid var(--ink);border-top:8px solid var(--water);background:#FFFDF6;padding:16px 18px;margin:18px 0}
+.speed-devices h2{margin:0 0 6px;font-size:22px;color:var(--water)}
+.speed-device-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.speed-device-item{display:flex;align-items:stretch;border:1.5px solid var(--line);background:var(--paper,#F6F1E7)}
+.speed-device-item.selected{border-color:var(--copper);box-shadow:inset 0 0 0 1px var(--copper)}
+.speed-device-pick{background:transparent;color:var(--ink);border:0;text-align:right;padding:8px 12px;cursor:pointer;font:inherit}
+.speed-device-pick strong{display:block;color:var(--water)}
+.speed-device-pick small{display:block;color:var(--muted)}
+.speed-device-delete{background:transparent;color:var(--warn);border:0;border-inline-start:1.5px solid var(--line);padding:8px 10px;cursor:pointer;font:inherit;font-weight:700}
+.speed-device-save{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.speed-device-save .field{flex:1 1 240px}
+.speed-device-save button{padding:12px 18px}
+.speed-device-status{min-height:1.4em;margin:8px 0 0}
+body.dark .speed-devices,body.dark .speed-device-item{background:#1d2622}
+@media print{.speed-devices{display:none!important}}
 
 /* صفحة الدخول: مقدمة واختيارات أدوات قابلة للتمدد */
 .landing-intro{max-width:760px;margin:28px 0 8px}
