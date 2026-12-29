@@ -291,9 +291,17 @@ if (typeof document !== 'undefined') {
       const cardBox = $('speedOperatingCard');
       if (cardBox) {
         const op = st.operating;
-        /* بلا نسبة تشغيل لجهاز محفوظ مختار: الكارت على النقطة المعروفة
-           بكمية ميتها وعمقها إن وجدا، لا نص «أدخل النسبة فوق». */
-        const cardRow = op || (cardKnownFallback ? st.knownRow : null);
+        /* قبل اختيار جهاز: لا كارت بنسبة افتراضية (65%) ما لم يُدخل
+           التصرف والمساحة معًا؛ يبقى النص الإرشادي. أما الجهاز المحفوظ
+           المختار/المحفوظ فكارته يظهر كما هو، وبلا نسبة تشغيل على
+           نقطته المعروفة بكمية ميتها وعمقها إن وجدا. */
+        const cardReady = flowM3h != null && areaHa != null;
+        const cardRow = (cardReady || selectedDeviceId)
+          ? op || (cardKnownFallback ? st.knownRow : null) : null;
+        const cardMissing = [];
+        if (cp == null) cardMissing.push('نسبة السرعة اللي شغال عليها');
+        if (flowM3h == null) cardMissing.push('تصرف البير');
+        if (areaHa == null) cardMissing.push('مساحة الجهاز');
         const knownCard = !op && !!cardRow;
         cardBox.innerHTML = cardRow
           ? '<div class="speed-operating-card"><h2>' +
@@ -309,7 +317,8 @@ if (typeof document !== 'undefined') {
             (cardRow.endClock ? '<div><span>ساعة الانتهاء</span><strong><bdi dir="ltr" class="num">' + cardRow.endClock + '</bdi></strong>' +
               '<small>' + dayLabel(cardRow.endDayOffset) + '</small></div>' : '') +
             '</div></div>'
-          : '<div class="speed-operating-card speed-operating-empty"><h2>نسبة السرعة اللي شغال عليها</h2><p>أدخل النسبة فوق، وتظهر هنا زمن اللفة وكمية المية وعمق اللفة على طول.</p></div>';
+          : '<div class="speed-operating-card speed-operating-empty"><h2>نسبة السرعة اللي شغال عليها</h2><p>أدخل ' +
+            cardMissing.join(' و') + ' فوق، وتظهر هنا زمن اللفة وكمية المية وعمق اللفة على طول.</p></div>';
       }
       if (window.SaylShare) SaylShare.setResults(() => {
         const pick = st.rows.filter(r => r.known || r.custom || r.pct === 100);
