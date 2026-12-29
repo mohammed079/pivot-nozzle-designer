@@ -16,7 +16,7 @@
 </head>
 <body>
 <header class="hero"><div class="hero-inner"><img class="logo" src="logo.svg" alt=""><div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div><p class="credit">إعداد: م. محمد أحمد نوح</p></div></header>
-<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html" aria-current="page">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html" aria-current="page">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
 <section class="panel" id="areaCalc">
 <h1>حاسبة المساحات وعدد الجرر</h1>
@@ -28,27 +28,28 @@
 <div class="field"><label for="plantedSide">مكان الجرر المزروعة في كل برج</label><select id="plantedSide"><option value="center">ناحية السنتر</option><option value="tip">ناحية الطرف</option></select><small>المساحة تختلف حسب المكان لأن شريحة الدائرة تضيق ناحية الطرف.</small></div>
 </div>
 <h2>أطوال الأبراج من فوق لتحت (م)</h2>
+<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جرر البرج ومساحته الدائرية بالفدان والهكتار وطول الجرة الطولي عند بداية البرج ونهايته (طول الجرة = 2 × √(نصف القطر الكلي² − بعد موضعها عن السنتر²))، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن.</p>
 <div class="grid">
-<div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="number" min="0" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p></div>
-<div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p></div>
-<div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p></div>
-<div class="field"><label for="len4">طول برج 4 (م)</label><input id="len4" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len4" hidden></p></div>
-<div class="field"><label for="len5">طول برج 5 (م)</label><input id="len5" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len5" hidden></p></div>
-<div class="field"><label for="len6">طول برج 6 (م)</label><input id="len6" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len6" hidden></p></div>
-<div class="field"><label for="len7">طول برج 7 (م)</label><input id="len7" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len7" hidden></p></div>
-<div class="field"><label for="len8">طول برج 8 (م)</label><input id="len8" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len8" hidden></p></div>
-<div class="field"><label for="len9">طول برج 9 (م)</label><input id="len9" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len9" hidden></p></div>
-<div class="field"><label for="len10">طول برج 10 (م)</label><input id="len10" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len10" hidden></p></div>
-<div class="field"><label for="len11">طول برج 11 (م)</label><input id="len11" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len11" hidden></p></div>
-<div class="field"><label for="len12">طول برج 12 (م)</label><input id="len12" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len12" hidden></p></div>
-<div class="field"><label for="len13">طول برج 13 (م)</label><input id="len13" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len13" hidden></p></div>
-<div class="field"><label for="len14">طول برج 14 (م)</label><input id="len14" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len14" hidden></p></div>
-<div class="field"><label for="len15">طول برج 15 (م)</label><input id="len15" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len15" hidden></p></div>
-<div class="field"><label for="len16">طول برج 16 (م)</label><input id="len16" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len16" hidden></p></div>
-<div class="field"><label for="len17">طول برج 17 (م)</label><input id="len17" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len17" hidden></p></div>
-<div class="field"><label for="len18">طول برج 18 (م)</label><input id="len18" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len18" hidden></p></div>
-<div class="field"><label for="len19">طول برج 19 (م)</label><input id="len19" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len19" hidden></p></div>
-<div class="field"><label for="len20">طول برج 20 (م)</label><input id="len20" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len20" hidden></p></div>
+<div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="number" min="0" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
+<div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
+<div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p><p class="note" id="lenInfo3" aria-live="polite"></p></div>
+<div class="field"><label for="len4">طول برج 4 (م)</label><input id="len4" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len4" hidden></p><p class="note" id="lenInfo4" aria-live="polite"></p></div>
+<div class="field"><label for="len5">طول برج 5 (م)</label><input id="len5" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len5" hidden></p><p class="note" id="lenInfo5" aria-live="polite"></p></div>
+<div class="field"><label for="len6">طول برج 6 (م)</label><input id="len6" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len6" hidden></p><p class="note" id="lenInfo6" aria-live="polite"></p></div>
+<div class="field"><label for="len7">طول برج 7 (م)</label><input id="len7" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len7" hidden></p><p class="note" id="lenInfo7" aria-live="polite"></p></div>
+<div class="field"><label for="len8">طول برج 8 (م)</label><input id="len8" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len8" hidden></p><p class="note" id="lenInfo8" aria-live="polite"></p></div>
+<div class="field"><label for="len9">طول برج 9 (م)</label><input id="len9" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len9" hidden></p><p class="note" id="lenInfo9" aria-live="polite"></p></div>
+<div class="field"><label for="len10">طول برج 10 (م)</label><input id="len10" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len10" hidden></p><p class="note" id="lenInfo10" aria-live="polite"></p></div>
+<div class="field"><label for="len11">طول برج 11 (م)</label><input id="len11" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len11" hidden></p><p class="note" id="lenInfo11" aria-live="polite"></p></div>
+<div class="field"><label for="len12">طول برج 12 (م)</label><input id="len12" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len12" hidden></p><p class="note" id="lenInfo12" aria-live="polite"></p></div>
+<div class="field"><label for="len13">طول برج 13 (م)</label><input id="len13" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len13" hidden></p><p class="note" id="lenInfo13" aria-live="polite"></p></div>
+<div class="field"><label for="len14">طول برج 14 (م)</label><input id="len14" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len14" hidden></p><p class="note" id="lenInfo14" aria-live="polite"></p></div>
+<div class="field"><label for="len15">طول برج 15 (م)</label><input id="len15" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len15" hidden></p><p class="note" id="lenInfo15" aria-live="polite"></p></div>
+<div class="field"><label for="len16">طول برج 16 (م)</label><input id="len16" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len16" hidden></p><p class="note" id="lenInfo16" aria-live="polite"></p></div>
+<div class="field"><label for="len17">طول برج 17 (م)</label><input id="len17" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len17" hidden></p><p class="note" id="lenInfo17" aria-live="polite"></p></div>
+<div class="field"><label for="len18">طول برج 18 (م)</label><input id="len18" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len18" hidden></p><p class="note" id="lenInfo18" aria-live="polite"></p></div>
+<div class="field"><label for="len19">طول برج 19 (م)</label><input id="len19" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len19" hidden></p><p class="note" id="lenInfo19" aria-live="polite"></p></div>
+<div class="field"><label for="len20">طول برج 20 (م)</label><input id="len20" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len20" hidden></p><p class="note" id="lenInfo20" aria-live="polite"></p></div>
 </div>
 <h2>الجرر المزروعة في كل برج</h2>
 <p class="note">اختياري: عدد الجرر المزروعة فعلًا في كل برج، والباقي يظهر مساحة وجررًا متبقية. فارغ = صفر.</p>
@@ -76,9 +77,10 @@
 </div>
 <div id="areaResult" aria-live="polite"></div>
 </section>
+
 </main>
-<footer><p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع. <a href="index.html">حاسبة الفواني</a> · <a href="speed.html">سرعة البيفوت</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p><p>إعداد: م. محمد أحمد نوح</p></footer>
-<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الحاسبة</a><a href="area.html" aria-current="page">المساحات</a><a href="guide.html">الشرح</a><a href="report.html">التقرير</a></nav>
+<footer><p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع. <a href="sheet.html">حاسبة الفواني</a> · <a href="speed.html">سرعة البيفوت</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p><p>إعداد: م. محمد أحمد نوح</p></footer>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="area.html" aria-current="page">المساحات</a><a href="guide.html">الشرح</a><a href="report.html">التقرير</a></nav>
 <script src="area.js"></script>
 </body>
 </html>

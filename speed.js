@@ -23,7 +23,8 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, st
   if (flowM3h != null && !(flowM3h > 0)) throw new Error('تصرف البير أكبر من صفر');
   const startMin = parseStartTime(startTime);
   const pcts = [];
-  for (let p = 100; p >= 30; p -= 5) pcts.push(p);
+  for (let p = 100; p >= 5; p -= 5) pcts.push(p);
+  if (!pcts.includes(knownPct)) pcts.push(knownPct);
   if (customPct != null && !pcts.includes(customPct)) pcts.push(customPct);
   pcts.sort((x, y) => y - x);
   const rows = pcts.map(p => {

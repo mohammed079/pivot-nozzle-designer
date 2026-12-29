@@ -1129,7 +1129,7 @@ if (typeof document !== 'undefined') {
     catch (e) { delete st.recipe; }
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(st))))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return location.origin + location.pathname.replace(/report\.html$/, '') + '#d=' + b64;
+    return location.origin + location.pathname.replace(/(?:report|index)\.html$/, 'sheet.html').replace(/\/$/, '/sheet.html') + '#d=' + b64;
   }
 
   /* 2+3) أخطاء تحت الحقل وإطار أحمر وبانر وإخفاء لوحات فارغة وتمرير وتركيز */

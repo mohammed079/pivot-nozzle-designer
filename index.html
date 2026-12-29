@@ -3,17 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات</title>
-<meta name="description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<title>سَيل — أدوات حساب البيفوت</title>
+<meta name="description" content="سَيل — من المركز للطرف، مية محسوبة. أدوات حساب السنتر بيفوت: السرعة، توزيع الفواني، والمساحة.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_EG">
-<meta property="og:title" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات">
-<meta property="og:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<meta property="og:title" content="سَيل — أدوات حساب البيفوت">
+<meta property="og:description" content="من المركز للطرف، مية محسوبة.">
 <meta property="og:image" content="preview.svg">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات">
-<meta name="twitter:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
@@ -25,223 +22,39 @@
 <div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
 <p class="credit">إعداد: م. محمد أحمد نوح</p>
 </div></header>
-<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html" aria-current="page">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
-<section class="panel inputs">
-  <div class="units-row">
-    <span class="units-label">الوحدات</span>
-    <div class="seg" role="group" aria-label="تبديل الوحدات">
-      <button type="button" id="unitMetric" class="seg-btn on">متري</button>
-      <button type="button" id="unitImperial" class="seg-btn">GPM / psi</button>
-    </div>
-  </div>
-
-  <details class="meta-fold">
-    <summary><span class="step">0</span> بيانات التقرير (اختيارية)</summary>
-    <div class="grid">
-      <div class="field"><label for="metaProject">اسم المشروع</label><input id="metaProject" type="text" placeholder="اختياري"></div>
-      <div class="field"><label for="metaClient">العميل</label><input id="metaClient" type="text" placeholder="اختياري"></div>
-      <div class="field"><label for="metaFarm">المزرعة</label><input id="metaFarm" type="text" placeholder="اختياري"></div>
-      <div class="field"><label for="metaLocation">الموقع</label><input id="metaLocation" type="text" placeholder="اختياري"></div>
-    </div>
-    <p class="note">تظهر في ترويسة التقرير المطبوع فقط إن مُلئت.</p>
-  </details>
-
-  <h2><span class="step">1</span> مدخلات النظام</h2>
-  <div class="grid">
-    <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="number" value="227.1247" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
-    <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="number" value="150" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
-    <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="number" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
-    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="number" value="1.8" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
-    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="number" value="1.0342" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
-    <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
-      <select id="endBasis">
-        <option value="pipe" selected>أنبوب عند آخر مخرج</option>
-        <option value="nozzle">فوهة آخر مخرج</option>
-      </select><small>الأنبوب هو أساس شيتات التصميم المعتاد.</small></div>
-  </div>
-
-  <h2><span class="step">2</span> البحور — كل بحر مسافة برج</h2>
-  <p class="note">البحر هو المسافة التي يحملها البرج، فبحر 1 يحمله برج 1 وهكذا.
-  لكل بحر مربع بخاخات: الطول والعدد والمسافة بين البخاخات محسوبة تلقائيًا،
-  وزر «مسافات غير متساوية» لخانات يدوية، والسدادات تُحدد باللمس على أرقام المواضع.</p>
-  <div id="spanRuler" class="span-ruler" role="group" aria-label="مسطرة البحور من المركز للطرف"></div>
-  <div id="spanBoxes"></div>
-  <p class="err" id="err-spans" hidden></p>
-  <div class="span-tools">
-    <button type="button" id="addSpan" class="ghost">+ إضافة بحر (برج)</button>
-    <button type="button" id="removeSpan" class="ghost">− حذف آخر بحر</button>
-  </div>
-  <details class="recipe-fold">
-    <summary>وصفة نصية متقدمة (اختياري)</summary>
-    <div class="field">
-      <label for="spans">سطر لكل بحر: طول×عدد مواضع أنبوب</label>
-      <div class="chips">
-        <button type="button" class="chip-btn" data-recipe="50×25">50×25</button>
-        <button type="button" class="chip-btn" data-recipe="63.4x42 plug:1-8+alt offset:12.8">سدادات وتناوب</button>
-        <button type="button" class="chip-btn" data-recipe="50x3 dist:10,15,25">مسافات غير متساوية</button>
-      </div>
-      <textarea id="spans" rows="6" dir="ltr">50x25
-50x25
-50x25
-50x25
-50x25
-50x25</textarea>
-      <small>نمط سدادات بعد البحر مثل <span dir="ltr">plug:1-8+alt</span> و<span dir="ltr">offset:12.8</span> لبعد أول رشاش.
-      العدد مواضع أنبوب لا رشاشات، والأرقام العربية وعلامة × مقبولة، والتحليل يظهر مباشرة تحت الحقل.</small>
-      <p class="recipe-live" id="recipeLive" aria-live="polite"></p>
-      <p class="err" id="err-recipe" hidden></p>
-      <button type="button" id="applyRecipe" class="ghost">تطبيق الوصفة على مربعات البحور</button>
-    </div>
-  </details>
-  <div class="field">
-    <label for="marks">علامات مخارج خاصة (اختياري)</label>
-    <input id="marks" type="text" dir="ltr" placeholder="25:pc, 75:plug, 150:dual">
-    <small>جزئي الدائرة pc، وسدادة plug، ومزدوج dual برقم المخرج.</small>
-    <p class="err" id="err-marks" hidden></p>
-  </div>
-
-  <h2><span class="step">3</span> الرشاش والمنظم</h2>
-  <div class="grid">
-    <div class="field"><label for="system">نظام المقاس</label>
-      <select id="system">
-        <option value="senninger_up3" selected>Senninger UP3 — n/64</option>
-        <option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option>
-        <option value="komet_rapid_fit">Komet Rapid Fit — n/128</option>
-      </select></div>
-    <div class="field field-wide"><label for="family">عائلة الرشاش</label><select id="family"></select></div>
-    <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
-      <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
-    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="number" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
-    <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="number" value="0" min="0" max="30" step="1">
-      <small>نقص في البحور الأولى وزيادة في الأخيرة والمجموع ثابت.</small><p class="err" id="err-shape" hidden></p></div>
-    <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="number" placeholder="مثال 0.41" min="0" step="any">
-      <small>إدخاله يفعّل وضع المنظم لكل رشاش: تحجيم عند ضغط الضبط الثابت وفحص دخول كل مخرج.</small>
-      <p class="err" id="err-regSet" hidden></p></div>
-    <div class="field"><label for="pipeH">ارتفاع الأنبوب عن الأرض (م، اختياري)</label><input id="pipeH" type="number" placeholder="مثال 3.6" min="0" step="0.1">
-      <small>لحساب أطوال الدروبات في قائمة المواد.</small></div>
-    <div class="field"><label for="clearance">خلوص الفوهة فوق الأرض (م، اختياري)</label><input id="clearance" type="number" placeholder="مثال 1.8" min="0" step="0.1"></div>
-  </div>
-
-  <h2><span class="step">3</span> المكان والرياح (اختياري)</h2>
-  <div class="grid">
-    <div class="field"><label for="placeName">المكان بالكتابة</label>
-      <input id="placeName" type="text" placeholder="مثال: وادي الدواسر">
-      <small>تُجلب إحداثيات المكان من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors) ثم متوسط سرعة الرياح على الإحداثيات من <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ERA5، بلا مفتاح)، ويُقترح نوع البخاخ/طبق الرش وزاويته وحجم القطرة كاقتراح موسوم غير تلقائي.</small>
-      <button type="button" id="windFetch" class="ghost">اجلب متوسط الرياح واقترح</button></div>
-    <div class="field field-wide"><label for="windMap">أو دبوس على الخريطة</label>
-      <div class="wind-map" id="windMapBox">
-        <iframe id="windMap" style="pointer-events:none" title="خريطة OpenStreetMap لوضع دبوس المكان" src="https://www.openstreetmap.org/export/embed.html?bbox=30.00000%2C16.00000%2C54.00000%2C34.00000&amp;layer=mapnik"></iframe>
-        <span id="windPinMark" class="wind-pin-mark" hidden aria-hidden="true">📍</span>
-        <button type="button" id="windMapPin" class="wind-map-pin" style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:crosshair;z-index:3" aria-label="اضغط على الخريطة لوضع الدبوس وجلب متوسط الرياح"></button>
-      </div>
-      <div class="wind-map-tools">
-        <button type="button" id="windZoomIn" class="ghost">تكبير +</button>
-        <button type="button" id="windZoomOut" class="ghost">تصغير −</button>
-        <span id="windCoords" aria-live="polite">الخريطة ظاهرة — اضغط عليها لوضع الدبوس، وستظهر إحداثياته هنا.</span>
-      </div>
-      <p class="note" id="windResult" aria-live="polite"></p>
-      <small>الخريطة والدبوس من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors)؛ إحداثيات الدبوس يُجلب عليها متوسط الرياح من Open-Meteo (ERA5).</small></div>
-    <div class="field"><label for="windFetchPeriodType">فترة جلب الرياح</label>
-      <select id="windFetchPeriodType"><option value="annual" selected>متوسط سنوي (السنة الميلادية السابقة كاملة)</option><option value="seasonal">متوسط موسمي (شهور تختارها)</option></select>
-      <small>اختيارك يغيّر فترة الجلب من Open-Meteo فعليًا.</small></div>
-    <div class="field"><label for="windSeasonStart">بداية الموسم</label><select id="windSeasonStart"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6" selected>يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select></div>
-    <div class="field"><label for="windSeasonEnd">نهاية الموسم</label><select id="windSeasonEnd"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8" selected>أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select>
-      <small>يُستخدم الموسم الكامل الأخير بهذه الشهور.</small></div>
-    <div class="field"><label for="windManual">متوسط سرعة الرياح يدويًا (كم/ساعة، اختياري)</label>
-      <input id="windManual" type="number" min="0" step="any" placeholder="مثال 12">
-      <small>بديل لو تعذر الجلب، ويُوسم «مدخل من المستخدم» لا مصدر. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small></div>
-    <div class="field"><label for="windPeriodType">فترة المتوسط اليدوي</label>
-      <select id="windPeriodType">
-        <option value="">غير محددة</option>
-        <option value="annual">متوسط سنوي</option>
-        <option value="seasonal">متوسط موسمي</option>
-      </select>
-      <small>حدد نوع الفترة وتاريخها ليظهرا مع الاقتراح الموسوم.</small></div>
-    <div class="field"><label for="windPeriodDate">تاريخ الفترة</label>
-      <input id="windPeriodDate" type="text" placeholder="مثال: 2025 أو يونيو–أغسطس 2025">
-      <small>سنة المتوسط السنوي أو أشهر الموسم وسنته.</small></div>
-  </div>
-  <input id="windLat" type="hidden"><input id="windLon" type="hidden">
-
-  <h2><span class="step">4</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>
-  <div class="grid">
-    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="number" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
-    <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="number" placeholder="فارغ = طول الجهاز" min="1" step="any"></div>
-  </div>
-
-  <p class="note">المثال الافتراضي عام محايد للتجربة فقط — أدخل فعليات جهازك (بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة) قبل أي شراء.
-  ترتيب التثبيت مخرجًا بمخرج من المركز للخارج، وطابِق رقم اللوحة عند كل مخرج.</p>
+<section class="landing-intro">
+<h1>أدوات حساب السنتر بيفوت</h1>
+<p>سَيل يحسب مية جهازك من المركز للطرف بالمعادلات وحراس الكتالوجات. اختر الأداة اللي تحتاجها وابدأ.</p>
 </section>
-
-<div class="print-head">سَيل — تقرير تصميم باقة فواني<div id="printMeta" class="print-meta"></div><div id="printDate" class="print-date"></div></div>
-<div id="errorBanner" class="error-banner" hidden></div>
-
-<section class="panel" id="summary" aria-live="polite"></section>
-
-<section class="panel profile-panel">
-  <h2>بروفايل النظام — البحر مسافة البرج</h2>
-  <div id="profile" class="drawing"></div>
-  <p class="note">كل بحر هو المسافة التي يحملها برجه، والرسم متناسب الأطوال أفقيًا وارتفاع الأبراج والدروبات توضيحي.</p>
-</section>
-
-<section class="panel hydraulics">
-  <h2>هيدروليكا ومعدل إضافة لكل بحر</h2>
-  <div id="rateStrip" class="drawing"></div>
-  <p class="note">معدل الإضافة الموضعي = التصرف الفعلي ÷ مساحة حلقة المخرج (مم/ساعة)، وهو متوسط عمق لا شدة لحظية.
-  الشدة اللحظية تحتاج قطر ابتلال موثّقًا للعائلة والارتفاع ولا تُعرض بدونه.</p>
-  <div id="spanTable" class="tablewrap"></div>
-  <div id="spanCards" class="span-cards"></div>
-</section>
-
-<section class="panel timing-panel">
-  <h2>جدول الماء والتوقيت</h2>
-  <div id="timing" class="tablewrap"></div>
-  <p class="note">قيم نظرية على افتراضات الخطوة 4 المعلنة، بلا انزلاق عجلات ولا فقد رياح وتبخر.</p>
-</section>
-
-<section class="panel speed-panel" id="speedCalc">
-  <h2>حاسبة سرعة البيفوت</h2>
-  <p class="note">نفس الحاسبة موجودة هنا داخل الشيت وفي <a href="speed.html">صفحة مستقلة</a>. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة.</p>
-  <div class="grid">
-    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
-    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
-    <div class="field"><label for="speedCustomPct">نسبة يدوية (اختياري، %)</label><input id="speedCustomPct" type="number" placeholder="مثال: 62" min="1" max="100" step="any"><p class="err" id="err-speedCustomPct" hidden></p></div>
-    <div class="field"><label for="speedFlow">تصرف البير (م³/ساعة، اختياري)</label><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
-    <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time"><p class="err" id="err-speedStart" hidden></p></div>
-  </div>
-  <div id="speedTable" class="tablewrap" aria-live="polite"></div>
-</section>
-
-<section class="panel sheetwrap">
-  <h2>شيت التركيب — مخرجًا بمخرج</h2>
-  <p class="note">لون المقاس مقياس لوني توضيحي حسب قطر الفتحة، لا لون مصنّع — طابِق رقم المقاس المطبوع على الفوهة.
-  هامش المنظم هامشان موسومان: دخول (أنبوب + عمود نزول، وهو الحاكم) وأنبوب وحده للمقارنة.</p>
-  <div id="sheet"></div>
-</section>
-
-<section class="panel materials-panel">
-  <h2>قائمة المواد</h2>
-  <div id="materials" class="tablewrap"></div>
-</section>
-
-<section class="panel"><h2>افتراضات وحدود</h2><p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p><p><a href="assumptions.html">اقرأ الافتراضات والحدود كاملة</a> — كفاءة 100% نظرية، ريح صفر، وغير الموثّق لا يظهر حتى يتوثق بمصدر رسمي أو قياس حاسم.</p></section>
+<div class="tool-list" id="toolList"></div>
+<noscript><p>فعّل الجافاسكربت لعرض الأدوات، أو ادخل مباشرة: <a href="speed.html">حساب السرعة</a> · <a href="sheet.html">توزيع الفواني</a> · <a href="area.html">حساب المساحة</a></p></noscript>
 </main>
-<div class="print-foot">إعداد: م. محمد أحمد نوح — قيم نظرية بالمعادلات، تحقق بقياسات ميدانية قبل الشراء والتركيب</div>
 <footer>
 <p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع.
-<a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
+<a href="guide.html">الشرح</a> · <a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
 <p>إعداد: م. محمد أحمد نوح</p>
 </footer>
-<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html" aria-current="page">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات</a><a href="report.html">التقرير</a></nav>
-<nav class="action-bar" aria-label="إجراءات">
-  <button id="calc" type="button">احسب</button>
-  <a id="reportLink" class="ghost" href="report.html">التقرير</a>
-  <button id="copyLink" type="button" class="ghost">نسخ رابط</button>
-  <button id="refresh" type="button" class="ghost">تحديث</button>
-</nav>
-<script src="families.js"></script>
-<script src="app.js"></script>
-<script src="speed.js"></script>
+<script>
+/* قائمة الأدوات: إضافة أداة جديدة = سطر واحد هنا، والبطاقة تتولد تلقائيًا */
+const TOOLS = [
+  { title: 'حساب السرعة', href: 'speed.html',
+    desc: 'سرعة واحدة مع زمن الدورة، وجدول كل السرعات وأزمنتها وكمية المياه وساعة الانتهاء.' },
+  { title: 'توزيع الفواني', href: 'sheet.html',
+    desc: 'تصميم الشيت: مقاسات الفواني من المركز للطرف بالضغط والتصرف وحراس الكتالوجات.' },
+  { title: 'حساب المساحة', href: 'area.html',
+    desc: 'مساحة كل برج وعدد الجرر والمزروع والمتبقي من أطوال الأبراج.' },
+];
+const list = document.getElementById('toolList');
+TOOLS.forEach((t, i) => {
+  const a = document.createElement('a');
+  a.className = 'tool-card'; a.href = t.href;
+  const num = document.createElement('span'); num.className = 'tool-num'; num.textContent = String(i + 1).padStart(2, '0');
+  const h = document.createElement('h2'); h.textContent = t.title;
+  const p = document.createElement('p'); p.textContent = t.desc;
+  const go = document.createElement('span'); go.className = 'tool-go'; go.textContent = 'افتح الأداة ←';
+  a.append(num, h, p, go); list.appendChild(a);
+});
+</script>
 </body>
 </html>

@@ -195,12 +195,12 @@ details.assumptions summary h2{display:inline}
 #sheet table.sheet-table td{padding:5px 5px}
 @media (max-width:640px){
   .topnav{display:none}
-  .tablewrap,#sheet{overflow-x:visible}
-  .timing-panel table,.materials-panel table,#sheet table{min-width:0;width:100%}
-  .timing-panel thead,.materials-panel thead,#sheet thead{display:none}
-  .timing-panel tbody tr,.materials-panel tbody tr,#sheet tbody tr{display:block;border:1.5px solid var(--line);border-top:5px solid var(--water);background:#FFFDF6;padding:8px 12px;margin:10px 0}
-  .timing-panel td,.materials-panel td,#sheet td{display:flex;justify-content:space-between;gap:16px;white-space:normal;text-align:end;border-bottom:1px solid var(--line);padding:6px 0}
-  .timing-panel td::before,.materials-panel td::before,#sheet td::before{content:attr(data-label);color:var(--muted);font-weight:600;text-align:start}
+  .tablewrap,#sheet,#speedTable,#areaResult{overflow-x:visible}
+  .timing-panel table,.materials-panel table,#sheet table,#speedTable table,#areaResult table{min-width:0;width:100%}
+  .timing-panel thead,.materials-panel thead,#sheet thead,#speedTable thead,#areaResult thead{display:none}
+  .timing-panel tbody tr,.materials-panel tbody tr,#sheet tbody tr,#speedTable tbody tr,#areaResult tbody tr{display:block;border:1.5px solid var(--line);border-top:5px solid var(--water);background:#FFFDF6;padding:8px 12px;margin:10px 0}
+  .timing-panel td,.materials-panel td,#sheet td,#speedTable td,#areaResult td{display:flex;justify-content:space-between;gap:16px;white-space:normal;text-align:end;border-bottom:1px solid var(--line);padding:6px 0}
+  .timing-panel td::before,.materials-panel td::before,#sheet td::before,#speedTable td::before,#areaResult td::before{content:attr(data-label);color:var(--muted);font-weight:600;text-align:start}
   #sheet tr.tower-sep td{display:block;text-align:start}
   #sheet tr.tower-sep td::before{content:none}
   .drawing{overflow-x:visible}.drawing svg{min-width:0}
@@ -217,3 +217,16 @@ details.assumptions summary h2{display:inline}
 }
 
 .speed-panel tr.speed-mark td{background:#E4D9BE;font-weight:700}
+
+/* صفحة الدخول: مقدمة واختيارات أدوات قابلة للتمدد */
+.landing-intro{max-width:760px;margin:28px 0 8px}
+.landing-intro h1{font-size:34px;margin:0 0 8px}
+.landing-intro p{font-size:19px;margin:0;color:var(--muted)}
+.tool-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:22px 0 30px}
+.tool-card{display:flex;flex-direction:column;gap:8px;border:2px solid var(--ink);border-top:8px solid var(--water);background:#FFFDF6;padding:20px;text-decoration:none;color:var(--ink);min-height:180px}
+.tool-card:hover,.tool-card:focus-visible{border-top-color:var(--copper);outline:3px solid var(--water);outline-offset:2px}
+.tool-num{color:var(--copper);font-weight:700;font-size:15px;direction:ltr;text-align:end}
+.tool-card h2{margin:0;font-size:26px;color:var(--water)}
+.tool-card p{margin:0;color:var(--muted);font-size:16px;flex:1}
+.tool-go{font-weight:700;color:var(--copper);font-size:17px}
+@media (max-width:640px){.landing-intro h1{font-size:28px}.tool-list{grid-template-columns:1fr}.tool-card{min-height:0}}

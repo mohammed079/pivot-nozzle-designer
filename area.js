@@ -36,6 +36,9 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
     const plantedAreaM2 = plantedSide === 'center'
       ? sliceAreaM2(R, a, a + L * frac) : sliceAreaM2(R, b - L * frac, b);
     return { tower: i + 1, lengthM: L, fromM: a, toM: b, ridges: counts[i],
+      /* طول الجرة الطولي عند موضعها: وتر الدائرة 2√(R²−x²) */
+      ridgeLenStartM: 2 * Math.sqrt(Math.max(0, R * R - a * a)),
+      ridgeLenEndM: 2 * Math.sqrt(Math.max(0, R * R - b * b)),
       areaM2, areaFeddan: areaM2 / feddanM2, areaHa: areaM2 / 10000,
       cumAreaM2: cumArea, cumFeddan: cumArea / feddanM2, cumHa: cumArea / 10000,
       plantedRidges: p, plantedAreaM2, plantedFeddan: plantedAreaM2 / feddanM2,
@@ -59,6 +62,8 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
     remainingRidges: rows.reduce((s, r) => s + r.remainingRidges, 0),
     remainingFeddan: rows.reduce((s, r) => s + r.remainingFeddan, 0) };
 }
+
+
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const num = (v, d) => '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
@@ -67,16 +72,31 @@ if (typeof document !== 'undefined') {
     if (e) { e.textContent = msg || ''; e.hidden = !msg; }
     if (el) el.classList.toggle('bad', !!msg);
   }
+  /* نتيجة فورية تحت خانة كل طول: جرر ومساحة وطول جرة البداية/النهاية،
+     من الأطوال المدخلة حتى الآن، فلا تنتظر ملء كل الأبراج ولا المزروعة. */
+  function renderLenInfo(lengths, fieldIdx, rw, fd) {
+    for (let i = 1; i <= 20; i++) { const e = $('lenInfo' + i); if (e) e.innerHTML = ''; }
+    let r;
+    try { r = areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd }); } catch (e) { return; }
+    r.rows.forEach((x, k) => {
+      const e = $('lenInfo' + fieldIdx[k]); if (!e) return;
+      e.innerHTML = 'الجرر: ' + num(x.ridges, 0) +
+        ' · المساحة: ' + num(x.areaFeddan, 3) + ' فدان (' + num(x.areaHa, 3) + ' هكتار)' +
+        ' · طول الجرة عند البداية: ' + num(x.ridgeLenStartM, 2) + ' م' +
+        ' · عند النهاية: ' + num(x.ridgeLenEndM, 2) + ' م';
+    });
+  }
   function renderArea() {
     const box = $('areaResult'); if (!box) return;
-    const lengths = [], planted = [];
+    const lengths = [], planted = [], fieldIdx = [];
     for (let i = 1; i <= 20; i++) {
       const lv = $('len' + i).value.trim(), pv = $('planted' + i).value.trim();
       fieldError('len' + i, lv === '' || +lv > 0 ? '' : 'الطول أكبر من صفر أو فارغ.');
       fieldError('planted' + i, pv === '' || (Number.isInteger(+pv) && +pv >= 0) ? '' : 'عدد صحيح لا يقل عن صفر.');
-      if (lv !== '') { lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); }
+      if (lv !== '') { lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); fieldIdx.push(i); }
     }
     const rw = +$('ridgeWidth').value, fd = +$('feddanM2').value;
+    renderLenInfo(lengths, fieldIdx, rw, fd);
     const nv = $('nominalFeddan').value.trim(), nominal = nv === '' ? null : +nv;
     fieldError('ridgeWidth', rw > 0 ? '' : 'عرض الجرة أكبر من صفر.');
     fieldError('feddanM2', fd > 0 ? '' : 'حجم الفدان أكبر من صفر.');
@@ -101,7 +121,8 @@ if (typeof document !== 'undefined') {
         '<div class="card"><span>جرر متبقية</span><b>' + num(r.remainingRidges, 0) + '</b></div>' +
         '<div class="card"><span>مساحة متبقية (فدان)</span><b>' + num(r.remainingFeddan, 3) + '</b></div>' +
         '</div><div class="tablewrap"><table><thead><tr><th>البرج</th><th>الطول (م)</th>' +
-        '<th>من–إلى (م)</th><th>عدد الجرر</th><th>مساحة البرج (فدان)</th><th>مساحة البرج (هكتار)</th>' +
+        '<th>من–إلى (م)</th><th>عدد الجرر</th><th>طول الجرة عند البداية (م)</th>' +
+        '<th>طول الجرة عند النهاية (م)</th><th>مساحة البرج (فدان)</th><th>مساحة البرج (هكتار)</th>' +
         '<th>المساحة التراكمية (فدان)</th><th>المساحة التراكمية (هكتار)</th>' +
         '<th>جرر مزروعة</th><th>مساحة مزروعة (فدان)</th><th>جرر متبقية</th>' +
         '<th>مساحة متبقية (فدان)</th></tr></thead><tbody>' +
@@ -109,6 +130,8 @@ if (typeof document !== 'undefined') {
           '<td data-label="الطول (م)">' + num(x.lengthM, 2) + '</td>' +
           '<td data-label="من–إلى (م)">' + num(x.fromM, 1) + '–' + num(x.toM, 1) + '</td>' +
           '<td data-label="عدد الجرر">' + num(x.ridges, 0) + '</td>' +
+          '<td data-label="طول الجرة عند البداية (م)">' + num(x.ridgeLenStartM, 2) + '</td>' +
+          '<td data-label="طول الجرة عند النهاية (م)">' + num(x.ridgeLenEndM, 2) + '</td>' +
           '<td data-label="مساحة البرج (فدان)">' + num(x.areaFeddan, 3) + '</td>' +
           '<td data-label="مساحة البرج (هكتار)">' + num(x.areaHa, 3) + '</td>' +
           '<td data-label="المساحة التراكمية (فدان)">' + num(x.cumFeddan, 3) + '</td>' +
@@ -119,6 +142,8 @@ if (typeof document !== 'undefined') {
           '<td data-label="مساحة متبقية (فدان)">' + num(x.remainingFeddan, 3) + '</td></tr>').join('') +
         '</tbody></table></div>' +
         '<p class="note">عدد جرر كل برج = طوله ÷ عرض الجرة مقربًا لأقرب صحيح، وآخر برج يأخذ الباقي. ' +
+        'طول الجرة الطولي عند بداية البرج ونهايته = 2 × √(نصف القطر الكلي² − بعد الموضع عن السنتر²)، ' +
+        'فيقصر ناحية الطرف ويصفر عند آخر نقطة. ' +
         'مساحة البرج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، والتراكمية مجموع الشرائح من السنتر. ' +
         'المقارنة الاسمية على الدائرة الكاملة: نصف القطر الاسمي = √(المساحة الاسمية × حجم الفدان ÷ π)، ' +
         'وفرق المساحة = الفعلية الكاملة ÷ الاسمية − 1. الجرر المزروعة تأخذ نسبتها من طول برجها ' +
@@ -127,6 +152,7 @@ if (typeof document !== 'undefined') {
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
+
   document.addEventListener('DOMContentLoaded', () => {
     const ids = ['ridgeWidth', 'feddanM2', 'nominalFeddan', 'plantedSide'];
     for (let i = 1; i <= 20; i++) ids.push('len' + i, 'planted' + i);
