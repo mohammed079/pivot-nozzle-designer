@@ -39,6 +39,7 @@ details.meta-fold,details.recipe-fold,details.more-details{margin-top:16px;borde
 details.meta-fold summary,details.recipe-fold summary,details.more-details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:48px;display:flex;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
 .field{position:relative;border:1.5px solid var(--line);border-top:5px solid var(--water);border-radius:0;padding:12px;background:var(--straw);display:flex;flex-direction:column;gap:6px;min-width:0}
+.field[hidden]{display:none!important}
 .field label{font-weight:600;min-height:1.65em;font-size:16px}
 .field small{color:var(--muted);font-size:14px}
 .field .err{min-height:1.4em}
