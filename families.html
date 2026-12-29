@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سَيل — عائلات الرشاشات</title>
+<meta name="description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="سَيل — عائلات الرشاشات">
+<meta property="og:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<meta property="og:image" content="preview.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="سَيل — عائلات الرشاشات">
+<meta name="twitter:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<img class="logo" src="logo.svg" alt="">
+<div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
+<p class="credit">إعداد: م. محمد أحمد نوح</p>
+</div></header>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html" aria-current="page">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
+<main><section class="panel">
+<h1>عائلات الرشاشات</h1>
+<p class="note">فهرس بالمديات المنشورة وحالة البيانات ومصدر كل عائلة، بلا جداول مصنّع كاملة. غير المنشور موسوم «غير منشور» بلا استقراء، والعائلة غير القابلة للتصميم لا تُصمم عليها.</p>
+<div class="fam-tools">
+<div class="field"><label for="famSearch">بحث بالاسم أو العلامة</label><input id="famSearch" type="search" placeholder="مثال: Super Spray"></div>
+<div class="field"><label for="famFilter">الحالة</label><select id="famFilter">
+<option value="">كل العائلات</option><option value="usable">قابلة للتصميم</option><option value="notusable">غير قابلة للتصميم</option>
+</select></div>
+</div>
+<p class="note" id="famCount" aria-live="polite"></p>
+<div class="tablewrap"><table id="famTable"><thead><tr>
+<th>العائلة</th><th>نظام المقاس</th><th>ضغط منشور psi</th><th>مقاسات منشورة</th><th>حد تباعد م</th><th>حالة البيانات</th><th>قطر الابتلال</th><th>المصدر</th>
+</tr></thead><tbody></tbody></table></div>
+</section></main>
+<footer>
+<p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع.
+<a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
+<p>إعداد: م. محمد أحمد نوح</p>
+</footer>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات</a><a href="report.html">التقرير</a></nav>
+<script src="families.js"></script>
+<script>
+(function(){
+  var STATUS={manufacturer_published:'منشورة من المصنّع',conflicting:'متعارضة المصادر',derived:'مشتقة موسومة',unverified:'غير مؤكدة',not_designable:'غير قابلة للتصميم',no_published_table:'لا جدول منشور'};
+  var SYSTEM={senninger_up3:'Senninger UP3 — n/64',nelson_3tn_3nv:'Nelson 3TN/3NV — n/128',komet_rapid_fit:'Komet Rapid Fit — n/128'};
+  var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+  var tbody=document.querySelector('#famTable tbody'),count=document.getElementById('famCount');
+  function render(){
+    var q=document.getElementById('famSearch').value.trim().toLowerCase();
+    var f=document.getElementById('famFilter').value;
+    var rows=FAMILIES.filter(function(x){
+      if(f==='usable'&&!x.usable)return false;
+      if(f==='notusable'&&x.usable)return false;
+      return !q||(x.brand+' '+x.name).toLowerCase().indexOf(q)>=0;
+    });
+    tbody.innerHTML=rows.map(function(x){
+      return '<tr><td style="white-space:normal;text-align:start"><b>'+esc(x.brand)+'</b> '+esc(x.name)+(x.usable?'':' — غير قابلة للتصميم')+'</td>'
+      +'<td>'+esc(SYSTEM[x.system]||x.system)+'</td>'
+      +'<td>'+(x.psi?x.psi[0]+'–'+x.psi[1]:'غير منشور')+'</td>'
+      +'<td>'+(x.nozzle?'#'+x.nozzle[0]+'–#'+x.nozzle[1]:'غير منشورة')+'</td>'
+      +'<td>'+(x.spacingMaxM!=null?x.spacingMaxM:'غير منشور')+'</td>'
+      +'<td>'+esc(STATUS[x.status]||x.status)+'</td>'
+      +'<td style="white-space:normal;text-align:start">'+(x.diameterNull?esc(x.diameterNull):'غير منشور')+'</td>'
+      +'<td>'+(x.source?'<a href="'+esc(x.source)+'" target="_blank" rel="noopener">مصدر المصنّع</a>':'لا رابط مصدر')+'</td></tr>';
+    }).join('');
+    count.textContent=rows.length+' عائلة من '+FAMILIES.length;
+  }
+  document.getElementById('famSearch').addEventListener('input',render);
+  document.getElementById('famFilter').addEventListener('change',render);
+  render();
+})();
+</script>
+</body>
+</html>

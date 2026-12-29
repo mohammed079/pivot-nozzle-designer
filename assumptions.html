@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سَيل — الافتراضات والحدود</title>
+<meta name="description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="سَيل — الافتراضات والحدود">
+<meta property="og:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<meta property="og:image" content="preview.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="سَيل — الافتراضات والحدود">
+<meta name="twitter:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<img class="logo" src="logo.svg" alt="">
+<div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
+<p class="credit">إعداد: م. محمد أحمد نوح</p>
+</div></header>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html" aria-current="page">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
+<main><section class="panel assumptions">
+<h1>افتراضات وحدود</h1>
+<p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p>
+<ul>
+<li>كفاءة تطبيق <b>100% نظرية</b> — لا فقد رياح ولا تبخر ولا جريان سطحي محسوب.</li>
+<li><b>ريح صفر</b> وظروف مثالية: أرض مستوية بلا فرق منسوب ومحصول لا يعيق التوزيع.</li>
+<li>فقد خرطوم الدروب والوصلات <b>غير محسوب</b> لعدم نشر منحنى له، ورأس الدروب الاستاتيكي محسوب من طوله. حاسمه قياس ضغط عند الفوهة أثناء التشغيل.</li>
+<li>وضع المنظم: التحجيم عند ضغط الضبط الثابت وحارس الدخول <b>ضبط+5 psi</b> لكل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b>، مع عرض هامش الأنبوب وحده منفصلًا للمقارنة. فقد المنظم نفسه غير محسوب منحنى، والمخرج الجائع تصرفه تقدير محافظ عند دخوله ناقص 5 psi.</li>
+<li>بحر بتباعد أكثر من <b>2.5× وسيط تباعد الجهاز</b> بنيته غير مؤكدة فتُحجب قائمة الشراء حتى يثبت تعريفه من الملف أو الميدان.</li>
+<li>قطر الابتلال <b>غير منشور</b> ما لم ينشره المصنّع للعائلة والمقاس والضغط والارتفاع، وحاسمه وثيقة المصنّع أو قياس عينة.</li>
+<li>الشدة اللحظية <b>غير منشورة</b> تبعًا لقطر الابتلال، ومعدل الإضافة المعروض متوسط عمق على مساحة الحلقة.</li>
+<li>البحر هو المسافة التي يحملها البرج، وعدد كل بحر <b>مواضع أنبوب</b> والسدادات مواضع بلا رشاش. تباعد الرشاشات مسافة فعلية بين رشاشين متتاليين، وحدود حلقة كل رشاش من منتصفات المسافات.</li>
+<li>المسافات غير المتساوية قطاعات مجموعها طول البحر، وموضع كل مخرج في منتصف قطاعه.</li>
+<li>المقاس الكامل أقرب كامل للمستمر برتابة مشروطة بالطلب: لا نزول ما دام المطلوب لا يقل، فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
+<li>طول الجهاز المدخل هو نصف قطر الري، فالجزء الأخير غير المزروع لا يدخل في الطول.</li>
+<li>تحت الحد الأدنى لضغط العائلة التصرف تقدير موسوم، وقطر الابتلال والانتظامية غير منشورين.</li>
+<li>كل قيمة <b>غير منشورة</b> موسومة بسببها وقياسها الحاسم، ولا تُستبدل برقم مخترع ولا استقراء خارج خلايا منشورة.</li>
+</ul>
+<p>تظهر هذه الافتراضات أيضًا آخر <a href="report.html">التقرير</a> المطبوع.</p>
+</section></main>
+<footer>
+<p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع.
+<a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
+<p>إعداد: م. محمد أحمد نوح</p>
+</footer>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الحاسبة</a><a href="guide.html">الشرح</a><a href="assumptions.html" aria-current="page">الافتراضات</a><a href="report.html">التقرير</a></nav>
+</body>
+</html>

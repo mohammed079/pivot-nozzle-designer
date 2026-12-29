@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سَيل — الشرح</title>
+<meta name="description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_EG">
+<meta property="og:title" content="سَيل — الشرح">
+<meta property="og:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<meta property="og:image" content="preview.svg">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="سَيل — الشرح">
+<meta name="twitter:description" content="سَيل — تصميم فواني السنتر بيفوت بالمعادلات وحراس الكتالوجات.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<img class="logo" src="logo.svg" alt="">
+<div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
+<p class="credit">إعداد: م. محمد أحمد نوح</p>
+</div></header>
+<div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الحاسبة</a><a href="guide.html" aria-current="page">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="report.html">التقرير</a><a href="about.html">عن الأداة</a></nav></div>
+<main><section class="panel prose">
+<h1>الشرح — كيف تقرأ نتائج سَيل</h1>
+<h2>البحر هو مسافة البرج</h2>
+<p>البحر هو المسافة التي يحملها البرج، فبحر 1 يحمله برج 1 وهكذا، وعدد البحور بعدد الأبراج. مسطرة البحور في الحاسبة شريط واحد من المركز للطرف مقسم بعلامات الأبراج، وكل بحر له مربع بخاخات: طوله وعدد مواضع الأنبوب والمسافة بين البخاخات محسوبة تلقائيًا (الطول ÷ العدد)، و«مسافات غير متساوية» لخانات يدوية مجموعها يجب أن يساوي طول البحر، والسدادات تُحدد باللمس على أرقام المواضع وتظهر مشطوبة بخط نحاسي.</p>
+<h2>من أين تأتي الأرقام</h2>
+<ul>
+<li>التصرف المطلوب لكل مخرج متناسب مع مساحة حلقته حول المركز، فكلما ابتعد المخرج كبرت حلقته وكبر تصرفه ومقاسه.</li>
+<li>الاحتكاك يُحسب قطعة قطعة على التصرف المتناقص بطريقة Hazen-Williams، بالقطر الداخلي ومعامل C اللذين تدخلهما.</li>
+<li>ضغط الفوهة = ضغط الأنبوب + رأس الدروب. أساس ضغط النهاية اختيار إلزامي: أنبوب عند آخر مخرج أو فوهة، بلا افتراض صامت.</li>
+<li>المقاس من معادلة التصرف والضغط لنظام المقاس المختار، ومقاسات كاملة بلا أنصاص. خلط نظامي المقاسات مرفوض لأن نفس الرقم قد يعني ربع التصرف.</li>
+</ul>
+<h2>الرتابة المشروطة</h2>
+<p>المقاس لا ينزل ما دام التصرف المطلوب لا يقل عن سابقه، فإذا قلّ الطلب لقلة التباعد — كسدادات أو مسافات أقصر — نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس. خطأ التقريب للمقاسات الكاملة يظهر في مجموع الباقة الأمامي مقابل التصرف الثابت.</p>
+<h2>هامشا المنظم</h2>
+<p>عند إدخال ضبط منظم يُحجَّم المقاس عند ضغط الضبط الثابت، ويُفحص دخول كل مخرج: ضغط الأنبوب + عمود النزول يجب أن يبلغ الضبط + 5 psi على الأقل. هذا هامش الدخول وهو الحاكم، ويعرض الشيت هامش الأنبوب وحده منفصلًا للمقارنة فقط. المخرج الذي لا يبلغ الشرط «جائع» وتصرفه المعروض تقدير محافظ عند الضغط المتاح لا عند الضبط.</p>
+<h2>ختم التحذير وختم النتائج القديمة</h2>
+<p>كل تحذير شريط جانبي يقول بلغة بسيطة ما المشكلة وأين، ثم رمز الحارس وقياسه أو مستنده الحاسم. وإذا غيّرت مدخلًا تُعتّم النتائج السابقة وتُختم «نتائج قديمة» حتى تصل إعادة الحساب، فلا تُقرأ كأنها للمدخلات الحالية.</p>
+<h2>شيت التركيب وقائمة المواد</h2>
+<p>الشيت مخرجًا بمخرج بترتيب التركيب من المركز للخارج، بفواصل أبراج، ولا يُرتب بالمقاس. لون المقاس مقياس توضيحي حسب قطر الفتحة لا لون مصنّع، فطابِق رقم المقاس المطبوع على الفوهة عند كل مخرج. قائمة المواد وتصدير CSV والطباعة في <a href="report.html">صفحة التقرير</a>.</p>
+<p>الحدود كاملة في <a href="assumptions.html">الافتراضات والحدود</a>، ومديات العائلات ومصادرها في <a href="families.html">عائلات الرشاشات</a>.</p>
+</section></main>
+<footer>
+<p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع.
+<a href="families.html">عائلات الرشاشات</a> · <a href="about.html">عن الأداة</a> · <a href="assumptions.html">الافتراضات والحدود</a></p>
+<p>إعداد: م. محمد أحمد نوح</p>
+</footer>
+<nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الحاسبة</a><a href="guide.html" aria-current="page">الشرح</a><a href="assumptions.html">الافتراضات</a><a href="report.html">التقرير</a></nav>
+</body>
+</html>

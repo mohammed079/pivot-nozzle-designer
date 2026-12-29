@@ -1,5 +1,5 @@
 'use strict';
-/* مصمم فواني السنتر بيفوت — محرك عام بالمعادلات.
+/* سَيل — محرك عام بالمعادلات.
    الأساس: تصرف مطلوب بمساحة الحلقة، احتكاك Hazen-Williams قطعة قطعة،
    q = k·n²·√P، مقاسات كاملة رتيبة. لا جداول مصنّع خلية بخلية،
    وغير المنشور null موسوم بلا استقراء. */
@@ -720,6 +720,21 @@ function reportMeta(meta = {}) {
     .filter(f => f.value !== '');
 }
 
+/* اقتراح طبق/زاوية/قطرة من متوسط سرعة الرياح: اقتراح موسوم غير تلقائي،
+   لا يغيّر اختيار المستخدم ولا يُطبق وحده. النطاقات إرشادية عامة للانجراف. */
+function windAdvice(meanWindKmh) {
+  const v = +meanWindKmh;
+  if (!(v >= 0) || !isFinite(v)) return null;
+  if (v < 8) return { band: 'رياح هادئة', plate: 'رشاش دوّار أو طبق زاوية متوسطة', angle: 'زاوية متوسطة',
+    droplet: 'قطرة متوسطة', note: 'الانجراف منخفض نسبيًا، فيبقى الاختيار لاعتبارات التباعد والارتفاع والمحصول.' };
+  if (v < 15) return { band: 'رياح معتدلة', plate: 'طبق ثابت بزاوية منخفضة', angle: 'زاوية منخفضة',
+    droplet: 'قطرة أكبر من المتوسطة', note: 'قلّل الارتفاع عن المحصول ما أمكن لتقليل الانجراف.' };
+  if (v < 25) return { band: 'رياح نشطة', plate: 'طبق مسطح بزاوية منخفضة جدًا أو تطبيق قريب من الأرض', angle: 'زاوية منخفضة جدًا',
+    droplet: 'قطرة كبيرة', note: 'تجنّب الرش الناعم، وراجع قطر الابتلال المنشور قبل اعتماد التباعد.' };
+  return { band: 'رياح قوية', plate: 'طبق مسطح بزاوية منخفضة جدًا إن لزم التشغيل', angle: 'زاوية منخفضة جدًا',
+    droplet: 'قطرة كبيرة', note: 'الأفضل تأجيل الري وقت ذروة الرياح إن سمح المحصول، فالانجراف وفقد التوزيع كبيران.' };
+}
+
 /* ===== واجهة المتصفح ===== */
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -779,6 +794,7 @@ if (typeof document !== 'undefined') {
 
   /* ج) مربع بخاخات لكل بحر: البحر مسافة البرج، طول وعدد ومسافة تلقائية،
      مسافات غير متساوية بخانات يدوية ومجموعها طول البحر، وسدادات مرئية باللمس. */
+  let openSpan = 0; /* البحر المفتوح في مسطرة البحور (واحد على الموبايل) */
   let spanBoxes = Array.from({ length: 6 }, () => ({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, distAuto: true, offset: '' }));
   /* مراجعات المربعات مقابل نص الوصفة: النص لا يكتب فوق مربعات أحدث منه بصمت */
   let boxesRev = 0, recipeRev = 0, recipeStaleError = null, recipeEditedWhileStale = false;
@@ -860,13 +876,26 @@ if (typeof document !== 'undefined') {
       ? eff.length + ' سدادة في هذا البحر، والرشاشات ' + (b.cnt - eff.length) + '.'
       : 'لا سدادات في هذا البحر.';
   }
+  function renderSpanRuler() {
+    const ruler = $('spanRuler'); if (!ruler) return;
+    const total = spanBoxes.reduce((a, b) => a + (+b.len || 0), 0) || 1;
+    ruler.innerHTML = spanBoxes.map((b, i) =>
+      `<button type="button" data-ruler="${i}" class="${i === openSpan ? 'open' : ''}" style="flex-grow:${Math.max(1, (+b.len || 0) / total * 100)}" aria-label="افتح بحر ${i + 1} الذي يحمله برج ${i + 1}">بحر ${i + 1}<span class="tower-mark">▲ برج ${i + 1}</span>${(+b.len || 0).toFixed(1)} م</button>`).join('');
+    ruler.querySelectorAll('button[data-ruler]').forEach(btn => btn.addEventListener('click', () => {
+      openSpan = +btn.dataset.ruler; renderSpanBoxes();
+      const box = $('spanBoxes').querySelector(`.span-box[data-span="${openSpan}"]`);
+      if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
   function renderSpanBoxes() {
+    if (openSpan >= spanBoxes.length) openSpan = Math.max(0, spanBoxes.length - 1);
+    renderSpanRuler();
     $('spanBoxes').innerHTML = spanBoxes.map((b, i) => {
       const spacing = b.cnt > 0 ? b.len / b.cnt : 0;
       const eff = effectivePlugs(b);
       const sum = b.unequal && b.distances ? distSumText(b) : null;
-      return `<div class="span-box" data-span="${i}">
-        <h3>بحر ${i + 1} — يحمله برج ${i + 1}</h3>
+      return `<div class="span-box${i === openSpan ? ' open' : ''}" data-span="${i}">
+        <h3><span class="span-badge">بحر ${i + 1} (برج ${i + 1})</span> — البحر مسافة البرج</h3>
         <div class="span-grid">
           <div class="field"><label for="spanLen${i}">طول البحر (م) — مسافة البرج</label>
             <input id="spanLen${i}" type="number" min="0" step="any" value="${b.len}" data-k="len"></div>
@@ -966,10 +995,10 @@ if (typeof document !== 'undefined') {
   const LS_KEY = 'pivot-nozzle-design-v2';
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'Q', 'IDmm', 'C', 'dropM',
     'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
-    'revH100', 'lastTowerR'];
+    'revH100', 'lastTowerR', 'placeName', 'windManual'];
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked };
-    FIELD_IDS.forEach(id => { st[id] = $(id).value; });
+    FIELD_IDS.forEach(id => { if ($(id)) st[id] = $(id).value; });
     return st;
   }
   function applyState(st) {
@@ -989,6 +1018,8 @@ if (typeof document !== 'undefined') {
   }
   function saveState() {
     try { localStorage.setItem(LS_KEY, JSON.stringify(collectState())); } catch (e) { /* تخزين ممتلئ أو محظور */ }
+    const rl = $('reportLink');
+    if (rl) rl.href = 'report.html' + designLink().slice(designLink().indexOf('#'));
   }
   function loadState() {
     if (location.hash.startsWith('#d=')) {
@@ -1006,7 +1037,7 @@ if (typeof document !== 'undefined') {
     catch (e) { delete st.recipe; }
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(st))))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    return location.origin + location.pathname + '#d=' + b64;
+    return location.origin + location.pathname.replace(/report\.html$/, '') + '#d=' + b64;
   }
 
   /* 2+3) أخطاء تحت الحقل وإطار أحمر وبانر وإخفاء لوحات فارغة وتمرير وتركيز */
@@ -1067,6 +1098,18 @@ if (typeof document !== 'undefined') {
     clearTimeout(runTimer);
     runTimer = setTimeout(() => run(false), 600);
   }
+  const WARN_DECISIVE = {
+    FAMILY_NOT_DESIGNABLE: 'جدول أداء منشور صالح من مصنّع العائلة نفسها',
+    BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
+    SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
+    FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
+    COUNT_OVER_14: 'مراجعة توزيع المقاسات على بحور الجهاز الفعلية',
+    FAMILY_PRESSURE: 'قياس ضغط الفوهة عند أول وآخر مخرج أثناء التشغيل',
+    FAMILY_SIZE: 'وثيقة المصنّع لمدى مقاسات العائلة',
+    DIAMETER_NULL: 'وثيقة المصنّع لقطر الابتلال أو قياس عينة',
+    REGULATOR_STARVED: 'قياس ضغط دخول المنظم عند المخارج الجائعة أثناء التشغيل',
+    REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
+    STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان' };
   let last = null, lastMeta = '';
   function run(scrollToSummary) {
     updatePrintMeta();
@@ -1124,7 +1167,7 @@ if (typeof document !== 'undefined') {
         <p class="note">التشكيل ${input.shapePct}%: أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         ${r.regulator ? `<p class="note">وضع منظم ${press(r.regulator.setPsi)} مفعّل: التحجيم عند ضغط الضبط الثابت، وحارس دخول كل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b> — ${esc(r.regulator.marginLabel)}. هامش الأنبوب وحده للمقارنة فقط ولا يحكم الحارس.${r.regulator.ok ? ' كل المخارج سليمة.' : ' ' + r.regulator.starvedCount + ' مخرجًا جائعًا تصرفه تقدير عند الضغط المتاح.'}</p>` : ''}
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)} — ضغط منشور ${f.psi ? press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : 'غير منشور'}، مقاسات ${f.nozzle ? '#' + f.nozzle.join('–#') : 'غير منشورة'}، حد تباعد ${f.spacingMaxM ? f.spacingMaxM + ' م' : 'غير منشور'}، حالة البيانات ${statusAr(f.status)}. ${f.source ? `<a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a>` : 'لا رابط مصدر'} — ${esc(r.system.kBasis)}.</p>` : ''}
-        ${r.warnings.length ? '<ul class="warn">' + r.warnings.map(w => `<li data-code="${w.code}">${esc(w.text)}</li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>'}`;
+        ${r.warnings.length ? '<ul class="warn">' + r.warnings.map(w => `<li data-code="${w.code}">${esc(w.text)}<span class="warn-code">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات حراس.</p>'}`;
 
       $('profile').innerHTML = profileSVG(r);
       $('rateStrip').innerHTML = rateStripSVG(r);
@@ -1201,6 +1244,39 @@ if (typeof document !== 'undefined') {
       last = null;
     }
   }
+  /* المكان اختياري: متوسط رياح من Open-Meteo (ERA5) أو إدخال يدوي،
+     والاقتراح موسوم غير تلقائي ولا يمس اختيار العائلة أو النظام. */
+  function showWindAdvice(meanKmh, sourceText) {
+    const box = $('windResult'); if (!box) return;
+    const a = windAdvice(meanKmh);
+    if (!a) { box.textContent = 'أدخل متوسط سرعة رياح صالحًا (كم/ساعة) أو اجلبه من المكان.'; return; }
+    box.innerHTML = '<b>اقتراح موسوم غير تلقائي</b> — متوسط الرياح ' + f2(meanKmh, 1) + ' كم/ساعة (' + esc(a.band) + '): ' +
+      esc(a.plate) + '، ' + esc(a.angle) + '، ' + esc(a.droplet) + '. ' + esc(a.note) +
+      '<br>' + esc(sourceText) + ' لا يتغير اختيارك تلقائيًا؛ القرار لك بعد مراجعة مديات العائلة المنشورة.';
+  }
+  async function fetchWind() {
+    const box = $('windResult'), place = ($('placeName').value || '').trim();
+    if (!place) { box.textContent = 'اكتب اسم المكان أولًا، أو أدخل متوسط الرياح يدويًا.'; return; }
+    box.textContent = 'جارٍ جلب متوسط الرياح من Open-Meteo…';
+    try {
+      const geo = await (await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' +
+        encodeURIComponent(place) + '&count=1&language=ar&format=json')).json();
+      const hit = geo.results && geo.results[0];
+      if (!hit) throw new Error('لم يُعثر على المكان');
+      const year = new Date().getFullYear() - 1;
+      const url = 'https://archive-api.open-meteo.com/v1/archive?latitude=' + hit.latitude +
+        '&longitude=' + hit.longitude + '&start_date=' + year + '-01-01&end_date=' + year +
+        '-12-31&daily=wind_speed_10m_mean&wind_speed_unit=kmh&timezone=auto';
+      const data = await (await fetch(url)).json();
+      const vals = ((data.daily || {}).wind_speed_10m_mean || []).filter(v => v != null && isFinite(v));
+      if (!vals.length) throw new Error('لا بيانات رياح');
+      const mean = vals.reduce((a, c) => a + c, 0) / vals.length;
+      showWindAdvice(mean, 'المصدر: Open-Meteo ERA5، متوسط يومي لسرعة الرياح على 10 م في ' +
+        hit.name + (hit.country ? '، ' + hit.country : '') + ' سنة ' + year + ' (' + vals.length + ' يومًا).');
+    } catch (e) {
+      box.textContent = 'تعذر الجلب من Open-Meteo (' + e.message + ') — أدخل متوسط سرعة الرياح يدويًا في الحقل المجاور.';
+    }
+  }
   document.addEventListener('DOMContentLoaded', () => {
     fillFamilies();
     renderSpanBoxes(); syncRecipe(); applyUnitLabels();
@@ -1246,18 +1322,24 @@ if (typeof document !== 'undefined') {
     });
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
       el.addEventListener('change', () => { saveState(); run(false); }));
-    $('csv').addEventListener('click', () => {
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    on('csv', 'click', () => {
       if (!last) return;
       const blob = new Blob(['\ufeff' + toCSV(last, lastMeta)], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
-    $('print').addEventListener('click', () => { updatePrintMeta(); window.print(); });
-    $('copyLink').addEventListener('click', async () => {
+    on('print', 'click', () => { updatePrintMeta(); window.print(); });
+    on('copyLink', 'click', async () => {
       const link = designLink();
       try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'نُسخ الرابط'; }
       catch (e) { prompt('انسخ رابط التصميم:', link); }
       setTimeout(() => { $('copyLink').textContent = 'نسخ رابط'; }, 2000);
+    });
+    on('windFetch', 'click', fetchWind);
+    on('windManual', 'input', () => {
+      if ($('windManual').value !== '')
+        showWindAdvice(+$('windManual').value, 'المصدر: إدخال يدوي منك لمتوسط سرعة الرياح.');
     });
     window.addEventListener('beforeprint', updatePrintMeta);
   });
@@ -1265,5 +1347,5 @@ if (typeof document !== 'undefined') {
 if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
-  parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits,
+  parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
