@@ -726,7 +726,8 @@ function metricSummary(result) {
 
 /* بيانات تقرير اختيارية: فارغة افتراضيًا، وتظهر في ترويسة الطباعة فقط إن مُلئت. */
 function reportMeta(meta = {}) {
-  const fields = [['project', 'المشروع'], ['client', 'العميل'], ['farm', 'المزرعة'], ['location', 'الموقع']];
+  const fields = [['location', 'الموقع'], ['project', 'اسم المشروع'], ['farm', 'المزرعة'],
+    ['client', 'العميل'], ['device', 'اسم/رقم الجهاز'], ['crop', 'المحصول'], ['notes', 'ملاحظات']];
   return fields
     .map(([key, label]) => ({ key, label, value: String(meta[key] == null ? '' : meta[key]).trim() }))
     .filter(f => f.value !== '');
@@ -843,7 +844,7 @@ function neoPrintHTML(result, opts = {}) {
     pipeHeightM: opts.pipeHeightM == null ? null : opts.pipeHeightM,
     clearanceM: opts.clearanceM == null ? null : opts.clearanceM });
   const f = result.family;
-  const famName = f ? esc(f.name) : 'عائلة غير محددة'; /* بلا اسم براند في المطبوع */
+  const famName = f ? esc(f.brand + ' ' + f.name) : 'عائلة غير محددة'; /* نوع الرشاش المستخدم فعليًا */
   const meta = reportMeta(opts.meta || {});
   const head = title => '<div class="neo-head"><span class="neo-brand">سَيل</span>' +
     '<span class="neo-title">' + title + '</span>' +
@@ -875,7 +876,7 @@ function neoPrintHTML(result, opts = {}) {
       ['عمق لفة عند مؤقت 100%', n(tm.depth100Mm) + ' مم في ' + n(tm.revHours100, 1) + ' ساعة (نظري)'],
       ['عدد مواضع الأنبوب / الرشاشات / السدادات',
         n(result.pipeOutlets, 0) + ' / ' + n(result.sprinklerCount, 0) + ' / ' + n(result.plugCount, 0)],
-      ['نوع الرشاش', famName + ' — نظام مقاس n/' + result.system.denominator + ' بوصة'],
+      ['نوع البخاخ/الرشاش المستخدم', famName + ' — نظام مقاس n/' + result.system.denominator + ' بوصة'],
       ['المنظمات', result.regulator
         ? n(mat.regulators.count, 0) + ' منظم بضبط ' + press(result.regulator.setPsi)
         : 'بلا منظمات (لا ضبط مدخل)'],
@@ -932,7 +933,7 @@ function neoPrintHTML(result, opts = {}) {
             ? 'ضبط ' + press(result.regulator.setPsi) + ' × ' + n(mat.regulators.count, 0) +
               ' — ' + esc(mat.regulators.basis)
             : 'بلا منظمات — ' + esc(mat.regulators.basis)],
-          ['الرشاش', famName + ' × ' + n(mat.sprinklers, 0) +
+          ['نوع البخاخ/الرشاش المستخدم', famName + ' × ' + n(mat.sprinklers, 0) +
             (mat.partCircle ? ' — منها جزئي الدائرة ' + n(mat.partCircle, 0) : '') +
             (mat.dual ? ' — مخارج مزدوجة ' + n(mat.dual, 0) : '')],
           ['السدادات', n(mat.plugs, 0)],
@@ -1017,7 +1018,8 @@ if (typeof document !== 'undefined') {
   }
   function updatePrintMeta() {
     const items = reportMeta({ project: $('metaProject').value, client: $('metaClient').value,
-      farm: $('metaFarm').value, location: $('metaLocation').value });
+      farm: $('metaFarm').value, location: $('metaLocation').value, device: $('metaDevice').value,
+      crop: $('metaCrop').value, notes: $('metaNotes').value });
     $('printMeta').textContent = items.map(f => f.label + ': ' + f.value).join(' — ');
     const d = new Date();
     $('printDate').textContent = 'تاريخ التقرير: ' + d.getFullYear() + '-' +
@@ -1225,7 +1227,7 @@ if (typeof document !== 'undefined') {
   }
   /* 10) حفظ تلقائي ورابط تصميم بالوصفة في hash */
   const LS_KEY = 'pivot-nozzle-design-v2';
-  const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'Q', 'IDmm', 'C', 'dropM',
+  const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
     'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
@@ -1477,7 +1479,8 @@ if (typeof document !== 'undefined') {
       const neo = $('neoPrint');
       if (neo) neo.innerHTML = neoPrintHTML(r, { units, meta: {
           project: $('metaProject').value, client: $('metaClient').value,
-          farm: $('metaFarm').value, location: $('metaLocation').value },
+          farm: $('metaFarm').value, location: $('metaLocation').value, device: $('metaDevice').value,
+          crop: $('metaCrop').value, notes: $('metaNotes').value },
         date: ($('printDate') || {}).textContent || '', systemId: input.systemId,
         IDmm: input.IDmm, C: input.C, revHours100: +$('revH100').value || 12,
         lastTowerR: $('lastTowerR').value === '' ? null : +$('lastTowerR').value,
@@ -1612,7 +1615,7 @@ if (typeof document !== 'undefined') {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
-    on('print', 'click', () => { updatePrintMeta(); window.print(); });
+    on('print', 'click', () => { run(false); window.print(); });
     on('copyLink', 'click', async () => {
       const link = designLink();
       try { await navigator.clipboard.writeText(link); $('copyLink').textContent = 'نُسخ الرابط'; }
@@ -1653,7 +1656,7 @@ if (typeof document !== 'undefined') {
        قبل الطباعة وأعد حالته بعدها. */
     let printFolded = [];
     window.addEventListener('beforeprint', () => {
-      updatePrintMeta();
+      run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
       if (printFolded.length) return;
       printFolded = Array.from(document.querySelectorAll('details:not([open])'));
       printFolded.forEach(d => { d.open = true; });
