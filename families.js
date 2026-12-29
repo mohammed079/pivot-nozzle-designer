@@ -332,10 +332,35 @@ const FAMILIES = [
   ],
   "spacingMaxM": null,
   "usable": true,
-  "status": "manufacturer_model",
+  "status": "manufacturer_published",
   "diameterBasis": "manufacturer_model_table",
   "diameterNull": null,
-  "source": "https://a.storyblok.com/f/290953902895530/e19805c641/brochure-komet-kpt-a4-rif-504.pdf"
+  "source": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles",
+  "sources": [
+   {
+    "label": "جدول التصرف الرسمي الحي — Rapid Fit Nozzles",
+    "url": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles",
+    "edition": "صفحة المصنّع الحية (بلا رقم طبعة)",
+    "covers": "تصرف 45 مقاسًا #8–#52 عند 0.41/0.69/1.03/1.38 بار"
+   },
+   {
+    "label": "Catalog Komet Pivot Sprinkler EN_ES_A4 — Rif. 387",
+    "url": "https://www.watersupply.co.nz/wp-content/uploads/2023/11/Komet-Precision-Twister-KPT.pdf",
+    "edition": "Komet Austria، PDF 2023-11-17",
+    "covers": "جدول تصرف KPT الموثق بالطبعة"
+   },
+   {
+    "label": "كتيب KPT — Rif. 504",
+    "url": "https://a.storyblok.com/f/290953902895530/e19805c641/brochure-komet-kpt-a4-rif-504.pdf",
+    "edition": "ED. Z24/05",
+    "covers": "قطر الرمية وارتفاع الساق لمقاسات #10، #16، #23، #29، #34، #40، #45، #52 — نموذج الشركة المصنعة (Komet Pivot Calculator)"
+   }
+  ],
+  "docNotes": [
+   "k=0.00178 مطابق للجدولين بانحراف متوسط ~2.2%، و#24 محسوم (3.24 مقابل 3.23/3.27)",
+   "النشران يختلفان في #8–#13 فقط (عند 10 psi مقاس #8: 0.37 مقابل 0.31 GPM)؛ حارس المقاسات 10–52 يستبعد النطاق المتنازع حتى قياس بنك",
+   "قطر الابتلال لمقاسات #10، #16، #23، #29، #34، #40، #45، #52 موسوم «نموذج الشركة المصنعة»"
+  ]
  },
  {
   "id": "komet.kpt_peak",

@@ -15,8 +15,8 @@ const SYSTEMS = {
     kBasis: 'k نمطي 0.00174 من جدول 3TN/3NV طبعة 6/23',
     source: 'https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf' },
   komet_rapid_fit: { label: 'Komet Rapid Fit — المقاس n/128 بوصة', denominator: 128, k: 0.00178,
-    kBasis: 'k مشتق من طرفي جدول منشور (نطاق 0.001764–0.001796) — موسوم مشتق لا خلية مباشرة',
-    source: 'https://a.storyblok.com/f/290953902895530/e19805c641/brochure-komet-kpt-a4-rif-504.pdf' },
+    kBasis: 'k=0.00178 مطابق لجدول Komet الرسمي الحي وكتالوج Rif. 387 بانحراف متوسط ~2.2% و#24 محسوم؛ النشران يختلفان في #8–#13 وحارس المقاسات 10–52 يستبعد النطاق المتنازع',
+    source: 'https://www.kometirrigation.com/en/products/rapid-fit-nozzles' },
 };
 
 function hwPsi(Qgpm, Lm, C, IDm) {
