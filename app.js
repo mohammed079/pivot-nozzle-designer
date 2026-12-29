@@ -1470,7 +1470,7 @@ if (typeof document !== 'undefined') {
     calcAttempted = false;
   const touchedFields = new Set();
   const errorsVisibleFor = id => calcAttempted || touchedFields.has(id);
-    importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
+  let importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
   function deviceRecord() {
     try { return JSON.parse(localStorage.getItem(RECORD_KEY) || '{}'); } catch (e) { return null; }
   }
