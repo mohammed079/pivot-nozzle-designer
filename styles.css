@@ -251,6 +251,9 @@ body.dark .speed-operating-card,body.dark .speed-operating-grid>div{background:#
 .speed-device-status{min-height:1.4em;margin:8px 0 0}
 body.dark .speed-devices,body.dark .speed-device-item{background:#1d2622}
 @media print{.speed-devices{display:none!important}}
+.speed-more-toggle{margin:14px 0 4px}
+.speed-details[hidden]{display:none!important}
+@media print{.speed-more-toggle{display:none!important}.speed-details{display:block!important}}
 
 /* صفحة الدخول: مقدمة واختيارات أدوات قابلة للتمدد */
 .landing-intro{max-width:760px;margin:28px 0 8px}

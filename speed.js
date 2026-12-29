@@ -206,8 +206,8 @@ if (typeof document !== 'undefined') {
     cardKnownFallback = d.customPct == null;
     fieldError('speedDeviceName', '');
     deviceStatus(cardKnownFallback
-      ? 'اتعبّى جهاز «' + d.name + '» — كارت نقطته المعروفة تحت، والجدول كامل بعده.'
-      : 'اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، والجدول كامل بعده.');
+      ? 'اتعبّى جهاز «' + d.name + '» — كارت نقطته المعروفة تحت، و«إظهار المزيد» يكشف الجدول وباقي التفاصيل.'
+      : 'اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، و«إظهار المزيد» يكشف الجدول وباقي التفاصيل.');
     renderSpeedDevices();
     renderSpeed();
     const card = $('speedOperatingCard');
@@ -254,6 +254,16 @@ if (typeof document !== 'undefined') {
         : 'اتحفظ جهاز «' + name + '» — هتلاقيه في القائمة لما ترجع للصفحة.');
     renderSpeedDevices();
     renderSpeed();
+  }
+  /* الفتح الافتراضي مدخلات وكارت بس؛ الجدول والمشاركة وباقي التفاصيل
+     تحت الكارت مخفية حتى «إظهار المزيد». مربع «اعرض الجدول كامل» يبقى
+     داخل التفاصيل لأنه يوسّع صفوف الجدول بعد كشفه، لا يكشف القسم نفسه. */
+  function setSpeedDetailsOpen(open) {
+    const details = $('speedDetails'), toggle = $('speedMoreToggle');
+    if (!details || !toggle) return;
+    details.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'إخفاء التفاصيل' : 'إظهار المزيد';
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
@@ -393,6 +403,8 @@ if (typeof document !== 'undefined') {
     });
     if ($('speedFlowUnitM3h')) $('speedFlowUnitM3h').addEventListener('click', () => setFlowUnit('m3h'));
     if ($('speedFlowUnitGpm')) $('speedFlowUnitGpm').addEventListener('click', () => setFlowUnit('gpm'));
+    if ($('speedMoreToggle')) $('speedMoreToggle').addEventListener('click', () =>
+      setSpeedDetailsOpen($('speedDetails') && $('speedDetails').hidden));
     renderSpeed();
   });
 }

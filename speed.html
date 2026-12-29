@@ -37,7 +37,7 @@
 <main>
 <section class="panel speed-panel" id="speedCalc">
   <h1>حاسبة سرعة البيفوت</h1>
-  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — وأدخل نسبة السرعة اللي شغال عليها فيظهر كارت بارز بنتايجها فورًا، والجدول تحت يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة، ومساحة الجهاز لعمق اللفة بالمليمتر.</p>
+  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — وأدخل نسبة السرعة اللي شغال عليها فيظهر كارت بارز بنتايجها فورًا، وزر «إظهار المزيد» تحت الكارت يكشف الجدول وباقي التفاصيل بزمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة، ومساحة الجهاز لعمق اللفة بالمليمتر.</p>
   <div class="speed-devices" id="speedDevices">
     <h2>أجهزتي المحفوظة</h2>
     <p class="note">احفظ كل رشاش باسمه ومرجعه وتصرفه ومساحته على جهازك، واختياره من القائمة يعبّي الخانات ويطلع كارت نتايجه فورًا. الحفظ على جهازك بس، ومش بيتبعت لأي مكان.</p>
@@ -57,8 +57,11 @@
     <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="number" placeholder="مثال: 30" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
   </div>
   <div id="speedOperatingCard" aria-live="polite"></div>
-  <div class="share-tools" role="group" aria-label="نسخ ومشاركة النتائج"><button type="button" class="ghost" data-copy-results>نسخ النتائج</button><button type="button" class="ghost" data-whatsapp-results>مشاركة واتساب</button></div>
-  <div id="speedTable" class="tablewrap" aria-live="polite"></div>
+  <button type="button" id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">إظهار المزيد</button>
+  <div id="speedDetails" class="speed-details" hidden>
+    <div class="share-tools" role="group" aria-label="نسخ ومشاركة النتائج"><button type="button" class="ghost" data-copy-results>نسخ النتائج</button><button type="button" class="ghost" data-whatsapp-results>مشاركة واتساب</button></div>
+    <div id="speedTable" class="tablewrap" aria-live="polite"></div>
+  </div>
 </section>
 </main>
 <footer>
