@@ -29,11 +29,13 @@
 <main>
 <section class="panel speed-panel" id="speedCalc">
   <h1>حاسبة سرعة البيفوت</h1>
-  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة.</p>
+  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة.</p>
   <div class="grid">
     <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
     <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
     <div class="field"><label for="speedCustomPct">نسبة يدوية (اختياري، %)</label><input id="speedCustomPct" type="number" placeholder="مثال: 62" min="1" max="100" step="any"><p class="err" id="err-speedCustomPct" hidden></p></div>
+    <div class="field"><label for="speedFlow">تصرف البير (م³/ساعة، اختياري)</label><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time"><p class="err" id="err-speedStart" hidden></p></div>
   </div>
   <div id="speedTable" class="tablewrap" aria-live="polite"></div>
 </section>

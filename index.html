@@ -200,7 +200,18 @@
   <p class="note">قيم نظرية على افتراضات الخطوة 4 المعلنة، بلا انزلاق عجلات ولا فقد رياح وتبخر.</p>
 </section>
 
-<section class="panel"><h2>حاسبة سرعة البيفوت</h2><p>أداة مستقلة منفصلة عن تصميم الشيت: سرعة واحدة مع زمن الدورة، وجدول كل السرعات وأزمنتها. <a href="speed.html">افتح حاسبة سرعة البيفوت</a></p></section>
+<section class="panel speed-panel" id="speedCalc">
+  <h2>حاسبة سرعة البيفوت</h2>
+  <p class="note">نفس الحاسبة موجودة هنا داخل الشيت وفي <a href="speed.html">صفحة مستقلة</a>. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة.</p>
+  <div class="grid">
+    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
+    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
+    <div class="field"><label for="speedCustomPct">نسبة يدوية (اختياري، %)</label><input id="speedCustomPct" type="number" placeholder="مثال: 62" min="1" max="100" step="any"><p class="err" id="err-speedCustomPct" hidden></p></div>
+    <div class="field"><label for="speedFlow">تصرف البير (م³/ساعة، اختياري)</label><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time"><p class="err" id="err-speedStart" hidden></p></div>
+  </div>
+  <div id="speedTable" class="tablewrap" aria-live="polite"></div>
+</section>
 
 <section class="panel sheetwrap">
   <h2>شيت التركيب — مخرجًا بمخرج</h2>
@@ -231,5 +242,6 @@
 </nav>
 <script src="families.js"></script>
 <script src="app.js"></script>
+<script src="speed.js"></script>
 </body>
 </html>
