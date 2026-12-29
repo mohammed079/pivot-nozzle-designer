@@ -562,6 +562,26 @@ function timingTable({ Q, L, revHours100 = 12, lastTowerR = null }) {
     speed100MMin: speed100, rows, targets,
     basis: 'نظري: زمن لفة 100% وموضع البرج الأخير افتراضان معلنان؛ بلا انزلاق ولا فقد رياح/تبخر' };
 }
+/* حاسبة سرعة بيفوت مستقلة: نقطة معروفة واحدة، والزمن عكسي مع النسبة.
+   عمق اللفة اختياري موسوم ولا يُحسب إلا بعمق يومي فعلي من تصميم محمّل. */
+function speedTable({ knownPct, knownHours, customPct = null, depthMmDay = null }) {
+  if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
+  if (!(knownHours > 0)) throw new Error('زمن اللفة المعروف أكبر من صفر');
+  if (customPct != null && !(customPct > 0 && customPct <= 100))
+    throw new Error('النسبة اليدوية بين 1 و100%');
+  const pcts = [];
+  for (let p = 100; p >= 30; p -= 5) pcts.push(p);
+  if (customPct != null && !pcts.includes(customPct)) pcts.push(customPct);
+  pcts.sort((x, y) => y - x);
+  const rows = pcts.map(p => {
+    const revHours = knownHours * knownPct / p;
+    return { pct: p, revHours, custom: customPct != null && p === customPct,
+      known: p === knownPct,
+      depthMm: depthMmDay != null && depthMmDay > 0 ? depthMmDay / 24 * revHours : null };
+  });
+  return { knownPct, knownHours, rows,
+    basis: 'الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' };
+}
 /* قائمة مواد بالأعداد. الدروبات: من خلوص معلن إن أُعطي ارتفاع أنبوب وخلوص، وإلا طول مدخل موحد موسوم. */
 function materialsList(result, opts = {}) {
   if (result.purchase && result.purchase.blocked) {
@@ -1159,6 +1179,25 @@ if (typeof document !== 'undefined') {
     REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
     STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان' };
   let last = null, lastMeta = '';
+  function renderSpeed() {
+    const box = $('speedTable'); if (!box) return;
+    const kp = +$('speedKnownPct').value, kh = +$('speedKnownHours').value;
+    const cv = $('speedCustomPct').value.trim(), cp = cv === '' ? null : +cv;
+    setFieldError('speedKnownPct', kp > 0 && kp <= 100 ? '' : 'النسبة بين 1 و100%.');
+    setFieldError('speedKnownHours', kh > 0 ? '' : 'زمن اللفة أكبر من صفر.');
+    setFieldError('speedCustomPct', cp == null || (cp > 0 && cp <= 100) ? '' : 'النسبة بين 1 و100%.');
+    try {
+      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp,
+        depthMmDay: last ? last.grossDepthMmDay : null });
+      const hasDepth = st.rows.some(r => r.depthMm != null);
+      box.innerHTML = '<table><thead><tr><th>نسبة السرعة %</th><th>زمن اللفة ساعة</th>' +
+        (hasDepth ? '<th>عمق اختياري موسوم مم/لفة (من التصميم المحمّل)</th>' : '') +
+        '</tr></thead><tbody>' +
+        st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}><td data-label="نسبة السرعة %">${f2(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td><td data-label="زمن اللفة ساعة">${f2(r.revHours, 2)}</td>` +
+          (hasDepth ? `<td data-label="عمق اختياري موسوم مم/لفة">${f2(r.depthMm, 1)}</td>` : '') + '</tr>').join('') +
+        '</tbody></table><p class="note">' + st.basis + '.</p>';
+    } catch (e) { box.innerHTML = '<p class="note">' + esc(e.message) + '</p>'; }
+  }
   function run(scrollToSummary) {
     updatePrintMeta();
     const family = FAMILIES_DATA.find(f => f.id === famSel.value);
@@ -1247,6 +1286,7 @@ if (typeof document !== 'undefined') {
         '<table><thead><tr><th>عمق مم</th><th>مؤقت %</th><th>زمن لفة ساعة</th><th>سرعة برج أخير م/دقيقة</th></tr></thead><tbody>' +
         tm.targets.map(t => `<tr><td data-label="عمق مم">${t.depthMm}</td><td data-label="مؤقت %">${f2(t.timerPct, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>`).join('') +
         '</tbody></table>';
+      renderSpeed();
 
       let sprinklerNo = 0, prevSpan = 0;
       const sheetRows = r.rows.map(x => {
@@ -1439,6 +1479,8 @@ if (typeof document !== 'undefined') {
           ') — أدخل متوسط سرعة الرياح يدويًا.';
       }
     });
+    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct'].forEach(id => on(id, 'input', renderSpeed));
+    renderSpeed();
     on('windZoomIn', 'click', () => {
       mapSpan = { lat: Math.max(0.02, mapSpan.lat / 2), lon: Math.max(0.03, mapSpan.lon / 2) };
       renderWindMap();
@@ -1455,7 +1497,7 @@ if (typeof document !== 'undefined') {
 }
 if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
-  sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
+  sizeColor, spanReport, timingTable, speedTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };

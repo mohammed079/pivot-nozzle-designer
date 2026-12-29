@@ -215,3 +215,5 @@ details.assumptions summary h2{display:inline}
   #sheet table.sheet-table td{white-space:nowrap;padding:3px 4px}
   table{min-width:0}
 }
+
+.speed-panel tr.speed-mark td{background:#E4D9BE;font-weight:700}
