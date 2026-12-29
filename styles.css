@@ -452,7 +452,7 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .area-circle-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .area-circle-wrap{width:100%;display:flex;justify-content:center}
 /* ديسكتوب حتى 640px، وموبايل بعرض الحاوية المتاح كله؛ الارتفاع من viewBox بلا تشويه */
-#areaCircleSvg{width:100%;max-width:640px;height:auto;aspect-ratio:auto;display:block}
+#areaCircleSvg{width:100%;max-width:640px;height:auto;aspect-ratio:1000/520;display:block}
 @media (max-width:640px){
   .area-circle-chart{padding-inline:8px}
   #areaCircleSvg{width:100%;max-width:none}

@@ -372,7 +372,7 @@ if (typeof document !== 'undefined') {
   /* رسم الشرايط: تُبنى عناصره مرة واحدة، وكل تحديث لحظي يغيّر
      خصائص SVG المتأثرة فقط (d/fill/stroke/المواضع/الإخفاء) بلا إعادة بناء. */
   const SVGNS = 'http://www.w3.org/2000/svg';
-  let circleEls = null, circleSelected = 1, circleLast = null;
+  let circleEls = null, circleSelected = 1, circleLast = null, circleInteracted = false;
   function buildAreaCircle() {
     const svg = $('areaCircleSvg'); if (!svg || circleEls) return;
     const mk = (tag, parent, attrs) => {
@@ -380,6 +380,9 @@ if (typeof document !== 'undefined') {
       for (const k in attrs) e.setAttribute(k, attrs[k]);
       parent.appendChild(e); return e;
     };
+    /* امسح الرسم الثابت الاحتياطي في HTML قبل البناء حتى لا يتكرر */
+    ['areaCircleStrips','areaCirclePlanted','areaCircleStarts','areaCircleLabels','areaCircleAltBody','areaZoomFurrows']
+      .forEach(id => { const g = $(id); if (g) g.innerHTML = ''; });
     const strips = [], planted = [], hatch = [], starts = [], labels = [], altRows = [];
     for (let i = 0; i < 20; i++) {
       const stripEl = mk('path', $('areaCircleStrips'), { 'class': 'area-strip',
@@ -409,7 +412,7 @@ if (typeof document !== 'undefined') {
         'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
     circleEls = { svg, strips, planted, hatch, starts, labels, altRows, zoomFurrows };
     const select = (tower, focus) => {
-      circleSelected = tower;
+      circleInteracted = true; circleSelected = tower;
       if (circleLast) updateAreaCircle(circleLast.r, circleLast.error);
       if (focus && circleEls.strips[tower - 1]) circleEls.strips[tower - 1].focus();
     };
@@ -436,7 +439,7 @@ if (typeof document !== 'undefined') {
       else if (e.key === 'Home') { e.preventDefault(); select(1, true); }
       else if (e.key === 'End') { e.preventDefault(); select(n, true); }
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(t, false); }
-      else if (e.key === 'Escape') { e.preventDefault(); circleSelected = 0;
+      else if (e.key === 'Escape') { e.preventDefault(); circleInteracted = false; circleSelected = 0;
         updateAreaCircle(circleLast.r, circleLast.error); }
     });
     const nominalToggle = $('areaNominalCompare');
@@ -468,6 +471,7 @@ if (typeof document !== 'undefined') {
     if (r && circleSelected > r.rows.length) circleSelected = r.rows.length;
     const g = areaStripGeometry(r, mode, displayW, circleSelected);
     circleEls.svg.setAttribute('viewBox', mode === 'full' ? '0 0 1000 1000' : '0 0 1000 520');
+    circleEls.svg.style.aspectRatio = mode === 'full' ? '1 / 1' : '1000 / 520';
     const centerY = mode === 'full' ? 500 : 20;
     const centerEl = $('areaCircleCenter'), diameterEl = $('areaCircleDiameter');
     if (centerEl) centerEl.setAttribute('cy', centerY);
@@ -511,7 +515,7 @@ if (typeof document !== 'undefined') {
       base.setAttribute('stroke', sel ? AREA_CIRCLE_COLORS.selected : AREA_CIRCLE_COLORS.border);
       base.setAttribute('stroke-width', sel ? 3 : 2);
       /* تفتيح باقي الشرايط وقت التحديد عشان المحدد يبرز */
-      base.setAttribute('opacity', sel || !circleSelected ? 1 : 0.35);
+      base.setAttribute('opacity', sel || !circleSelected || !circleInteracted ? 1 : 0.35);
       base.setAttribute('tabindex', sel || (!circleSelected && i === 0) ? 0 : -1);
       base.setAttribute('aria-pressed', String(sel));
       base.setAttribute('aria-label', 'برج ' + x.tower + ': من ' + x.fromM.toFixed(2) +
@@ -523,7 +527,7 @@ if (typeof document !== 'undefined') {
       const pr = strip.plantedRangeM;
       const pd = pr ? areaStripPath(pr[0], pr[1], r.radiusM, mode) : '';
       [circleEls.planted[i], circleEls.hatch[i]].forEach(e => {
-        e.setAttribute('opacity', sel || !circleSelected ? 1 : 0.3);
+        e.setAttribute('opacity', sel || !circleSelected || !circleInteracted ? 1 : 0.3);
         if (pd) { e.removeAttribute('hidden'); e.setAttribute('d', pd); }
         else e.setAttribute('hidden', '');
       });
@@ -531,14 +535,14 @@ if (typeof document !== 'undefined') {
       if (strip.plantedStartM != null) {
         startEl.removeAttribute('hidden');
         startEl.setAttribute('d', areaChordLinePath(strip.plantedStartM, r.radiusM, mode));
-        startEl.setAttribute('opacity', sel || !circleSelected ? 1 : 0.45);
+        startEl.setAttribute('opacity', sel || !circleSelected || !circleInteracted ? 1 : 0.45);
       } else startEl.setAttribute('hidden', '');
       const label = circleEls.labels[i];
       label.textContent = strip.labelText;
       label.setAttribute('x', 985);
       label.setAttribute('y', strip.yMid.toFixed(2));
       label.setAttribute('font-size', fontUnits.toFixed(2));
-      label.setAttribute('opacity', sel || !circleSelected ? 1 : 0.45);
+      label.setAttribute('opacity', sel || !circleSelected || !circleInteracted ? 1 : 0.45);
       label.toggleAttribute('hidden', !strip.labelVisible);
       const cells = circleEls.altRows[i].cells;
       circleEls.altRows[i].tr.hidden = false;
