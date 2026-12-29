@@ -63,7 +63,8 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, fl
       known: p === knownPct
     };
   });
-  return { operating: customPct == null ? null : rows.find(r => r.pct === customPct), knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
+  return { operating: customPct == null ? null : rows.find(r => r.pct === customPct),
+    knownRow: rows.find(r => r.known), knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
     basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
       (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة' + (flowUnit === 'gpm' ? ' (1 GPM = 0.227125 م³/ساعة، والكمية بالجالون)' : ' (الكمية بالمتر المكعب)')) +
       (areaHa == null ? '' : '؛ عمق اللفة (مم) = كمية مياه الدورة (م³) ÷ (مساحة الجهاز بالهكتار × 10)') +
@@ -149,6 +150,9 @@ if (typeof document !== 'undefined') {
     renderSpeed();
   }
   let speedDevices = [], selectedDeviceId = null;
+  /* جهاز محفوظ بلا نسبة تشغيل: الكارت على نقطته المعروفة بدل نص الإرشاد،
+     حتى يدخل المستخدم نسبة تشغيل فتتقدم هي على الكارت. */
+  let cardKnownFallback = false;
   const escHtml = s => String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function deviceStatus(msg) { if ($('speedDeviceStatus')) $('speedDeviceStatus').textContent = msg || ''; }
@@ -199,8 +203,11 @@ if (typeof document !== 'undefined') {
     if ($('speedFlow')) $('speedFlow').placeholder = m ? 'مثال: 227' : 'مثال: 1000';
     if ($('speedFlowUnitM3h')) { $('speedFlowUnitM3h').classList.toggle('on', m); $('speedFlowUnitM3h').setAttribute('aria-pressed', String(m)); }
     if ($('speedFlowUnitGpm')) { $('speedFlowUnitGpm').classList.toggle('on', !m); $('speedFlowUnitGpm').setAttribute('aria-pressed', String(!m)); }
+    cardKnownFallback = d.customPct == null;
     fieldError('speedDeviceName', '');
-    deviceStatus('اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، والجدول كامل بعده.');
+    deviceStatus(cardKnownFallback
+      ? 'اتعبّى جهاز «' + d.name + '» — كارت نقطته المعروفة تحت، والجدول كامل بعده.'
+      : 'اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، والجدول كامل بعده.');
     renderSpeedDevices();
     renderSpeed();
     const card = $('speedOperatingCard');
@@ -209,9 +216,10 @@ if (typeof document !== 'undefined') {
   function deleteSpeedDevice(id) {
     const d = speedDevices.find(x => x.id === id); if (!d) return;
     speedDevices = speedDevices.filter(x => x.id !== id);
-    if (selectedDeviceId === id) selectedDeviceId = null;
+    if (selectedDeviceId === id) { selectedDeviceId = null; cardKnownFallback = false; }
     if (persistSpeedDevices()) deviceStatus('اتحذف جهاز «' + d.name + '» من المحفوظة.');
     renderSpeedDevices();
+    renderSpeed();
   }
   function saveSpeedDevice() {
     const nameEl = $('speedDeviceName');
@@ -239,11 +247,13 @@ if (typeof document !== 'undefined') {
     }
     speedDevices = result.devices;
     selectedDeviceId = result.device.id;
+    cardKnownFallback = result.device.customPct == null;
     fieldError('speedDeviceName', '');
     if (persistSpeedDevices())
       deviceStatus(result.updated ? 'اتحدّث جهاز «' + name + '» في المحفوظة.'
         : 'اتحفظ جهاز «' + name + '» — هتلاقيه في القائمة لما ترجع للصفحة.');
     renderSpeedDevices();
+    renderSpeed();
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
@@ -281,14 +291,23 @@ if (typeof document !== 'undefined') {
       const cardBox = $('speedOperatingCard');
       if (cardBox) {
         const op = st.operating;
-        cardBox.innerHTML = op
-          ? '<div class="speed-operating-card"><h2>شغال على ' + num(op.pct, Number.isInteger(op.pct) ? 0 : 1) + '%</h2>' +
+        /* بلا نسبة تشغيل لجهاز محفوظ مختار: الكارت على النقطة المعروفة
+           بكمية ميتها وعمقها إن وجدا، لا نص «أدخل النسبة فوق». */
+        const cardRow = op || (cardKnownFallback ? st.knownRow : null);
+        const knownCard = !op && !!cardRow;
+        cardBox.innerHTML = cardRow
+          ? '<div class="speed-operating-card"><h2>' +
+            (knownCard ? 'النقطة المعروفة ' : 'شغال على ') +
+            num(cardRow.pct, Number.isInteger(cardRow.pct) ? 0 : 1) + '%</h2>' +
+            (knownCard ? '<p class="note">الجهاز المحفوظ بلا نسبة تشغيل، فالكارت على نقطته المعروفة — أدخل نسبة فوق لو شغال على غيرها.</p>' : '') +
             '<div class="speed-operating-grid">' +
-            '<div><span>زمن اللفة</span><strong>' + num(op.revHours, 2) + ' ساعة</strong></div>' +
-            '<div><span>كمية مية اللفة</span><strong>' + (op.waterM3 == null ? '—' : num(flowUnit === 'gpm' ? op.waterGal : op.waterM3, flowUnit === 'gpm' ? 0 : 1) + ' ' + waterUnit) + '</strong>' +
-            (op.waterM3 == null ? '<small>أدخل تصرف البير</small>' : '') + '</div>' +
-            '<div><span>عمق اللفة</span><strong>' + (op.depthMm == null ? '—' : num(op.depthMm, 2) + ' مم') + '</strong>' +
-            (op.depthMm == null ? '<small>أدخل تصرف البير ومساحة الجهاز</small>' : '') + '</div>' +
+            '<div><span>زمن اللفة</span><strong>' + num(cardRow.revHours, 2) + ' ساعة</strong></div>' +
+            '<div><span>كمية مية اللفة</span><strong>' + (cardRow.waterM3 == null ? '—' : num(flowUnit === 'gpm' ? cardRow.waterGal : cardRow.waterM3, flowUnit === 'gpm' ? 0 : 1) + ' ' + waterUnit) + '</strong>' +
+            (cardRow.waterM3 == null ? '<small>أدخل تصرف البير</small>' : '') + '</div>' +
+            '<div><span>عمق اللفة</span><strong>' + (cardRow.depthMm == null ? '—' : num(cardRow.depthMm, 2) + ' مم') + '</strong>' +
+            (cardRow.depthMm == null ? '<small>أدخل تصرف البير ومساحة الجهاز</small>' : '') + '</div>' +
+            (cardRow.endClock ? '<div><span>ساعة الانتهاء</span><strong><bdi dir="ltr" class="num">' + cardRow.endClock + '</bdi></strong>' +
+              '<small>' + dayLabel(cardRow.endDayOffset) + '</small></div>' : '') +
             '</div></div>'
           : '<div class="speed-operating-card speed-operating-empty"><h2>نسبة السرعة اللي شغال عليها</h2><p>أدخل النسبة فوق، وتظهر هنا زمن اللفة وكمية المية وعمق اللفة على طول.</p></div>';
       }

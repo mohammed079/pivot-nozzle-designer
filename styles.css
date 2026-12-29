@@ -228,7 +228,7 @@ details.assumptions summary h2{display:inline}
 .speed-panel tr.speed-mark td{background:#E4D9BE;font-weight:700}
 .speed-operating-card{border:2px solid var(--ink);border-top:8px solid var(--copper);background:#FFFDF6;padding:16px 18px;margin:18px 0 6px}
 .speed-operating-card h2{margin:0 0 12px;font-size:26px;color:var(--water)}
-.speed-operating-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.speed-operating-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .speed-operating-grid>div{border:1.5px solid var(--line);padding:12px;background:var(--paper,#F6F1E7)}
 .speed-operating-grid span{display:block;color:var(--muted);font-weight:600}
 .speed-operating-grid strong{display:block;font-size:24px;color:var(--copper);margin-top:4px}
