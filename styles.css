@@ -442,3 +442,52 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .footer-contact .contact-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 12px;border:1.5px solid var(--line);background:var(--straw);color:var(--water);font-weight:700;text-decoration:none}
 .footer-contact .contact-link:hover,.footer-contact .contact-link:focus-visible{border-color:var(--water);outline:2px solid var(--copper);outline-offset:2px}
 .footer-contact svg{width:20px;height:20px;flex:none;fill:currentColor}
+
+/* الرسم الدائري للمساحات: أخضر Okabe-Ito #009E73 ومحدد #006B4F */
+.area-circle-chart{border:1.5px solid var(--line);border-top:5px solid #009E73;padding:14px;margin:14px 0;background:#FFFDF6}
+.area-circle-chart[hidden]{display:none}
+.area-circle-chart h3{margin:0 0 8px}
+.area-circle-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.area-circle-wrap{display:flex;justify-content:center}
+#areaCircleSvg{width:100%;max-width:480px;height:auto;display:block}
+#areaCircleSvg [hidden]{display:none}
+.area-ring{cursor:pointer;outline:none}
+.area-ring:focus-visible{stroke:#006B4F;stroke-width:4}
+.area-ring-label{fill:#263238;font-weight:700;direction:ltr;unicode-bidi:isolate;pointer-events:none}
+#areaCircleCenterLabel{fill:#263238;font-size:30px;font-weight:700}
+.area-ring-hatch{display:none}
+.area-circle-legend{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;padding:0;margin:10px 0;font-weight:600}
+.area-circle-legend li{display:inline-flex;align-items:center;gap:7px;min-height:32px}
+.area-swatch{display:inline-block;width:22px;height:22px;border:2px solid #475569;flex:none}
+.area-swatch.planted{background:#009E73}.area-swatch.unplanted{background:#E6E8EB}
+.area-swatch.selected{background:#E6E8EB;border:4px solid #006B4F}
+.area-swatch.center{background:#263238;border-radius:50%;width:16px;height:16px}
+.area-swatch.nominal{background:transparent;border:3px dashed #8A8F98}
+.area-direction-icon{color:var(--muted)}
+.area-direction-icon svg{width:22px;height:22px;flex:none}
+.area-direction-icon.active{color:#006B4F;text-decoration:underline;text-underline-offset:4px}
+.area-circle-card{border:2px solid #006B4F;padding:12px;margin:12px 0;background:var(--paper)}
+.area-circle-card h4{margin:0 0 10px}
+.area-circle-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
+.area-circle-card dl>div{border:1.5px solid var(--line);padding:9px;background:#FFFDF6}
+.area-circle-card dt{color:var(--muted);font-weight:600}
+.area-circle-card dd{margin:3px 0 0;font-weight:800;font-size:18px}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body.dark .area-circle-chart,body.dark .area-circle-card,body.dark .area-circle-card dl>div{background:#18211E;color:var(--ink)}
+body.dark .area-direction-icon.active{color:#35C48D}
+@media (max-width:899px){.area-nominal-compare{display:none}}
+@media (prefers-reduced-motion:reduce){.area-circle-chart *,#areaCircleSvg *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-contrast:more){
+  .area-ring{stroke:#000}
+  .area-ring:focus-visible{stroke:#006B4F;stroke-width:5}
+  .area-ring-hatch{display:block}
+  .area-circle-card{border-width:3px}
+}
+@media print{
+  body.area-page .area-circle-chart:not([hidden]){display:block;border:0;background:#fff;padding:0;margin:0 0 6mm;break-inside:avoid}
+  body.area-page #areaCircleSvg{width:150mm;max-width:150mm;height:150mm;margin:0 auto}
+  body.area-page .area-circle-controls,body.area-page .area-circle-card,
+  body.area-page #areaCircleFurrows{display:none!important}
+  body.area-page .area-ring-hatch{display:block}
+  body.area-page .area-circle-legend{justify-content:center}
+}

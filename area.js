@@ -40,6 +40,12 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
     /* بنفس شيت «مساحة الجرر»: عرض المزروعة = عددها × عرض الجرّة من ناحية
        السنتر أو الطرف، والفارغ = ماتزرعش. ولو العدد كل جرر البرج أو أكتر
        تتحسب مساحة البرج كاملة مع تنبيه عند الزيادة. */
+    /* حارس سعة صريح: عرض الجرر المزروعة لا يتجاوز طول البرج،
+       والزيادة خطأ يمنع اعتماد النتيجة لا قص صامت في الرسم أو الحساب. */
+    if (plantedInput != null && p * ridgeWidthM > L + 1e-9)
+      throw new Error('الجرر المزروعة في برج ' + (i + 1) + ' (' + p + ' × ' + ridgeWidthM +
+        ' = ' + +(p * ridgeWidthM).toFixed(3) + ' م) أكبر من طول البرج (' + L +
+        ' م) — قلل عدد الجرر المزروعة، والنتيجة غير معتمدة لحد ما تتصلح.');
     const plantedWidthM = Math.min(L, p * ridgeWidthM);
     const plantedFromM = plantedInput == null ? null
       : p >= counts[i] || plantedSide === 'center' ? a : b - plantedWidthM;
@@ -84,16 +90,67 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
 
 
 
+
+/* الرسم الدائري: نسبة حقيقية دائمًا، scale = 480 ÷ نصف القطر الكلي،
+   بلا حد أدنى مصطنع لسمك الحلقة. الألوان Okabe-Ito بطلب محمد:
+   مزروع أخضر #009E73، محدد #006B4F، غير مزروع #E6E8EB، حدود #475569، سنتر #263238. */
+const AREA_CIRCLE_COLORS = { planted: '#009E73', selected: '#006B4F',
+  unplanted: '#E6E8EB', border: '#475569', center: '#263238', nominal: '#8A8F98' };
+function areaCircleGeometry(r, mode = 'half', displayWidthPx = 480) {
+  if (!r || !(r.radiusM > 0)) return null;
+  const scale = 480 / r.radiusM;
+  const pxPerUnit = (displayWidthPx > 0 ? displayWidthPx : 480) / 1000;
+  const ridgePx = r.ridgeWidthM * scale * pxPerUnit;
+  const rings = r.rows.map(x => {
+    const thicknessPx = x.lengthM * scale * pxPerUnit;
+    const midRadiusPx = (x.fromM + x.toM) / 2 * scale * pxPerUnit;
+    const arcPx = midRadiusPx * (mode === 'full' ? Math.PI / 2 : Math.PI / 2);
+    const labelPx = String(x.tower).length * 7.2 + 4;
+    return { tower: x.tower, fromM: x.fromM, toM: x.toM, lengthM: x.lengthM,
+      inner: x.fromM * scale, outer: x.toM * scale, thicknessPx,
+      labelVisible: thicknessPx >= 12 && arcPx >= labelPx,
+      plantedRangeM: x.plantedInput == null || !x.plantedRidges ? null
+        : [Math.max(x.fromM, Math.min(x.toM, x.plantedFromM)),
+           Math.max(x.fromM, Math.min(x.toM, x.plantedToM))],
+      row: x };
+  });
+  const furrowRadiiM = [];
+  for (const x of r.rows)
+    for (let d = x.fromM + r.ridgeWidthM; d < x.toM - 1e-9; d += r.ridgeWidthM)
+      furrowRadiiM.push(d);
+  return { mode: mode === 'full' ? 'full' : 'half', scale, center: [500, 500],
+    maxRadius: 480, rings, ridgePx, furrowsVisible: ridgePx >= 4,
+    furrowRadiiM: furrowRadiiM.slice(0, 300), furrowTotal: furrowRadiiM.length,
+    nominalRadiusUnits: r.nominal ? r.nominal.nominalRadiusM * scale : null };
+}
+function areaSectorPath(inner, outer, mode = 'half') {
+  const c = 500, f = v => +v.toFixed(3);
+  if (!(outer > 0)) return '';
+  if (mode === 'full') {
+    const circle = rad => 'M ' + f(c - rad) + ' ' + c + ' A ' + f(rad) + ' ' + f(rad) +
+      ' 0 1 0 ' + f(c + rad) + ' ' + c + ' A ' + f(rad) + ' ' + f(rad) +
+      ' 0 1 0 ' + f(c - rad) + ' ' + c + ' Z';
+    return inner > 0 ? circle(outer) + ' ' + circle(inner) : circle(outer);
+  }
+  /* نصف دائرة: قوس 180° فوق خط القطر */
+  if (!(inner > 0))
+    return 'M ' + f(c - outer) + ' ' + c + ' A ' + f(outer) + ' ' + f(outer) +
+      ' 0 0 1 ' + f(c + outer) + ' ' + c + ' Z';
+  return 'M ' + f(c - outer) + ' ' + c + ' A ' + f(outer) + ' ' + f(outer) +
+    ' 0 0 1 ' + f(c + outer) + ' ' + c + ' L ' + f(c + inner) + ' ' + c +
+    ' A ' + f(inner) + ' ' + f(inner) + ' 0 0 0 ' + f(c - inner) + ' ' + c + ' Z';
+}
+
 /* حفظ الإعدادات ومشاركة رابط بالبيانات: حالة أرقام واختيارات بس،
    وتتنقى بقوائم بيضاء قبل ما تدخل أي خانة أو قالب. */
 const AREA_RESULT_IDS = ['radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff','totalRidgesExact','totalRidges','halfFeddan','halfHa','fullFeddan','fullHa','radius',
   'nominalRadius','radiusDiff','areaDiff','plantedRidges','plantedArea','remainingRidges',
-  'remainingArea','sliceChart','towerTable','plantedTable','towerDetail'];
+  'remainingArea','sliceChart','circleChart','towerTable','plantedTable','towerDetail'];
 const AREA_CIRCLE_MODES = ['half','full','both','custom'];
 const AREA_DEFAULTS = { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
   plantedSide: 'center', circleMode: 'custom', lengths: ['56','54','54','54','54','54'], planted: [],
-  resultsVersion: 2,
-  results: ['radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff','totalRidgesExact','totalRidges','towerTable','plantedTable'] };
+  resultsVersion: 3,
+  results: ['circleChart','radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff','totalRidgesExact','totalRidges','towerTable','plantedTable'] };
 function sanitizeAreaState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const numStr = v => {
@@ -104,14 +161,15 @@ function sanitizeAreaState(raw) {
   const tc = Math.round(+raw.towerCount);
   const results = Array.isArray(raw.results)
     ? raw.results.filter(x => AREA_RESULT_IDS.includes(x)) : AREA_DEFAULTS.results.slice();
-  if (raw.resultsVersion !== 2 && !results.includes('plantedTable')) results.push('plantedTable');
+  if (raw.resultsVersion !== 2 && raw.resultsVersion !== 3 && !results.includes('plantedTable')) results.push('plantedTable');
+  if (raw.resultsVersion !== 3 && !results.includes('circleChart')) results.unshift('circleChart');
   return { towerCount: isFinite(tc) ? Math.min(20, Math.max(1, tc)) : 6,
     ridgeWidth: numStr(raw.ridgeWidth), feddanM2: numStr(raw.feddanM2),
     nominalFeddan: numStr(raw.nominalFeddan),
     plantedSide: raw.plantedSide === 'tip' ? 'tip' : 'center',
     circleMode: AREA_CIRCLE_MODES.includes(raw.circleMode) ? raw.circleMode : 'custom',
     lengths: arr20(raw.lengths), planted: arr20(raw.planted),
-    resultsVersion: 2, results };
+    resultsVersion: 3, results };
 }
 function areaStateToHash(state) {
   return '#a=' + btoa(JSON.stringify(sanitizeAreaState(state)))
@@ -263,6 +321,217 @@ if (typeof document !== 'undefined') {
     }
     return n;
   }
+  /* الرسم الدائري: تُبنى عناصره مرة واحدة، وكل تحديث لحظي يغيّر
+     خصائص SVG المتأثرة فقط (d/fill/stroke/المواضع/الإخفاء) بلا إعادة بناء. */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  let circleEls = null, circleSelected = 1, circleLast = null;
+  function buildAreaCircle() {
+    const svg = $('areaCircleSvg'); if (!svg || circleEls) return;
+    const mk = (tag, parent, attrs) => {
+      const e = document.createElementNS(SVGNS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      parent.appendChild(e); return e;
+    };
+    const rings = [], planted = [], hatch = [], labels = [], furrows = [], altRows = [];
+    for (let i = 0; i < 20; i++) {
+      const ringEl = mk('path', $('areaCircleRings'), { 'class': 'area-ring', 'data-tower': i + 1,
+        fill: AREA_CIRCLE_COLORS.unplanted, stroke: AREA_CIRCLE_COLORS.border,
+        'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', tabindex: -1,
+        role: 'button', 'fill-rule': 'evenodd' });
+      ringEl.dataset.tower = i + 1; rings.push(ringEl);
+      planted.push(mk('path', $('areaCirclePlanted'), { 'class': 'area-ring-planted',
+        fill: AREA_CIRCLE_COLORS.planted, stroke: 'none', 'fill-rule': 'evenodd',
+        'pointer-events': 'none' }));
+      hatch.push(mk('path', $('areaCirclePlanted'), { 'class': 'area-ring-hatch',
+        fill: 'url(#areaPlantedHatch)', stroke: 'none', 'fill-rule': 'evenodd',
+        'pointer-events': 'none' }));
+      const label = mk('text', $('areaCircleLabels'), { 'class': 'area-ring-label',
+        'text-anchor': 'middle', 'dominant-baseline': 'middle', dir: 'ltr' });
+      label.textContent = i + 1; labels.push(label);
+      const tr = document.createElement('tr'), cells = [];
+      for (let c = 0; c < 9; c++) { const td = document.createElement('td'); tr.appendChild(td); cells.push(td); }
+      $('areaCircleAltBody').appendChild(tr); altRows.push({ tr, cells });
+    }
+    for (let i = 0; i < 300; i++)
+      furrows.push(mk('path', $('areaCircleFurrows'), { 'class': 'area-furrow-line',
+        fill: 'none', stroke: AREA_CIRCLE_COLORS.border, 'stroke-width': 1,
+        'vector-effect': 'non-scaling-stroke', 'pointer-events': 'none' }));
+    circleEls = { svg, rings, planted, hatch, labels, furrows, altRows };
+    const select = (tower, focus) => {
+      circleSelected = tower;
+      if (circleLast) updateAreaCircle(circleLast.r, circleLast.error);
+      if (focus && circleEls.rings[tower - 1]) circleEls.rings[tower - 1].focus();
+    };
+    svg.addEventListener('click', e => {
+      const t = e.target && e.target.dataset ? +e.target.dataset.tower : 0;
+      if (t) select(t, false);
+    });
+    svg.addEventListener('keydown', e => {
+      const t = e.target && e.target.dataset ? +e.target.dataset.tower : 0;
+      if (!t || !circleLast || !circleLast.r) return;
+      const n = circleLast.r.rows.length;
+      if (e.key === 'ArrowUp') { e.preventDefault(); select(Math.min(n, t + 1), true); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); select(Math.max(1, t - 1), true); }
+      else if (e.key === 'Home') { e.preventDefault(); select(1, true); }
+      else if (e.key === 'End') { e.preventDefault(); select(n, true); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(t, false); }
+      else if (e.key === 'Escape') { e.preventDefault(); circleSelected = 0;
+        updateAreaCircle(circleLast.r, circleLast.error); }
+    });
+    const nominalToggle = $('areaNominalCompare');
+    if (nominalToggle) nominalToggle.addEventListener('change', () => {
+      if (circleLast) updateAreaCircle(circleLast.r, circleLast.error);
+    });
+    window.addEventListener('resize', () => {
+      if (circleLast) updateAreaCircle(circleLast.r, circleLast.error);
+    });
+  }
+  function circleModeNow(chosen) {
+    const mode = $('areaCircleMode') ? $('areaCircleMode').value : 'custom';
+    /* العجلة الكاملة صراحة فقط؛ «الاتنين» و«حسب العلامات» يرسمان نصف الدائرة
+       الفعلية لجانب واحد حتى لا يوحي التظليل بزراعة الجانبين. */
+    return mode === 'full' ? 'full' : 'half';
+  }
+  function updateAreaCircle(r, error) {
+    buildAreaCircle();
+    const section = $('areaCircleChart'); if (!section || !circleEls) return;
+    const chosen = [...document.querySelectorAll('[data-area-result]:checked')]
+      .map(cb => cb.dataset.areaResult);
+    section.hidden = !chosen.includes('circleChart');
+    circleLast = { r: r || null, error: error || '' };
+    const mode = circleModeNow(chosen);
+    const displayW = circleEls.svg.clientWidth || 480;
+    const g = areaCircleGeometry(r, mode, displayW);
+    const sideAr = r && r.plantedSide === 'tip' ? 'ناحية الطرف' : 'ناحية السنتر';
+    const msg = $('areaCircleMessage');
+    if (!g) {
+      circleEls.rings.forEach((e, i) => { e.setAttribute('hidden', ''); e.setAttribute('tabindex', -1);
+        circleEls.planted[i].setAttribute('hidden', ''); circleEls.hatch[i].setAttribute('hidden', '');
+        circleEls.labels[i].setAttribute('hidden', ''); circleEls.altRows[i].tr.hidden = true; });
+      circleEls.furrows.forEach(e => e.setAttribute('hidden', ''));
+      $('areaCircleNominal').setAttribute('hidden', '');
+      $('areaCircleDiameter').toggleAttribute('hidden', mode === 'full');
+      $('areaCircleSelectedArrow').setAttribute('hidden', '');
+      if (msg) msg.textContent = error
+        ? 'الرسم متوقف: ' + error
+        : 'ادخل طول برج واحد على الأقل عشان يظهر الرسم الدائري.';
+      ['areaCardTower','areaCardRange','areaCardLength','areaCardRidges','areaCardPlanted',
+       'areaCardRemaining','areaCardArea','areaCardPlantedArea','areaCardSide']
+        .forEach(id => { $(id).textContent = '—'; });
+      $('areaCircleCardTitle').textContent = 'بيانات البرج المحدد';
+      return;
+    }
+    if (circleSelected > g.rings.length) circleSelected = g.rings.length;
+    const fontUnits = 12 * 1000 / displayW;
+    g.rings.forEach((ring, i) => {
+      const x = ring.row, base = circleEls.rings[i], sel = ring.tower === circleSelected;
+      base.removeAttribute('hidden');
+      base.setAttribute('d', areaSectorPath(ring.inner, ring.outer, mode));
+      base.setAttribute('fill', AREA_CIRCLE_COLORS.unplanted);
+      base.setAttribute('stroke', sel ? AREA_CIRCLE_COLORS.selected : AREA_CIRCLE_COLORS.border);
+      base.setAttribute('stroke-width', sel ? 3 : 2);
+      base.setAttribute('tabindex', sel || (!circleSelected && i === 0) ? 0 : -1);
+      base.setAttribute('aria-pressed', String(sel));
+      base.setAttribute('aria-label', 'برج ' + x.tower + ': من ' + x.fromM.toFixed(2) +
+        ' إلى ' + x.toM.toFixed(2) + ' متر، طوله ' + x.lengthM.toFixed(2) +
+        ' متر، إجمالي الجرر ' + x.ridges + '، المزروعة ' +
+        (x.plantedInput == null ? 'لا شيء (فارغ)' : x.plantedInput) +
+        '، المتبقية ' + x.remainingRidges + '، مساحة البرج ' +
+        x.areaFeddan.toFixed(3) + ' فدان، الزراعة ' + sideAr);
+      const pr = ring.plantedRangeM;
+      const pd = pr ? areaSectorPath(pr[0] * g.scale, pr[1] * g.scale, mode) : '';
+      [circleEls.planted[i], circleEls.hatch[i]].forEach(e => {
+        if (pd) { e.removeAttribute('hidden'); e.setAttribute('d', pd); }
+        else e.setAttribute('hidden', '');
+      });
+      const label = circleEls.labels[i], ang = -Math.PI / 4,
+        mid = (ring.inner + ring.outer) / 2;
+      label.textContent = ring.tower;
+      label.setAttribute('x', (500 + mid * Math.cos(ang)).toFixed(2));
+      label.setAttribute('y', (500 + mid * Math.sin(ang)).toFixed(2));
+      label.setAttribute('font-size', fontUnits.toFixed(2));
+      label.toggleAttribute('hidden', !ring.labelVisible);
+      const cells = circleEls.altRows[i].cells;
+      circleEls.altRows[i].tr.hidden = false;
+      [x.tower, x.fromM.toFixed(2), x.toM.toFixed(2), x.lengthM.toFixed(2), x.ridges,
+       x.plantedInput == null ? 'فارغ' : x.plantedInput, x.remainingRidges,
+       x.areaFeddan.toFixed(3), sideAr].forEach((v, c) => { cells[c].textContent = v; });
+    });
+    for (let i = g.rings.length; i < 20; i++) {
+      circleEls.rings[i].setAttribute('hidden', '');
+      circleEls.rings[i].setAttribute('tabindex', -1);
+      circleEls.planted[i].setAttribute('hidden', '');
+      circleEls.hatch[i].setAttribute('hidden', '');
+      circleEls.labels[i].setAttribute('hidden', '');
+      circleEls.altRows[i].tr.hidden = true;
+    }
+    circleEls.furrows.forEach((e, i) => {
+      if (g.furrowsVisible && i < g.furrowRadiiM.length) {
+        const rad = g.furrowRadiiM[i] * g.scale;
+        e.removeAttribute('hidden');
+        e.setAttribute('d', mode === 'full'
+          ? areaSectorPath(rad, rad, 'full')
+          : 'M ' + (500 - rad).toFixed(2) + ' 500 A ' + rad.toFixed(2) + ' ' +
+            rad.toFixed(2) + ' 0 0 1 ' + (500 + rad).toFixed(2) + ' 500');
+      } else e.setAttribute('hidden', '');
+    });
+    $('areaCircleDiameter').toggleAttribute('hidden', mode === 'full');
+    /* مقارنة اسمية: ديسكتوب فقط ومقفولة افتراضيًا */
+    const desktop = !window.matchMedia || matchMedia('(min-width: 900px)').matches;
+    const compare = $('areaNominalCompare');
+    const showNominal = desktop && compare && compare.checked && g.nominalRadiusUnits != null;
+    const nominalEl = $('areaCircleNominal');
+    if (showNominal) {
+      const rad = g.nominalRadiusUnits;
+      nominalEl.removeAttribute('hidden');
+      nominalEl.setAttribute('d', mode === 'full' ? areaSectorPath(rad, rad, 'full')
+        : 'M ' + (500 - rad).toFixed(2) + ' 500 A ' + rad.toFixed(2) + ' ' + rad.toFixed(2) +
+          ' 0 0 1 ' + (500 + rad).toFixed(2) + ' 500 L ' + (500 - rad).toFixed(2) + ' 500');
+    } else nominalEl.setAttribute('hidden', '');
+    $('areaNominalLegend').hidden = !showNominal;
+    const nominalNote = $('areaNominalNote');
+    if (nominalNote) nominalNote.textContent = !desktop
+      ? 'المقارنة بالمساحة الاسمية متاحة على الديسكتوب فقط.'
+      : g.nominalRadiusUnits == null ? 'ادخل مساحة اسمية عشان تظهر المقارنة.'
+      : showNominal && g.nominalRadiusUnits > 480
+        ? 'نصف القطر المكافئ للاسمية أكبر من الفعلي، فالدائرة المتقطعة خارج حدود الرسم.'
+        : showNominal ? 'الدائرة المتقطعة: نصف القطر المكافئ للمساحة الاسمية ' +
+            r.nominal.nominalRadiusM.toFixed(2) + ' م مقابل الفعلي ' + r.radiusM.toFixed(2) + ' م.'
+        : '';
+    /* سهم عام ثابت عند السنتر + سهم على الحلقة المحددة بس */
+    const dir = r.plantedSide === 'tip' ? -1 : 1, ang = -3 * Math.PI / 4;
+    const pt = rad => [500 + rad * Math.cos(ang), 500 + rad * Math.sin(ang)];
+    const general = $('areaCircleGeneralArrow');
+    const [gx1, gy1] = pt(dir > 0 ? 22 : 72), [gx2, gy2] = pt(dir > 0 ? 72 : 22);
+    general.setAttribute('x1', gx1.toFixed(2)); general.setAttribute('y1', gy1.toFixed(2));
+    general.setAttribute('x2', gx2.toFixed(2)); general.setAttribute('y2', gy2.toFixed(2));
+    $('areaDirectionOut').classList.toggle('active', dir > 0);
+    $('areaDirectionIn').classList.toggle('active', dir < 0);
+    const selRing = g.rings[circleSelected - 1], selArrow = $('areaCircleSelectedArrow');
+    if (selRing) {
+      const a = dir > 0 ? selRing.inner + 4 : selRing.outer - 4;
+      const b = dir > 0 ? selRing.outer - 4 : selRing.inner + 4;
+      const [x1, y1] = pt(Math.max(0, a)), [x2, y2] = pt(Math.max(0, b));
+      selArrow.removeAttribute('hidden');
+      selArrow.setAttribute('x1', x1.toFixed(2)); selArrow.setAttribute('y1', y1.toFixed(2));
+      selArrow.setAttribute('x2', x2.toFixed(2)); selArrow.setAttribute('y2', y2.toFixed(2));
+    } else selArrow.setAttribute('hidden', '');
+    if (msg) msg.textContent = (mode === 'full' ? 'عجلة كاملة 360°' : 'نصف دائرة 180°') +
+      ' · نصف القطر الفعلي ' + r.radiusM.toFixed(2) + ' م · الزراعة ' + sideAr +
+      (g.furrowsVisible ? ' · خطوط الجرر ظاهرة (' + g.furrowRadiiM.length + ' خطًا)' : '');
+    const x = selRing ? selRing.row : null;
+    $('areaCircleCardTitle').textContent = x ? 'بيانات برج ' + x.tower : 'بيانات البرج المحدد';
+    $('areaCardTower').textContent = x ? x.tower : '—';
+    $('areaCardRange').textContent = x ? x.fromM.toFixed(2) + '–' + x.toM.toFixed(2) : '—';
+    $('areaCardLength').textContent = x ? x.lengthM.toFixed(2) : '—';
+    $('areaCardRidges').textContent = x ? x.ridges : '—';
+    $('areaCardPlanted').textContent = x ? (x.plantedInput == null ? 'فارغ = ماتزرعش' : x.plantedInput) : '—';
+    $('areaCardRemaining').textContent = x ? x.remainingRidges : '—';
+    $('areaCardArea').textContent = x ? x.areaFeddan.toFixed(3) + ' فدان (' + x.areaHa.toFixed(3) + ' هكتار)' : '—';
+    $('areaCardPlantedArea').textContent = x ? x.plantedFeddan.toFixed(3) + ' فدان (' + x.plantedHa.toFixed(3) + ' هكتار)' : '—';
+    $('areaCardSide').textContent = x ? sideAr : '—';
+  }
+
   function renderArea() {
     const box = $('areaResult'); if (!box) return;
     const warnings = [];
@@ -306,6 +575,16 @@ if (typeof document !== 'undefined') {
     fieldError('ridgeWidth', rwErr); fieldError('feddanM2', fdErr);
     fieldError('nominalFeddan', nomErr);
     [rwErr, fdErr, nomErr].forEach(e => { if (e) warnings.push(e); });
+    for (let i = 1; i <= nTowers; i++) {
+      const pv = rawPlanted[i], lv = rawLen[i];
+      if (pv !== '' && lv !== '' && isFinite(rw) && rw > 0 &&
+          Number.isInteger(+pv) && +pv * rw > +lv + 1e-9) {
+        const msg = 'الجرر المزروعة في برج ' + i + ' (' + pv + ' × ' + rw + ' = ' +
+          +(+pv * rw).toFixed(3) + ' م) أكبر من طول البرج (' + lv +
+          ' م) — قلل عدد الجرر المزروعة، والنتيجة غير معتمدة لحد ما تتصلح.';
+        fieldError('planted' + i, msg); warnings.push(msg);
+      }
+    }
     /* تأكيد بصري لكل قيمة جرر مزروعة اتسجلت، وخطأ محدد لو عدت جرر برجها */
     let ridgesByField = {};
     try {
@@ -322,7 +601,7 @@ if (typeof document !== 'undefined') {
         fieldError('planted' + i, msg); warnings.push(msg);
       }
       const recorded = pv !== '' && rawLen[i] && +rawLen[i] > 0 && +rawLen[i] <= AREA_MAX_TOWER_M &&
-        Number.isInteger(+pv) && +pv >= 0 && !over;
+        Number.isInteger(+pv) && +pv >= 0 && !over && !(isFinite(rw) && +pv * rw > +rawLen[i] + 1e-9);
       ok.hidden = !recorded;
       ok.textContent = recorded ? '✓ اتسجلت: ' + pv + ' جرّة مزروعة في برج ' + i +
         (ridgesByField[i] != null ? ' من ' + ridgesByField[i] : '') : '';
@@ -496,6 +775,7 @@ if (typeof document !== 'undefined') {
         'عدد الجرر المزروعة: ' + r.plantedRidges + ' — مساحة المزروعة: ' + r.plantedFeddan.toFixed(3) + ' فدان',
         'عدد الجرر المتبقية: ' + r.remainingRidges + ' — مساحة المتبقية: ' + r.remainingFeddan.toFixed(3) + ' فدان'
       ].concat(warnings.length ? ['تنبيهات: ' + warnings.join(' · ')] : []).join('\n'));
+      updateAreaCircle(r, '');
       box.innerHTML = '<h2>النتيجة</h2>' +
         (cards ? '<div class="cards">' + cards + '</div>' : '') + sliceChart + towerTable + plantedTable + detailTable;
     } catch (e) {
@@ -518,6 +798,7 @@ if (typeof document !== 'undefined') {
         } else { top.innerHTML = ''; top.hidden = true; }
       }
       if (window.SaylShare) SaylShare.clearResults();
+      updateAreaCircle(null, e.message);
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
@@ -580,6 +861,7 @@ if (typeof document !== 'undefined') {
         el.closest('.field').appendChild(ok);
       }
     }
+    buildAreaCircle();
     /* رابط بالبيانات أولًا، ثم المحفوظ على الجهاز، ثم الافتراضي */
     const fromLink = areaStateFromHash(location.hash);
     let restored = false;
@@ -715,4 +997,5 @@ if (typeof document !== 'undefined') {
 }
 if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2, AREA_MAX_TOWER_M, sanitizeAreaState,
   areaStateToHash, areaStateFromHash, AREA_DEFAULTS, AREA_EXAMPLES, parseAreaLengthsText,
-  areaExportRows, areaCsvText, areaExcelText, areaToSheetState, areaToSheetHash };
+  areaExportRows, areaCsvText, areaExcelText, areaToSheetState, areaToSheetHash,
+  AREA_CIRCLE_COLORS, areaCircleGeometry, areaSectorPath };
