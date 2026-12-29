@@ -1,7 +1,23 @@
 'use strict';
 /* حاسبة سرعة البيفوت — أداة مستقلة تمامًا عن تصميم الشيت.
    نقطة معروفة واحدة: نسبة سرعة وزمن الدورة عندها، والزمن عكسي مع النسبة.
-   اختياري: تصرف البير لكمية مياه الدورة، وساعة البدء لساعة الانتهاء. */
+   اختياري: تصرف البير لكمية مياه الدورة، وساعة البدء لساعة الانتهاء.
+   الوحدتان: م³/ساعة وGPM للإدخال، وم³ وجالون (أمريكي) لكمية الدورة. */
+const GALLON_LITERS = 3.785411784; // جالون أمريكي
+const GPM_TO_M3H = GALLON_LITERS * 60 / 1000; // 0.22712470752
+const M3_TO_GALLONS = 1000 / GALLON_LITERS; // 264.172052...
+function flowToM3h(value, unit) {
+  if (unit === 'm3h') return value;
+  if (unit === 'gpm') return value * GPM_TO_M3H;
+  throw new Error('وحدة التصرف م³/ساعة أو GPM');
+}
+function m3hToFlow(value, unit) {
+  if (unit === 'm3h') return value;
+  if (unit === 'gpm') return value / GPM_TO_M3H;
+  throw new Error('وحدة التصرف م³/ساعة أو GPM');
+}
+function m3ToGallons(m3) { return m3 * M3_TO_GALLONS; }
+function gallonsToM3(gal) { return gal / M3_TO_GALLONS; }
 function parseStartTime(v) {
   if (v == null || v === '') return null;
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v).trim());
@@ -15,7 +31,8 @@ function clockText(totalMinutes) {
   const mm = String(mins % 60).padStart(2, '0');
   return { clock: hh + ':' + mm, dayOffset: day + Math.floor(mins / 1440) };
 }
-function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, startTime = null }) {
+function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, flow = null, flowUnit = 'm3h', startTime = null }) {
+  if (flow != null) flowM3h = flowToM3h(flow, flowUnit);
   if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
   if (!(knownHours > 0)) throw new Error('زمن الدورة المعروف أكبر من صفر');
   if (customPct != null && !(customPct > 0 && customPct <= 100))
@@ -33,15 +50,16 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, st
     return {
       pct: p, revHours,
       waterM3: flowM3h == null ? null : flowM3h * revHours,
+      waterGal: flowM3h == null ? null : m3ToGallons(flowM3h * revHours),
       endClock: end ? end.clock : null,
       endDayOffset: end ? end.dayOffset : null,
       custom: customPct != null && p === customPct,
       known: p === knownPct
     };
   });
-  return { knownPct, knownHours, flowM3h, startTime: startMin == null ? null : startTime, rows,
+  return { knownPct, knownHours, flowM3h, flowUnit, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
     basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
-      (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة') +
+      (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة' + (flowUnit === 'gpm' ? ' (1 GPM = 0.227125 م³/ساعة، والكمية بالجالون)' : ' (الكمية بالمتر المكعب)')) +
       (startMin == null ? '' : '؛ ساعة الانتهاء = ساعة البدء + زمن الدورة') };
 }
 if (typeof document !== 'undefined') {
@@ -51,6 +69,19 @@ if (typeof document !== 'undefined') {
     const e = $('err-' + id), el = $(id);
     if (e) { e.textContent = msg || ''; e.hidden = !msg; }
     if (el) el.classList.toggle('bad', !!msg);
+  }
+  let flowUnit = 'm3h';
+  function setFlowUnit(unit) {
+    if (unit === flowUnit) return;
+    const el = $('speedFlow'), v = el && el.value.trim() !== '' ? +el.value : null;
+    if (v != null && isFinite(v)) el.value = String(Math.round(m3hToFlow(flowToM3h(v, flowUnit), unit) * 10000) / 10000);
+    flowUnit = unit;
+    const m = unit === 'm3h';
+    if ($('speedFlowLabel')) $('speedFlowLabel').textContent = m ? 'تصرف البير (م³/ساعة، اختياري)' : 'تصرف البير (GPM، اختياري)';
+    if (el) el.placeholder = m ? 'مثال: 227' : 'مثال: 1000';
+    if ($('speedFlowUnitM3h')) { $('speedFlowUnitM3h').classList.toggle('on', m); $('speedFlowUnitM3h').setAttribute('aria-pressed', String(m)); }
+    if ($('speedFlowUnitGpm')) { $('speedFlowUnitGpm').classList.toggle('on', !m); $('speedFlowUnitGpm').setAttribute('aria-pressed', String(!m)); }
+    renderSpeed();
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
@@ -64,14 +95,15 @@ if (typeof document !== 'undefined') {
     fieldError('speedFlow', flow == null || flow > 0 ? '' : 'تصرف البير أكبر من صفر.');
     fieldError('speedStart', '');
     try {
-      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flowM3h: flow, startTime: start });
+      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start });
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
+      const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
       box.innerHTML = '<table><thead><tr><th>نسبة السرعة %</th><th>زمن الدورة (ساعة)</th>' +
-        (flow == null ? '' : '<th>كمية مياه الدورة (م³)</th>') +
+        (flow == null ? '' : '<th>كمية مياه الدورة (' + waterUnit + ')</th>') +
         (start == null ? '' : '<th>ساعة الانتهاء</th>') +
         '</tr></thead><tbody>' +
         st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}><td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td><td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td>` +
-          (flow == null ? '' : `<td data-label="كمية مياه الدورة (م³)">${num(r.waterM3, 1)}</td>`) +
+          (flow == null ? '' : `<td data-label="كمية مياه الدورة (${waterUnit})">${num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>`) +
           (start == null ? '' : `<td data-label="ساعة الانتهاء"><bdi dir="ltr" class="num">${r.endClock}</bdi> (${dayLabel(r.endDayOffset)})</td>`) +
           '</tr>').join('') +
         '</tbody></table><p class="note">' + st.basis + '.</p>';
@@ -84,7 +116,9 @@ if (typeof document !== 'undefined') {
     ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart'].forEach(id => {
       const el = $(id); if (el) el.addEventListener('input', renderSpeed);
     });
+    if ($('speedFlowUnitM3h')) $('speedFlowUnitM3h').addEventListener('click', () => setFlowUnit('m3h'));
+    if ($('speedFlowUnitGpm')) $('speedFlowUnitGpm').addEventListener('click', () => setFlowUnit('gpm'));
     renderSpeed();
   });
 }
-if (typeof module !== 'undefined') module.exports = { speedTable };
+if (typeof module !== 'undefined') module.exports = { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, GPM_TO_M3H, M3_TO_GALLONS };
