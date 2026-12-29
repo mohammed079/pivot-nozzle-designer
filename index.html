@@ -131,15 +131,16 @@
       <button type="button" id="windFetch" class="ghost">اجلب متوسط الرياح واقترح</button></div>
     <div class="field field-wide"><label for="windMap">أو دبوس على الخريطة</label>
       <div class="wind-map" id="windMapBox">
-        <iframe id="windMap" title="خريطة OpenStreetMap لوضع دبوس المكان" src="https://www.openstreetmap.org/export/embed.html?bbox=30.00000%2C16.00000%2C54.00000%2C34.00000&amp;layer=mapnik"></iframe>
+        <iframe id="windMap" style="pointer-events:none" title="خريطة OpenStreetMap لوضع دبوس المكان" src="https://www.openstreetmap.org/export/embed.html?bbox=30.00000%2C16.00000%2C54.00000%2C34.00000&amp;layer=mapnik"></iframe>
         <span id="windPinMark" class="wind-pin-mark" hidden aria-hidden="true">📍</span>
-        <button type="button" id="windMapPin" class="wind-map-pin" aria-label="اضغط على الخريطة لوضع الدبوس وجلب متوسط الرياح"></button>
+        <button type="button" id="windMapPin" class="wind-map-pin" style="position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:crosshair;z-index:3" aria-label="اضغط على الخريطة لوضع الدبوس وجلب متوسط الرياح"></button>
       </div>
       <div class="wind-map-tools">
         <button type="button" id="windZoomIn" class="ghost">تكبير +</button>
         <button type="button" id="windZoomOut" class="ghost">تصغير −</button>
         <span id="windCoords" aria-live="polite">الخريطة ظاهرة — اضغط عليها لوضع الدبوس، وستظهر إحداثياته هنا.</span>
       </div>
+      <p class="note" id="windResult" aria-live="polite"></p>
       <small>الخريطة والدبوس من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> ‏(© OpenStreetMap contributors)؛ إحداثيات الدبوس يُجلب عليها متوسط الرياح من Open-Meteo (ERA5).</small></div>
     <div class="field"><label for="windFetchPeriodType">فترة جلب الرياح</label>
       <select id="windFetchPeriodType"><option value="annual" selected>متوسط سنوي (السنة الميلادية السابقة كاملة)</option><option value="seasonal">متوسط موسمي (شهور تختارها)</option></select>
@@ -162,7 +163,6 @@
       <small>سنة المتوسط السنوي أو أشهر الموسم وسنته.</small></div>
   </div>
   <input id="windLat" type="hidden"><input id="windLon" type="hidden">
-  <p class="note" id="windResult" aria-live="polite"></p>
 
   <h2><span class="step">4</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>
   <div class="grid">

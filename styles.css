@@ -183,8 +183,8 @@ details.assumptions summary h2{display:inline}
 .stale-badge{border-inline-start:8px solid var(--copper);background:#FFFDF6;color:var(--copper);padding:8px 12px;font-weight:700}
 @media print{.stale{opacity:1}.stale-badge{display:none}}
 .wind-map{position:relative;height:280px;border:1.5px solid var(--line);background:var(--paper)}
-.wind-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.wind-map-pin{position:absolute;inset:0 0 26px 0;width:100%;height:calc(100% - 26px);background:transparent;border:0;cursor:crosshair;padding:0}
+.wind-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.wind-map-pin{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:crosshair;padding:0;z-index:3}
 .wind-map-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
 @media print{.wind-map,.wind-map-tools{display:none}}
 /* إصلاحات Instinct: خريطة ظاهرة، جداول داخل الحاوية، بطاقات موبايل، طباعة عرضية للشيت */
