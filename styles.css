@@ -244,7 +244,7 @@ details.more-details .cards{margin-top:12px}
 @media print{
   body.sheet-page main>*:not(#neoPrint){display:none!important}
   body.sheet-page .print-head{display:none!important}
-  .neo-print{display:block}
+  .neo-print{display:block;page:neo}
   /* التذييل الثابت كان يقص آخر المحتوى (تحذيرات الحراس) — الهيدر و@page يكفيان */
   body.sheet-page .print-foot{display:none!important}
   .neo-page{break-after:page;padding-top:1mm}
@@ -253,7 +253,6 @@ details.more-details .cards{margin-top:12px}
   .neo-brand{font-family:"Alexandria",Tahoma,sans-serif;font-size:20pt;font-weight:700;color:#146C7E}
   .neo-title{font-size:13.5pt;font-weight:700}
   .neo-credit{margin-inline-start:auto;color:#B45A28;font-weight:700;font-size:10pt}
-  .neo-date{color:#4C554E;font-size:10pt;margin:1mm 0}
   .neo-page h3{break-after:avoid;margin:4mm 0 2mm;font-size:12pt}
   table.neo-kv,table.neo-table{min-width:0;width:100%;font-size:9.5pt;line-height:1.35}
   table.neo-kv th,table.neo-kv td,table.neo-table th,table.neo-table td{padding:2.5px 5px}
@@ -323,7 +322,6 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
   body.sheet-page.print-partial [data-view][hidden]{display:none!important}
   body.sheet-page.print-partial .inputs,body.sheet-page.print-partial .assumptions-link{display:none!important}
   
-  .neo-version{color:#4C554E;font-size:10pt;font-weight:700}
   td.neo-tick{font-size:14pt;text-align:center}
 }
 .result-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}

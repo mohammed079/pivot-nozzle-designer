@@ -278,6 +278,8 @@ function validateInputs(v) {
   if (v.shapePct != null && v.shapePct !== '') num('shapePct', 'تشكيل التوزيع', 0, 30);
   if (v.regulatorSetPsi != null && v.regulatorSetPsi !== '') num('regulatorSetPsi', 'ضبط المنظم', 0, null, true);
   if (v.revHours100 != null && v.revHours100 !== '') num('revHours100', 'زمن اللفة عند 100%', 0, null, true);
+  if (v.sectorAngleDeg != null && v.sectorAngleDeg !== '') num('sectorAngleDeg', 'زاوية دوران الجهاز', 0, 360, true);
+  if (v.pcAngleDeg != null && v.pcAngleDeg !== '') num('pcAngleDeg', 'زاوية جزئي الدائرة', 0, 360, true);
   if (!e.endP && !e.dropM && v.endBasis === 'nozzle' && +v.endP - +v.dropM * PSI_PER_M <= 0)
     e.endP = 'ضغط نهاية الأنبوب سالب بعد خصم عمود الدروب، فارفع ضغط النهاية أو قصّر الدروب.';
   return e;
@@ -285,9 +287,12 @@ function validateInputs(v) {
 function design(input) {
   const { Q, spans, endP = 15, endBasis = 'pipe', dropM = 1.8, C = 150, IDmm = 150,
     systemId = 'senninger_up3', familyId = null, minSize = 5, shapePct = 0,
-    marks = {}, regulatorSetPsi = null, baseP = null } = input;
+    marks = {}, regulatorSetPsi = null, baseP = null, sectorAngleDeg = 360, pcAngleDeg = 180 } = input;
   if (!['pipe', 'nozzle'].includes(endBasis)) throw new Error('end_pressure_basis required: pipe|nozzle');
   if (!(Q > 0) || !spans.length) throw new Error('تصرف وبحور لازمة');
+  if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
+  if (!(pcAngleDeg > 0 && pcAngleDeg <= 360)) throw new Error('زاوية جزئي الدائرة يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
+  const sectorFrac = sectorAngleDeg / 360, pcFrac = pcAngleDeg / 360;
   const sys = SYSTEMS[systemId]; if (!sys) throw new Error('نظام فوهة غير معروف: ' + systemId);
   const family = familyId ? FAMILIES_DATA.find(f => f.id === familyId) : null;
   if (family) assertSameSystem(family.system, systemId);
@@ -308,11 +313,12 @@ function design(input) {
   // تشكيل معلن: عامل خطي من (1−s) عند المركز إلى (1+s) عند الطرف، والمجموع ثابت بإعادة التطبيع
   const s = shapePct / 100;
   const shapeFactor = r.map(ri => 1 + s * (2 * ri / L - 1));
-  const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i]));
+  const markFactor = i => marks[i + 1] === 'pc' ? pcFrac : 1; /* جزئي الدائرة يروي قطاعه فقط، فتصرفه المطلوب بنسبة زاويته */
+  const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i] * markFactor(i)));
   const sw = w.reduce((a, c) => a + c, 0);
   const qReq = w.map(wi => Q * wi / sw);
   const qBase = (() => { // بلا تشكيل، لعرض الأثر عدديًا
-    const wb = r.map((ri, i) => isPlug(i) ? 0 : bounds[i][1] ** 2 - bounds[i][0] ** 2);
+    const wb = r.map((ri, i) => isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * markFactor(i));
     const sb = wb.reduce((a, c) => a + c, 0); return wb.map(wi => Q * wi / sb);
   })();
 
@@ -341,7 +347,7 @@ function design(input) {
     return { i: i + 1, span: spanOf[i], r: ri, outletStep: sp[i],
       sprinklerSpacing: sprinklerSpacing[i], spacing: sprinklerSpacing[i],
       b0: bounds[i] ? bounds[i][0] : null, b1: bounds[i] ? bounds[i][1] : null, mark,
-      qReq: qReq[i], qNoShape: qBase[i], shapeFactor: shapeFactor[i], cumFric: cum[i],
+      qReq: qReq[i], qSide, qNoShape: qBase[i], sectorAngleDeg, pcAngleDeg: mark === 'pc' ? pcAngleDeg : null, shapeFactor: shapeFactor[i], cumFric: cum[i],
       pPipe, pNoz: pSize, pRegInlet: regSet != null ? pInlet : null,
       dropHeadPsi: dropM * PSI_PER_M,
       regOk: reg ? reg.ok : null,
@@ -358,8 +364,8 @@ function design(input) {
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
     const rounded = Math.max(minSize, Math.round(row.nCont));
-    row.nFull = (prevFull != null && row.qReq >= prevQ) ? Math.max(prevFull, rounded) : rounded;
-    prevFull = row.nFull; prevQ = row.qReq;
+    row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
+    prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
   // أمامي بالمقاسات الكاملة عند ضغط القاعدة
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, regulatorSetPsi: regSet });
@@ -431,12 +437,13 @@ function design(input) {
   if (purchase.blocked) warnings.push({ code: 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED',
     text: 'قائمة الشراء محجوبة: ' + purchaseBlockReasons.join('؛ ') +
       '؛ يلزم إثبات بنية البحر من الملف/الميدان قبل أي شراء' });
-  const areaM2 = Math.PI * L * L;
+  const areaM2 = Math.PI * L * L * sectorFrac; /* مساحة القطاع الفعلية لا الدائرة الكاملة */
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
     plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta,
     maxSprinklerSpacingM: geo.maxSprinklerSpacingM,
     L, fric, Pp, rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
+    sectorAngleDeg, pcAngleDeg, areaM2,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
     forward: fwd, forwardDiffPct: (fwd.Q - Q) / Q * 100,
@@ -491,6 +498,10 @@ function verifyInstallation(rows, installed) {
     note: 'طابِق رقم اللوحة مخرجًا بمخرج؛ CU وحده لا يكشف تبديل منتصف/طرف أو انعكاس الترتيب' };
 }
 function toCSV(result, meta) {
+  if (result.purchase && result.purchase.blocked) {
+    return ['# PURCHASE BLOCKED - قائمة الشراء محجوبة، لا مقاسات ولا أعداد للشراء',
+      '# ' + result.purchase.reasons.join('؛ ')].join('\n');
+  }
   const head = ['outlet','span','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','pipe_psi','regulator_inlet_pipe_plus_drop_head_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full'];
   const lines = [head.join(',')];
   result.rows.forEach(x => lines.push([x.i, x.span, x.r.toFixed(2), x.outletStep.toFixed(3),
@@ -520,20 +531,21 @@ function sizeColor(systemId, n) {
    معدل الإضافة = تصرف فعلي ÷ مساحة الحلقة (مم/ساعة) — متوسط عمق لا شدة لحظية. */
 function spanReport(result) {
   const { spans, rows } = result;
+  const sectorFrac = (result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg) / 360;
   let x0 = 0;
   return spans.map((span, si) => {
     const { len, cnt } = normalizeSpan(span);
     const meta = result.spanMeta ? result.spanMeta[si] : null;
     const x1 = x0 + len;
     const inSpan = rows.filter(r => r.span === si + 1);
-    const areaM2 = Math.PI * (x1 * x1 - x0 * x0);
+    const areaM2 = Math.PI * (x1 * x1 - x0 * x0) * sectorFrac;
     const qReq = inSpan.reduce((a, r) => a + r.qReq, 0);
     const qAct = inSpan.reduce((a, r) => a + r.qActual, 0);
     const rate = q => q * 0.227125 / areaM2 * 1000; // gpm→م³/ساعة ÷ م² ×1000 = مم/ساعة
     const sections = [0, 1, 2, 3, 4].map(k => {
       const a = x0 + len * k / 5, b = x0 + len * (k + 1) / 5;
       const secRows = inSpan.filter(r => r.r >= a && (k === 4 ? r.r <= b : r.r < b));
-      const secArea = Math.PI * (b * b - a * a);
+      const secArea = Math.PI * (b * b - a * a) * sectorFrac;
       const secQ = secRows.reduce((s, r) => s + r.qActual, 0);
       return secArea > 0 && secRows.some(r => r.mark !== 'plug') ? secQ * 0.227125 / secArea * 1000 : null;
     });
@@ -553,10 +565,11 @@ function spanReport(result) {
   });
 }
 /* جدول ماء وتوقيت نظري: زمن لفة 100% وموضع برج أخير افتراضان معلنان قابلان للتعديل. */
-function timingTable({ Q, L, revHours100 = 12, lastTowerR = null }) {
+function timingTable({ Q, L, revHours100 = 12, lastTowerR = null, sectorAngleDeg = 360 }) {
   if (!(Q > 0) || !(L > 0) || !(revHours100 > 0)) throw new Error('تصرف وطول وزمن لفة لازمة');
+  if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   const R = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
-  const areaM2 = Math.PI * L * L;
+  const areaM2 = Math.PI * L * L * sectorAngleDeg / 360;
   const flowM3h = Q * GPM_TO_M3H;
   const depth100 = flowM3h * revHours100 / areaM2 * 1000; // مم في لفة عند 100%
   const speed100 = 2 * Math.PI * R / (revHours100 * 60); // م/دقيقة برج أخير عند 100%
@@ -564,11 +577,14 @@ function timingTable({ Q, L, revHours100 = 12, lastTowerR = null }) {
   const rows = timers.map(t => ({ timerPct: t,
     depthMm: depth100 * 100 / t, revHours: revHours100 * 100 / t,
     lastTowerSpeedMMin: speed100 * t / 100 }));
-  const targets = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100].map(d => ({
-    depthMm: d, timerPct: depth100 * 100 / d,
-    revHours: revHours100 * d / depth100,
-    lastTowerSpeedMMin: speed100 * depth100 / d }));
-  return { areaHa: areaM2 / 10000, flowM3h, depth100Mm: depth100,
+  const targets = [5, 10, 15, 20, 25, 30, 40, 50, 75, 100].map(d => {
+    const timerPct = depth100 * 100 / d;
+    const possible = timerPct <= 100; /* مؤقت فوق 100% مستحيل تنفيذيًا */
+    return { depthMm: d, timerPct: possible ? timerPct : null, possible,
+      revHours: possible ? revHours100 * d / depth100 : null,
+      lastTowerSpeedMMin: possible ? speed100 * depth100 / d : null };
+  });
+  return { areaHa: areaM2 / 10000, areaM2, sectorAngleDeg, flowM3h, depth100Mm: depth100,
     depthPerDayMm: flowM3h * 24 / areaM2 * 1000, revHours100, lastTowerR: R,
     speed100MMin: speed100, rows, targets,
     basis: 'نظري: زمن لفة 100% وموضع البرج الأخير افتراضان معلنان؛ بلا انزلاق ولا فقد رياح/تبخر' };
@@ -943,7 +959,7 @@ function neoPrintHTML(result, opts = {}) {
   const flow = gpm => m ? n(gpm * GPM_TO_M3H, 1) + ' م³/ساعة' : n(gpm, 1) + ' GPM';
   const press = psi => m ? n(psi * PSI_TO_BAR) + ' بار' : n(psi) + ' psi';
   const sr = spanReport(result);
-  const tm = timingTable({ Q: result.Q, L: result.L,
+  const tm = timingTable({ Q: result.Q, L: result.L, sectorAngleDeg: result.sectorAngleDeg,
     revHours100: opts.revHours100 || 12, lastTowerR: opts.lastTowerR || null });
   const mat = materialsList(result, { systemId: opts.systemId,
     pipeHeightM: opts.pipeHeightM == null ? null : opts.pipeHeightM,
@@ -951,10 +967,20 @@ function neoPrintHTML(result, opts = {}) {
   const f = result.family;
   const famName = f ? esc(f.brand + ' ' + f.name) : 'عائلة غير محددة'; /* نوع الرشاش المستخدم فعليًا */
   const meta = reportMeta(opts.meta || {});
+  /* الإصدار والتاريخ شريط جارٍ في هامش الصفحة المسمّاة neo (@top-left):
+     يتكرر على كل صفحة فيزيائية بما فيها صفحات جداول المخارج وامتداد أي قسم،
+     لا في ترويسة كل قسم وحدها فتخلو صفحات الامتداد منه. القسم مخفي في
+     الطباعة الجزئية فلا يظهر شريطه عليها. */
+  const cssText = v => String(v == null ? '' : v).replace(/[<>"\\\n\r]/g, '');
+  const runningStyle = '<style class="neo-running-style">@page neo{size:A4;margin:14mm 10mm 16mm;' +
+    '@top-left{content:"سَيل — إصدار ' + cssText(opts.version == null ? 1 : opts.version) +
+    (opts.date ? ' — ' + cssText(opts.date) : '') +
+    '";font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:9.5pt;font-weight:700;color:#4C554E}' +
+    '@bottom-center{content:"صفحة " counter(page) " من " counter(pages);' +
+    'font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:9pt;color:#4C554E}' +
+    '@bottom-left{content:"سَيل";font-size:9pt;color:#4C554E}}</style>';
   const head = title => '<div class="neo-head"><span class="neo-brand">سَيل</span>' +
     '<span class="neo-title">' + title + '</span>' +
-    '<span class="neo-version">إصدار ' + esc(opts.version == null ? 1 : opts.version) +
-    (opts.date ? ' — ' + esc(opts.date) : '') + '</span>' +
     '<span class="neo-credit">إعداد: م. محمد أحمد نوح</span></div>';
   const kv = rows => '<table class="neo-kv"><tbody>' + rows.map(r =>
     '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
@@ -980,11 +1006,11 @@ function neoPrintHTML(result, opts = {}) {
   const sizes = Object.entries(result.counts).sort((a, b) => a[0] - b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
     (meta.length ? kv(meta.map(x => [x.label, esc(x.value)])) : '') +
-    (opts.date ? '<p class="neo-date">' + esc(opts.date) + '</p>' : '') +
     kv([
       ['عدد الأبراج (البحور)', n(result.spans.length, 0)],
       ['طول الجهاز', n(result.L, 1) + ' م'],
-      ['زاوية الدوران', 'دائرة كاملة ' + n(360, 0) + '° (افتراض معلن)'],
+      ['زاوية الدوران', n(result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg, 0) + '°' +
+        ((result.sectorAngleDeg == null || result.sectorAngleDeg === 360) ? ' (دائرة كاملة)' : ' (قطاع جزئي)')],
       ['المساحة المغطاة', n(tm.areaHa, 2) + ' هكتار'],
       ['ضغط قاعدة البيفوت اللازم', press(result.Pp)],
       ['ضغط نهاية الأنبوب الفعلي', press(result.forward.pipeEnd)],
@@ -1013,8 +1039,11 @@ function neoPrintHTML(result, opts = {}) {
         '</td><td>' + n(x.plugs, 0) + '</td><td>' + n(x.outletStepM) + '</td><td>' +
         n(x.sprinklerSpacingM) + '</td></tr>')) +
     '<h3>رسم البيفوت بالأطوال</h3><div class="neo-drawing">' + profileSVG(result) + '</div>' +
-    sizesTbl(sizes.map(([sz, c]) =>
-      [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]), 'عدد الفواني بالمقاس') +
+    (mat.purchaseBlocked
+      ? '<p class="neo-warn"><b>قائمة الشراء محجوبة</b> — لا جدول مقاسات ولا أعداد للشراء: ' +
+        esc(mat.purchaseBlockReasons.join('؛ ')) + '</p>'
+      : sizesTbl(sizes.map(([sz, c]) =>
+          [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]), 'عدد الفواني بالمقاس')) +
     '</section>';
   const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
     tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف التصرف %', 'فقد ضغط البحر', 'فقد تراكمي', 'ضغط أنبوب أول/آخر مخرج'],
@@ -1090,7 +1119,60 @@ function neoPrintHTML(result, opts = {}) {
   const blockedPage = '<section class="neo-page">' + head('ورق التركيب محجوب') +
     '<p class="neo-warn"><b>تحذير مانع: لا تُطبع جداول التركيب</b> حتى يزول المانع: ' +
     esc(blockers.map(w => w.text).join('؛ ')) + '</p></section>';
-  return page1 + page2 + page3 + page4 + page5 + (installBlocked ? blockedPage : page6);
+  const staleStamp = opts.stale ? '<section class="neo-page neo-stale"><p class="neo-warn"><b>قديم — غير محدث:</b> ' +
+    'المدخلات الحالية بها خطأ أو عُدّلت بعد هذا التصميم، فلا يُستخدم للشراء أو التركيب حتى إعادة الحساب بنجاح.</p></section>' : '';
+  return runningStyle + staleStamp + page1 + page2 + page3 + page4 + page5 +
+    (installBlocked ? blockedPage : page6);
+}
+
+
+/* تحقق حالة رابط/حفظ/استيراد قبل أي innerHTML: أنواع وأرقام وقوائم بيضاء فقط،
+   فلا تدخل قيم #d= الخبيثة في قالب HTML ولا تكسر الصفحة. */
+function sanitizeState(st) {
+  if (!st || typeof st !== 'object' || Array.isArray(st)) return {};
+  const out = {};
+  const str = (v, max = 500) => typeof v === 'string' ? v.slice(0, max)
+    : (typeof v === 'number' && isFinite(v) ? String(v) : null);
+  const numStr = v => {
+    if (v === '' || v == null) return '';
+    const x = Number(v); return isFinite(x) ? String(x) : null;
+  };
+  const textFields = ['metaProject','metaClient','metaFarm','metaLocation','metaDevice','metaCrop','metaNotes','placeName','windPeriodDate','marks','recipe','transferredFrom'];
+  textFields.forEach(id => { const v = str(st[id], id === 'recipe' ? 10000 : 500); if (v != null) out[id] = v; });
+  const numFields = ['Q','IDmm','C','dropM','endP','minSize','shape','regSet','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle'];
+  numFields.forEach(id => { const v = numStr(st[id]); if (v != null) out[id] = v; });
+  const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'],
+    system: Object.keys(SYSTEMS), windFetchPeriodType: ['annual','seasonal'],
+    windPeriodType: ['','annual','seasonal'] };
+  Object.entries(enums).forEach(([id, vals]) => { if (vals.includes(st[id])) out[id] = st[id]; });
+  ['windSeasonStart','windSeasonEnd'].forEach(id => {
+    const x = Number(st[id]); if (Number.isInteger(x) && x >= 1 && x <= 12) out[id] = String(x);
+  });
+  if (typeof st.family === 'string' && /^[a-z0-9_.-]+$/i.test(st.family)) out.family = st.family;
+  if (typeof st.autosys === 'boolean') out.autosys = st.autosys;
+  if (st.tech) out.tech = 1;
+  const ver = Number(st.version);
+  if (Number.isInteger(ver) && ver >= 1 && ver <= 100000) out.version = ver;
+  if (Array.isArray(st.views)) out.views = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
+  if (Array.isArray(st.results)) out.results = st.results.filter(x => RESULT_DEFS.some(d => d.id === x));
+  if (Array.isArray(st.spanBoxes)) {
+    out.spanBoxes = st.spanBoxes.slice(0, 30).map(b => {
+      if (!b || typeof b !== 'object') return null;
+      const len = Number(b.len), cnt = Number(b.cnt);
+      if (!isFinite(len) || len < 0 || len > 10000 || !Number.isInteger(cnt) || cnt < 0 || cnt > 1000) return null;
+      const plugs = Array.isArray(b.plugs) ? [...new Set(b.plugs.map(Number)
+        .filter(x => Number.isInteger(x) && x >= 1 && x <= Math.max(cnt, 1000)))].slice(0, 1000) : [];
+      const distances = Array.isArray(b.distances) ? b.distances.slice(0, 1000).map(Number)
+        .filter(x => isFinite(x) && x >= 0 && x <= 10000) : null;
+      const offset = b.offset === '' || b.offset == null ? '' : Number(b.offset);
+      return { len, cnt, plugs, unequal: !!b.unequal,
+        distances: distances && distances.length ? distances : null,
+        distAuto: !!b.distAuto, plugsOpen: !!b.plugsOpen,
+        offset: offset === '' || (isFinite(offset) && offset >= 0 && offset <= 10000) ? offset : '' };
+    }).filter(Boolean);
+    if (!out.spanBoxes.length) delete out.spanBoxes;
+  }
+  return out;
 }
 
 /* ===== واجهة المتصفح ===== */
@@ -1396,15 +1478,16 @@ if (typeof document !== 'undefined') {
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
     'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
-    'revH100', 'lastTowerR', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
+    'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked, views: selectedViews, results: selectedResults };
     FIELD_IDS.forEach(id => { if ($(id)) st[id] = $(id).value; });
     return st;
   }
-  function applyState(st) {
-    if (!st) return;
+  function applyState(rawState) {
+    const st = sanitizeState(rawState);
+    if (!Object.keys(st).length) return;
     if (Array.isArray(st.views) && st.views.length)
       selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
     if (Array.isArray(st.results)) selectedResults = st.results;
@@ -1476,7 +1559,7 @@ if (typeof document !== 'undefined') {
       document.querySelectorAll('[data-view]').forEach(p => { p.hidden = true; });
       /* الملخص السابق يبقى ظاهرًا موسومًا قديمًا، لا يختفي ولا يُقرأ كحالي */
       $('summary').hidden = !$('summary').innerHTML.trim();
-      markStale();
+      markStale(); stampPrintStale();
       if (focusFirst) {
         const firstId = Object.keys(errors)[0];
         const el = $(firstId) || $('spanBoxes');
@@ -1502,6 +1585,22 @@ if (typeof document !== 'undefined') {
       badge.className = 'stale-badge';
       badge.textContent = 'غير محدثة — عدّلت المدخلات، اضغط «احسب» لتحديث النتائج.';
       sum.prepend(badge);
+    }
+  }
+  function stampPrintStale() {
+    const neo = $('neoPrint');
+    if (neo && neo.innerHTML.trim() && !neo.querySelector('.neo-stale')) {
+      const stamp = document.createElement('section');
+      stamp.className = 'neo-page neo-stale';
+      stamp.innerHTML = '<p class="neo-warn"><b>قديم — غير محدث:</b> المدخلات الحالية بها خطأ أو عُدّلت بعد هذا التصميم، فلا يُستخدم للشراء أو التركيب حتى إعادة الحساب بنجاح.</p>';
+      neo.prepend(stamp);
+    }
+    const head = $('partialPrintHead');
+    if (head && !head.querySelector('.stale-print-stamp')) {
+      const p = document.createElement('p');
+      p.className = 'stale-print-stamp';
+      p.innerHTML = '<b>قديم — غير محدث:</b> لا يُستخدم للشراء أو التركيب حتى إعادة الحساب بنجاح.';
+      head.prepend(p);
     }
   }
   function clearStale() {
@@ -1534,6 +1633,8 @@ if (typeof document !== 'undefined') {
     return set;
   }
   function applyViews() {
+    /* صنف الحالة يطابق hasCalculated دائمًا: يُزال بعد الحساب ولا يبقى عالقًا */
+    document.body.classList.toggle('not-calculated', !hasCalculated);
     const show = forcedViews();
     const forcedResults = new Set(lastBlockers.map(w =>
       ({ install: 'installSheet', materials: 'materialsList', hydraulics: 'spanTable' })
@@ -1660,13 +1761,17 @@ if (typeof document !== 'undefined') {
     const errors = validateInputs({ Q: inputQgpm(), IDmm: $('IDmm').value, C: $('C').value,
       dropM: $('dropM').value, endP: inputEndPsi(), endBasis: $('endBasis').value,
       minSize: $('minSize').value, shapePct: $('shape').value,
-      regulatorSetPsi: inputRegPsi(), revHours100: $('revH100').value });
+      regulatorSetPsi: inputRegPsi(), revHours100: $('revH100').value,
+      sectorAngleDeg: $('sectorAngle') ? $('sectorAngle').value : 360,
+      pcAngleDeg: $('pcAngle') ? $('pcAngle').value : 180 });
     /* رسائل الحقول بوحدة العرض الحالية */
     if (errors.Q) errors.Q = 'التصرف الثابت يجب أن يكون أكبر من صفر.';
     if (errors.endP && !/سالب/.test(errors.endP)) errors.endP = 'ضغط النهاية يجب أن يكون أكبر من صفر.';
     if (errors.regulatorSetPsi) { errors.regSet = 'ضبط المنظم يجب أن يكون أكبر من صفر أو اتركه فارغًا.'; delete errors.regulatorSetPsi; }
     if (errors.shapePct) { errors.shape = errors.shapePct; delete errors.shapePct; }
     if (errors.revHours100) { errors.revH100 = errors.revHours100; delete errors.revHours100; }
+    if (errors.sectorAngleDeg) { errors.sectorAngle = errors.sectorAngleDeg; delete errors.sectorAngleDeg; }
+    if (errors.pcAngleDeg) { errors.pcAngle = errors.pcAngleDeg; delete errors.pcAngleDeg; }
     let spans = null, marks = {};
     try {
       spans = spanBoxes.map((b, i) => {
@@ -1680,7 +1785,9 @@ if (typeof document !== 'undefined') {
       const input = { Q: inputQgpm(), spans, IDmm: +$('IDmm').value, C: +$('C').value,
         dropM: +$('dropM').value, endBasis: $('endBasis').value, endP: inputEndPsi(),
         systemId: sysSel.value, familyId: famSel.value, minSize: +$('minSize').value,
-        shapePct: +$('shape').value, marks, regulatorSetPsi: inputRegPsi() };
+        shapePct: +$('shape').value, marks, regulatorSetPsi: inputRegPsi(),
+        sectorAngleDeg: $('sectorAngle') && $('sectorAngle').value !== '' ? +$('sectorAngle').value : 360,
+        pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? +$('pcAngle').value : 180 };
       const r = last = design(input);
       lastMeta = 'Q=' + input.Q.toFixed(1) + 'GPM spans=' + spansToRecipe(spans).replace(/\n/g, ' ') +
         ' ID=' + input.IDmm + 'mm C=' + input.C + ' drop=' + input.dropM + 'm end=' +
@@ -1731,7 +1838,7 @@ if (typeof document !== 'undefined') {
           <dt>معدل متوسط</dt><dd>${f2(s.avgRateMmH)} مم/ساعة</dd>
         </dl></div>`).join('');
 
-      const tm = timingTable({ Q: input.Q, L: r.L, revHours100: +$('revH100').value || 12,
+      const tm = timingTable({ Q: input.Q, L: r.L, sectorAngleDeg: input.sectorAngleDeg, revHours100: +$('revH100').value || 12,
         lastTowerR: $('lastTowerR').value === '' ? null : +$('lastTowerR').value });
       $('timing').innerHTML =
         `<p class="note">مساحة مغطاة ${f2(tm.areaHa, 2)} ها — تصرف ${f2(tm.flowM3h, 1)} م³/ساعة — عمق لفة عند 100%: <b>${f2(tm.depth100Mm)} مم</b> في ${f2(tm.revHours100, 1)} ساعة — سرعة برج أخير (${f2(tm.lastTowerR, 1)} م) عند 100%: ${f2(tm.speed100MMin)} م/دقيقة. ${tm.basis}.</p>` +
@@ -1739,7 +1846,7 @@ if (typeof document !== 'undefined') {
         tm.rows.map(t => `<tr><td data-label="مؤقت %">${t.timerPct}</td><td data-label="عمق مم/لفة">${f2(t.depthMm, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>`).join('') +
         '</tbody></table><h3>حسب عمق مستهدف</h3>' +
         '<table><thead><tr><th>عمق مم</th><th>مؤقت %</th><th>زمن لفة ساعة</th><th>سرعة برج أخير م/دقيقة</th></tr></thead><tbody>' +
-        tm.targets.map(t => `<tr><td data-label="عمق مم">${t.depthMm}</td><td data-label="مؤقت %">${f2(t.timerPct, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>`).join('') +
+        tm.targets.map(t => t.possible ? `<tr><td data-label="عمق مم">${t.depthMm}</td><td data-label="مؤقت %">${f2(t.timerPct, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>` : `<tr><td data-label="عمق مم">${t.depthMm}</td><td colspan="3">غير ممكن — يحتاج مؤقت فوق 100%</td></tr>`).join('') +
         '</tbody></table>';
 
       let sprinklerNo = 0, prevSpan = 0;
@@ -1988,14 +2095,15 @@ if (typeof document !== 'undefined') {
       pc.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     function doPrint(mode) {
-      if (!editingInputs) run(false);
+      if (!editingInputs) run(false); else stampPrintStale();
       document.body.classList.toggle('print-full', mode === 'full');
       document.body.classList.toggle('print-partial', mode === 'partial');
       document.body.classList.toggle('print-block-install', mode === 'partial' && lastBlockers.length > 0);
       const head = $('partialPrintHead');
       if (head && last) {
+        /* سطر الأساس ينتهي أصلًا بـ«إصدار N» فلا يُلحق به إصدار ثانٍ، التاريخ فقط */
         head.innerHTML = '<h2>سَيل — طباعة جزئية (المعروض فقط)</h2><p>' +
-          esc($('basisLine') ? $('basisLine').textContent : '') + ' — إصدار ' + currentVersion() +
+          esc($('basisLine') ? $('basisLine').textContent : '') +
           ' — ' + new Date().toLocaleDateString('ar-EG') + '</p>' +
           (last.warnings.length ? '<h3>التحذيرات</h3><ul>' +
             [...new Map(last.warnings.map(w => [w.code + '|' + w.text, w])).values()]
@@ -2088,6 +2196,8 @@ if (typeof document !== 'undefined') {
       if (!document.body.classList.contains('print-partial'))
         document.body.classList.add('print-full');
       if (!editingInputs) run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
+      else stampPrintStale();
+      if (!last) stampPrintStale();
       if (printFolded.length) return;
       printFolded = Array.from(document.querySelectorAll('details:not([open])'));
       printFolded.forEach(d => { d.open = true; });
@@ -2104,4 +2214,4 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
-  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget, stripProjectData, stateHash };
+  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget, stripProjectData, stateHash, sanitizeState };

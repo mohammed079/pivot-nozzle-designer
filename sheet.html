@@ -111,6 +111,10 @@
     <small>جزئي الدائرة pc، وسدادة plug، ومزدوج dual برقم المخرج.</small>
     <p class="err" id="err-marks" hidden></p>
   </div>
+  <div class="grid">
+    <div class="field"><label for="sectorAngle">زاوية دوران الجهاز (°)</label><input id="sectorAngle" type="number" value="360" min="1" max="360" step="any"><small>360 دائرة كاملة؛ أقل منها قطاع جزئي يدخل في المساحة والعمق.</small><p class="err" id="err-sectorAngle" hidden></p></div>
+    <div class="field"><label for="pcAngle">زاوية جزئي الدائرة pc (°)</label><input id="pcAngle" type="number" value="180" min="1" max="360" step="any"><small>تصرف مخرج pc المطلوب بنسبة زاويته من الدائرة الكاملة.</small><p class="err" id="err-pcAngle" hidden></p></div>
+  </div>
 
   <h2><span class="step">3</span> الرشاش والمنظم</h2>
   <div class="grid">
