@@ -187,6 +187,21 @@ function spansToRecipe(spans) {
     return line;
   }).join('\n');
 }
+/* وصفة لكل بحر على حدة: بحر غير صالح يعطي خطأ مسمى برقمه بدل تجميد النص كله بصمت. */
+function recipeLines(spans) {
+  const lines = [], errors = [];
+  spans.forEach((span, i) => {
+    try { lines.push(spansToRecipe([span])); }
+    catch (e) { errors.push('بحر ' + (i + 1) + ': ' + e.message); }
+  });
+  return { lines, errors };
+}
+/* حالة سطر جمع المسافات على طول البحر الحالي دائمًا، لا على طول قديم. */
+function distSumInfo(len, cnt, distances) {
+  const slice = (distances || []).slice(0, Math.max(0, +cnt || 0));
+  const sum = slice.reduce((a, c) => a + (+c || 0), 0);
+  return { sum, bad: Math.abs(sum - (+len || 0)) > distTolerance(+cnt || 0) };
+}
 /* تعريب عرض حالة البيانات وأساس القطر؛ الرموز في البيانات تبقى بيانات تقنية. */
 const STATUS_AR = { manufacturer_published: 'منشورة من المصنّع', conflicting: 'متعارضة بين المصادر',
   legacy_edition: 'طبعة قديمة', manufacturer_model: 'نموذج مصنّع', unpublished: 'غير منشورة',
@@ -762,27 +777,92 @@ if (typeof document !== 'undefined') {
 
   /* ج) مربع بخاخات لكل بحر: البحر مسافة البرج، طول وعدد ومسافة تلقائية،
      مسافات غير متساوية بخانات يدوية ومجموعها طول البحر، وسدادات مرئية باللمس. */
-  let spanBoxes = Array.from({ length: 6 }, () => ({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, offset: '' }));
+  let spanBoxes = Array.from({ length: 6 }, () => ({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, distAuto: true, offset: '' }));
+  /* مراجعات المربعات مقابل نص الوصفة: النص لا يكتب فوق مربعات أحدث منه بصمت */
+  let boxesRev = 0, recipeRev = 0, recipeStaleError = null, recipeEditedWhileStale = false;
+  function touchBoxes() { boxesRev++; recipeEditedWhileStale = false; }
+  /* السدادات والمسافات مخزنة كاملة، والفعلي منها بقدر العدد الحالي فقط،
+     فكتابة 25 ثم 3 ثم 30 لا تمسح تعديلات المواضع الأعلى أثناء الكتابة */
+  const effectivePlugs = b => (b.plugs || []).filter(n => n >= 1 && n <= (+b.cnt || 0));
+  const distSlice = b => b.distances ? b.distances.slice(0, Math.max(0, +b.cnt || 0)) : null;
   function boxToSpan(b) {
     const opts = {};
-    if (b.plugs.length) opts.plugs = [...b.plugs].sort((a, c) => a - c);
+    const plugs = effectivePlugs(b);
+    if (plugs.length) opts.plugs = [...plugs].sort((a, c) => a - c);
     if (b.offset !== '' && b.offset != null) opts.firstOffsetM = +b.offset;
-    if (b.unequal && b.distances) opts.distances = b.distances.map(Number);
+    if (b.unequal && b.distances) opts.distances = distSlice(b).map(Number);
     return [+b.len, +b.cnt, opts];
   }
   function boxesFromSpans(spans) {
     return spans.map(span => {
       const { len, cnt, plugSet, firstOffsetM, distances } = normalizeSpan(span);
       return { len, cnt, plugs: [...plugSet], unequal: !!distances,
-        distances: distances ? [...distances] : null,
+        distances: distances ? [...distances] : null, distAuto: false,
         offset: firstOffsetM == null ? '' : firstOffsetM };
     });
+  }
+  const distGridHTML = (b, i) => (distSlice(b) || []).map((d, k) =>
+    `<div class="field"><label for="dist${i}-${k}">مسافة ${k + 1} (م)</label>
+     <input id="dist${i}-${k}" type="number" min="0" step="any" value="${d}" data-dist="${k}"></div>`).join('');
+  const plugGridHTML = b => Array.from({ length: Math.max(0, Math.min(400, +b.cnt || 0)) }, (_, k) =>
+    `<button type="button" class="plug-btn${(b.plugs || []).includes(k + 1) ? ' plugged' : ''}" data-plug="${k + 1}" aria-pressed="${(b.plugs || []).includes(k + 1)}" title="موضع ${k + 1}${(b.plugs || []).includes(k + 1) ? ' مسدود' : ''}">${k + 1}</button>`).join('');
+  function distSumText(b) {
+    const { sum, bad } = distSumInfo(b.len, b.cnt, b.distances);
+    return { bad, text: 'مجموع المسافات ' + sum.toFixed(2) + ' م من طول البحر ' +
+      (+b.len || 0).toFixed(2) + ' م' + (bad ? ' — يجب أن يتساويا.' : ' — متساويان.') };
+  }
+  /* سطر الجمع يتبع طول البحر وعدده الحاليين في كل تعديل، لا طولًا قديمًا */
+  function updateDistSum(i, b) {
+    const elSum = $('distSum' + i);
+    if (!elSum || !b.unequal) return;
+    const { bad, text } = distSumText(b);
+    elSum.className = bad ? 'span-err' : 'note';
+    elSum.textContent = text;
+  }
+  function bindDistInputs(box, i, b) {
+    box.querySelectorAll('input[data-dist]').forEach(el => el.addEventListener('input', () => {
+      touchBoxes();
+      b.distAuto = false;
+      if (!b.distances) b.distances = [];
+      b.distances[+el.dataset.dist] = el.value === '' ? 0 : +el.value;
+      updateDistSum(i, b);
+      syncRecipe(); saveState(); scheduleRun();
+    }));
+  }
+  function bindPlugButtons(box, i, b) {
+    box.querySelectorAll('button[data-plug]').forEach(btn => btn.addEventListener('click', () => {
+      touchBoxes();
+      const n = +btn.dataset.plug;
+      b.plugs = (b.plugs || []).includes(n) ? b.plugs.filter(x => x !== n) : [...(b.plugs || []), n];
+      renderSpanBoxes(); syncRecipe(); saveState(); run(false);
+    }));
+  }
+  /* إعادة رسم جزئية على input فورًا: حقول المسافات وشبكة المواضع واللابلات،
+     دون إعادة بناء مربع البحر كله حتى لا يضيع تركيز حقل العدد أثناء الكتابة */
+  function updateSpanDynamic(box, i, b) {
+    const sp = $('spanSpacing' + i);
+    if (sp) sp.textContent = b.cnt > 0 && b.len > 0 ? (b.len / b.cnt).toFixed(2) : '—';
+    if (b.unequal) {
+      const grid = box.querySelector('.dist-grid');
+      if (grid) { grid.innerHTML = distGridHTML(b, i); bindDistInputs(box, i, b); }
+      updateDistSum(i, b);
+    }
+    const plugGrid = box.querySelector('.plug-grid');
+    if (plugGrid) { plugGrid.innerHTML = plugGridHTML(b); bindPlugButtons(box, i, b); }
+    const eff = effectivePlugs(b);
+    const summary = box.querySelector('.plug-summary');
+    if (summary) summary.textContent = 'السدادات' + (eff.length ? ' — ' + eff.length + ' سدادة' : '') +
+      ' — المس رقم الموضع لسدّه أو فتحه';
+    const note = box.querySelector('.plug-note');
+    if (note) note.textContent = eff.length
+      ? eff.length + ' سدادة في هذا البحر، والرشاشات ' + (b.cnt - eff.length) + '.'
+      : 'لا سدادات في هذا البحر.';
   }
   function renderSpanBoxes() {
     $('spanBoxes').innerHTML = spanBoxes.map((b, i) => {
       const spacing = b.cnt > 0 ? b.len / b.cnt : 0;
-      const distSum = b.unequal && b.distances ? b.distances.reduce((a, c) => a + (+c || 0), 0) : null;
-      const distBad = distSum != null && Math.abs(distSum - b.len) > distTolerance(b.cnt || 0);
+      const eff = effectivePlugs(b);
+      const sum = b.unequal && b.distances ? distSumText(b) : null;
       return `<div class="span-box" data-span="${i}">
         <h3>بحر ${i + 1} — يحمله برج ${i + 1}</h3>
         <div class="span-grid">
@@ -801,15 +881,12 @@ if (typeof document !== 'undefined') {
           <button type="button" class="ghost" data-act="alt">سد بالتناوب</button>
           <button type="button" class="ghost" data-act="clearPlugs">إلغاء السدادات</button>
         </div>
-        ${b.unequal ? `<div class="dist-grid">${(b.distances || []).map((d, k) =>
-          `<div class="field"><label for="dist${i}-${k}">مسافة ${k + 1} (م)</label>
-           <input id="dist${i}-${k}" type="number" min="0" step="any" value="${d}" data-dist="${k}"></div>`).join('')}</div>
-          <p class="${distBad ? 'span-err' : 'note'}" id="distSum${i}">مجموع المسافات ${distSum.toFixed(2)} م من طول البحر ${(+b.len).toFixed(2)} م${distBad ? ' — يجب أن يتساويا.' : ' — متساويان.'}</p>` : ''}
+        ${b.unequal ? `<div class="dist-grid">${distGridHTML(b, i)}</div>
+          <p class="${sum.bad ? 'span-err' : 'note'}" id="distSum${i}">${sum.text}</p>` : ''}
         <details class="plug-fold"${b.plugsOpen ? ' open' : ''}>
-          <summary>السدادات${b.plugs.length ? ' — ' + b.plugs.length + ' سدادة' : ''} — المس رقم الموضع لسدّه أو فتحه</summary>
-          <div class="plug-grid">${Array.from({ length: Math.max(0, Math.min(400, +b.cnt || 0)) }, (_, k) =>
-            `<button type="button" class="plug-btn${b.plugs.includes(k + 1) ? ' plugged' : ''}" data-plug="${k + 1}" aria-pressed="${b.plugs.includes(k + 1)}" title="موضع ${k + 1}${b.plugs.includes(k + 1) ? ' مسدود' : ''}">${k + 1}</button>`).join('')}</div>
-          <small>${b.plugs.length ? b.plugs.length + ' سدادة في هذا البحر، والرشاشات ' + (b.cnt - b.plugs.length) + '.' : 'لا سدادات في هذا البحر.'}</small>
+          <summary class="plug-summary">السدادات${eff.length ? ' — ' + eff.length + ' سدادة' : ''} — المس رقم الموضع لسدّه أو فتحه</summary>
+          <div class="plug-grid">${plugGridHTML(b)}</div>
+          <small class="plug-note">${eff.length ? eff.length + ' سدادة في هذا البحر، والرشاشات ' + (b.cnt - eff.length) + '.' : 'لا سدادات في هذا البحر.'}</small>
         </details>
       </div>`;
     }).join('');
@@ -817,35 +894,30 @@ if (typeof document !== 'undefined') {
       const i = +box.dataset.span, b = spanBoxes[i];
       box.querySelectorAll('input[data-k]').forEach(el => {
         el.addEventListener('input', () => {
+          touchBoxes();
           b[el.dataset.k] = el.value === '' ? '' : +el.value;
-          if (el.dataset.k === 'cnt') {
-            b.plugs = b.plugs.filter(n => n <= b.cnt);
-            if (b.unequal) b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1));
-          } else {
-            const sp = $('spanSpacing' + i);
-            if (sp) sp.textContent = b.cnt > 0 && b.len > 0 ? (b.len / b.cnt).toFixed(2) : '—';
+          if (el.dataset.k === 'cnt' && Number.isInteger(b.cnt) && b.cnt >= 1 && b.unequal) {
+            if (b.distAuto || !b.distances) {
+              b.distances = autoDistances(+b.len || 0, b.cnt); b.distAuto = true;
+            } else {
+              /* مسافات يدوية: تُحفظ كما هي وتُستكمل الخانات الجديدة فقط */
+              while (b.distances.length < b.cnt)
+                b.distances.push(+( (+b.len || 0) / b.cnt ).toFixed(3));
+            }
           }
+          /* العدد والطول يعيدان رسم الحقول واللابل وسطر الجمع فورًا على input */
+          updateSpanDynamic(box, i, b);
           syncRecipe(); saveState(); scheduleRun();
         });
-        /* إعادة رسم شبكة المواضع عند تثبيت العدد فقط، حتى لا يضيع تركيز الكتابة */
-        if (el.dataset.k === 'cnt') el.addEventListener('change', () => renderSpanBoxes());
       });
-      box.querySelectorAll('input[data-dist]').forEach(el => el.addEventListener('input', () => {
-        b.distances[+el.dataset.dist] = el.value === '' ? 0 : +el.value;
-        const sum = b.distances.reduce((a, c) => a + (+c || 0), 0);
-        const elSum = $('distSum' + i);
-        if (elSum) {
-          const bad = Math.abs(sum - b.len) > distTolerance(b.cnt || 0);
-          elSum.className = bad ? 'span-err' : 'note';
-          elSum.textContent = 'مجموع المسافات ' + sum.toFixed(2) + ' م من طول البحر ' + (+b.len).toFixed(2) + ' م' + (bad ? ' — يجب أن يتساويا.' : ' — متساويان.');
-        }
-        syncRecipe(); saveState(); scheduleRun();
-      }));
+      bindDistInputs(box, i, b);
       box.querySelectorAll('button[data-act]').forEach(btn => btn.addEventListener('click', () => {
+        touchBoxes();
         if (btn.dataset.act === 'unequal') {
           b.unequal = !b.unequal;
-          if (b.unequal && !b.distances)
-            b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1));
+          if (b.unequal && (!b.distances || distSlice(b).length < b.cnt)) {
+            b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1)); b.distAuto = true;
+          }
         } else if (btn.dataset.act === 'alt') {
           b.plugs = []; for (let n = 2; n <= b.cnt; n += 2) b.plugs.push(n);
         } else if (btn.dataset.act === 'clearPlugs') b.plugs = [];
@@ -853,19 +925,28 @@ if (typeof document !== 'undefined') {
       }));
       const fold = box.querySelector('.plug-fold');
       if (fold) fold.addEventListener('toggle', () => { b.plugsOpen = fold.open; });
-      box.querySelectorAll('button[data-plug]').forEach(btn => btn.addEventListener('click', () => {
-        const n = +btn.dataset.plug;
-        b.plugs = b.plugs.includes(n) ? b.plugs.filter(x => x !== n) : [...b.plugs, n];
-        renderSpanBoxes(); syncRecipe(); saveState(); run(false);
-      }));
+      bindPlugButtons(box, i, b);
     });
   }
   function syncRecipe() {
-    try { $('spans').value = spansToRecipe(spanBoxes.map(boxToSpan)); } catch (e) { /* مربع ناقص مؤقتًا */ }
+    const { lines, errors } = recipeLines(spanBoxes.map(boxToSpan));
+    if (errors.length) {
+      /* لا تجميد صامت: النص القديم يبقى موسومًا أنه لا يعكس المربعات، وخطؤه ظاهر */
+      recipeStaleError = 'الوصفة النصية لا تعكس مربعات البحور الآن (' + errors.join('؛ ') +
+        '). النص الظاهر قديم، فأصلح المربعات حتى تتزامن، أو عدّل النص بنفسك قبل تطبيقه.';
+    } else {
+      $('spans').value = lines.join('\n');
+      recipeRev = boxesRev; recipeStaleError = null; recipeEditedWhileStale = false;
+    }
     recipeLive();
   }
   function recipeLive() {
     const live = $('recipeLive'), err = $('err-recipe');
+    if (recipeStaleError && !recipeEditedWhileStale) {
+      live.textContent = '';
+      err.textContent = recipeStaleError; err.hidden = false; $('spans').classList.add('bad');
+      return null;
+    }
     try {
       const spans = parseSpansText($('spans').value);
       const geo = positions(spans);
@@ -879,7 +960,6 @@ if (typeof document !== 'undefined') {
       return null;
     }
   }
-
   /* 10) حفظ تلقائي ورابط تصميم بالوصفة في hash */
   const LS_KEY = 'pivot-nozzle-design-v2';
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'Q', 'IDmm', 'C', 'dropM',
@@ -895,7 +975,13 @@ if (typeof document !== 'undefined') {
     if (st.units && st.units !== units) { units = st.units; }
     FIELD_IDS.forEach(id => { if (st[id] != null && $(id)) $(id).value = st[id]; });
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
-    if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) spanBoxes = st.spanBoxes;
+    if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) {
+      spanBoxes = st.spanBoxes;
+      spanBoxes.forEach(b => {
+        if (b.unequal && b.distAuto == null && b.distances && b.distances.length)
+          b.distAuto = Math.max(...b.distances) - Math.min(...b.distances) <= 0.0011;
+      });
+    }
     else if (st.recipe) { try { spanBoxes = boxesFromSpans(parseSpansText(st.recipe)); } catch (e) { /* وصفة تالفة تُتجاهل */ } }
     applyUnitLabels(); renderSpanBoxes(); syncRecipe();
   }
@@ -913,7 +999,9 @@ if (typeof document !== 'undefined') {
   }
   function designLink() {
     const st = collectState();
-    st.recipe = $('spans').value;
+    /* الوصفة في الرابط من المربعات الحالية فقط؛ إن لم تتزامن تُحذف ويبقى spanBoxes هو المرجع */
+    try { st.recipe = spansToRecipe(spanBoxes.map(boxToSpan)); }
+    catch (e) { delete st.recipe; }
     const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(st))))
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     return location.origin + location.pathname + '#d=' + b64;
@@ -993,8 +1081,12 @@ if (typeof document !== 'undefined') {
     if (errors.shapePct) { errors.shape = errors.shapePct; delete errors.shapePct; }
     if (errors.revHours100) { errors.revH100 = errors.revHours100; delete errors.revHours100; }
     let spans = null, marks = {};
-    try { spans = spanBoxes.map(b => normalizeSpan(boxToSpan(b)) && boxToSpan(b)); }
-    catch (e) { errors.spans = e.message; }
+    try {
+      spans = spanBoxes.map((b, i) => {
+        try { normalizeSpan(boxToSpan(b)); } catch (e) { throw new Error('بحر ' + (i + 1) + ': ' + e.message); }
+        return boxToSpan(b);
+      });
+    } catch (e) { errors.spans = e.message; }
     try { marks = parseMarks($('marks').value); } catch (e) { errors.marks = e.message; }
     if (!showErrors(errors, scrollToSummary)) { last = null; saveState(); return; }
     try {
@@ -1117,24 +1209,38 @@ if (typeof document !== 'undefined') {
     $('unitMetric').addEventListener('click', () => { convertUnitInputs('metric'); saveState(); run(false); });
     $('unitImperial').addEventListener('click', () => { convertUnitInputs('imperial'); saveState(); run(false); });
     $('addSpan').addEventListener('click', () => {
-      spanBoxes.push({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, offset: '' });
+      touchBoxes();
+      spanBoxes.push({ len: 50, cnt: 25, plugs: [], unequal: false, distances: null, distAuto: true, offset: '' });
       renderSpanBoxes(); syncRecipe(); saveState(); run(false);
     });
     $('removeSpan').addEventListener('click', () => {
-      if (spanBoxes.length > 1) spanBoxes.pop();
+      if (spanBoxes.length > 1) { touchBoxes(); spanBoxes.pop(); }
       renderSpanBoxes(); syncRecipe(); saveState(); run(false);
     });
     document.querySelectorAll('.chip-btn').forEach(btn => btn.addEventListener('click', () => {
       const cur = $('spans').value.trim();
       $('spans').value = cur ? cur + '\n' + btn.dataset.recipe : btn.dataset.recipe;
+      if (recipeStaleError) recipeEditedWhileStale = true;
       recipeLive();
     }));
-    $('spans').addEventListener('input', recipeLive);
+    $('spans').addEventListener('input', () => {
+      if (recipeStaleError) recipeEditedWhileStale = true;
+      recipeLive();
+    });
     $('applyRecipe').addEventListener('click', () => {
+      /* ممنوع الكتابة فوق مربعات أحدث من النص: التطبيق يُرفض حتى تتزامن أو يُعدَّل النص يدويًا */
+      if (boxesRev > recipeRev && !recipeEditedWhileStale) {
+        const err = $('err-recipe');
+        err.textContent = 'لن تُطبق الوصفة: مربعات البحور أحدث من النص، وتطبيقها يمسح تعديلات المربعات. ' +
+          (recipeStaleError || 'أصلح المربعات حتى تتزامن الوصفة، أو عدّل النص بنفسك أولًا.');
+        err.hidden = false; $('spans').classList.add('bad'); $('spans').focus();
+        return;
+      }
       const spans = recipeLive();
       if (!spans) { $('spans').focus(); return; }
+      touchBoxes();
       spanBoxes = boxesFromSpans(spans);
-      renderSpanBoxes(); saveState(); run(true);
+      renderSpanBoxes(); syncRecipe(); saveState(); run(true);
     });
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
       el.addEventListener('change', () => { saveState(); run(false); }));
@@ -1158,4 +1264,4 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits,
-  validateInputs, spansToRecipe, autoDistances, distTolerance };
+  validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
