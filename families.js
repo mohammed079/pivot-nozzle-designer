@@ -17,7 +17,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "cells",
-  "diameterNull": "published diameter table stops at #12 flat smooth; family to #26 has no diameter table in Mechanized catalog (0330). No extrapolation.",
+  "diameterNull": "جدول القطر المنشور يقف عند مقاس #12 للوحة المسطحة الملساء؛ والعائلة حتى #26 بلا جدول قطر في كتالوج الري الميكانيكي (0330) — بلا استقراء",
   "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0"
  },
  {
@@ -94,7 +94,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "range_per_deflector_at_h0.91m_only",
-  "diameterNull": "no size x pressure cells extracted",
+  "diameterNull": "لم تُستخرج خلايا مقاس × ضغط",
   "source": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf"
  },
  {
@@ -114,7 +114,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "radius_range_per_height",
-  "diameterNull": "range across all sizes/pressures, no cells",
+  "diameterNull": "مدى عبر كل المقاسات والضغوط، بلا خلايا مقاس × ضغط",
   "source": "https://agriculture.hunterirrigation.com/sites/senninger.hunterindustries.com/files/senninger-i-wob2pc-install.pdf"
  },
  {
@@ -151,7 +151,7 @@ const FAMILIES = [
   "usable": true,
   "status": "conflicting",
   "diameterBasis": "family_range",
-  "diameterNull": "plate anchors only, see plates",
+  "diameterNull": "نقاط ارتكاز لوحات فقط، انظر بيانات اللوحات",
   "source": "https://static.irrigationparts.eu/manuals/a/1/a116feb5e68379e7f5c0257f9289e6fa22fb56ec.pdf"
  },
  {
@@ -350,7 +350,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_model",
   "diameterBasis": "table_heights_ft",
-  "diameterNull": "cells not extracted in checkpoints",
+  "diameterNull": "الخلايا غير مستخرجة في نقاط الحفظ",
   "source": "https://a.storyblok.com/f/290953902895530/cc5a19a36b/brochure-komet-kpt-peak-us-rif-509.pdf"
  },
  {
@@ -540,7 +540,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "range_at_h3.66m_only",
-  "diameterNull": "no size x pressure cells published for UP3 generation; 2007 cells must not fill #15-26 (0600)",
+  "diameterNull": "لا خلايا مقاس × ضغط منشورة لجيل UP3؛ وخلايا 2007 لا تملأ المقاسات #15–26 (0600)",
   "source": "https://www.senninger.com/sites/senninger.hunterindustries.com/files/xcel-wobbler-top.pdf"
  },
  {
@@ -560,7 +560,7 @@ const FAMILIES = [
   "usable": false,
   "status": "legacy_edition",
   "diameterBasis": "cells_at_h4m_legacy_generation_only",
-  "diameterNull": "legacy generation; never transfer diameter to UP3 TOP record (0600)",
+  "diameterNull": "جيل قديم؛ لا يُنقل قطره أبدًا إلى سجل UP3 TOP ‏(0600)",
   "source": "http://www.hydrus.co.za/sprinklers/xcelwob/XcelWobPivot.pdf"
  },
  {
@@ -580,7 +580,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "range_per_deflector_per_clearance_only",
-  "diameterNull": "no deflector x size x pressure x height cells published (0630)",
+  "diameterNull": "لا خلايا عاكس × مقاس × ضغط × ارتفاع منشورة (0630)",
   "source": "https://stadex.nl/_clientfiles/PDF/02300022-Senninger Xi-Wob productinformatie.pdf"
  },
  {
