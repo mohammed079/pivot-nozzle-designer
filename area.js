@@ -3,6 +3,7 @@
    أطوال الأبراج من فوق لتحت: برج 1 ناحية السنتر وآخر برج عند الطرف.
    مساحة البرج شريحة الدائرة بين بعدَي بدايته ونهايته عن السنتر على نصف الدائرة:
    ∫[a..b] 2√(R²−x²)dx — فبرج الطرف أقل مساحة ولو تساوى الطول. */
+const AREA_MAX_TOWER_M = 2000; /* حد معلن: طول البرج الواحد لا يتجاوز 2000 م */
 function sliceAreaM2(R, a, b) {
   const F = x => x * Math.sqrt(Math.max(0, R * R - x * x)) + R * R * Math.asin(Math.min(1, x / R));
   return F(b) - F(a);
@@ -13,6 +14,9 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
   if (!lens.length) throw new Error('أدخل طول برج واحد على الأقل');
   if (lens.length > 20) throw new Error('أطوال الأبراج حتى 20 برجًا');
   if (lens.some(v => !(v > 0))) throw new Error('طول كل برج أكبر من صفر، واترك غير الموجود فارغًا');
+  const overIdx = lens.findIndex(v => v > AREA_MAX_TOWER_M);
+  if (overIdx >= 0) throw new Error('طول برج ' + (overIdx + 1) + ' (' + lens[overIdx] +
+    ' م) فوق الحد الأقصى لطول البرج الواحد ' + AREA_MAX_TOWER_M + ' م — قلله أو راجع الرقم.');
   if (!(ridgeWidthM > 0)) throw new Error('عرض الجرّة أكبر من صفر');
   if (!(feddanM2 > 0)) throw new Error('حجم الفدان أكبر من صفر');
   if (nominalFeddan != null && !(nominalFeddan > 0)) throw new Error('المساحة الاسمية أكبر من صفر');
@@ -129,6 +133,8 @@ function parseAreaLengthsText(text) {
     if (!m) throw new Error('جزء غير مفهوم في الأطوال: «' + token + '» — اكتب رقمًا أو رقمًاxعدد، مثال 54x5.');
     const len = +m[1], repeat = m[2] ? +m[2] : 1;
     if (!(len > 0)) throw new Error('طول كل برج أكبر من صفر: «' + token + '».');
+    if (len > AREA_MAX_TOWER_M) throw new Error('طول البرج «' + token + '» فوق الحد الأقصى لطول البرج الواحد ' +
+      AREA_MAX_TOWER_M + ' م — قلله أو راجع الرقم.');
     if (!Number.isInteger(repeat) || repeat < 1) throw new Error('عدد التكرار صحيح موجب: «' + token + '».');
     for (let i = 0; i < repeat; i++) lengths.push(len);
     if (lengths.length > 20) throw new Error('أطوال الأبراج حتى 20 برجًا.');
@@ -168,8 +174,11 @@ function areaExcelText(r) {
    ويُعلن للمستخدم أن يراجعه على فعليات جهازه قبل الحساب/الشراء */
 function areaToSheetState(rawState, record) {
   const st = sanitizeAreaState(rawState);
-  const lengths = (st ? st.lengths : []).slice(0, st ? st.towerCount : 0)
-    .map(Number).filter(v => isFinite(v) && v > 0);
+  const rawLens = (st ? st.lengths : []).slice(0, st ? st.towerCount : 0).map(Number);
+  const overT = rawLens.findIndex(v => isFinite(v) && v > AREA_MAX_TOWER_M);
+  if (overT >= 0) throw new Error('طول برج ' + (overT + 1) + ' (' + rawLens[overT] +
+    ' م) فوق الحد الأقصى لطول البرج الواحد ' + AREA_MAX_TOWER_M + ' م — قلله قبل نقل الأطوال لتصميم الفواني.');
+  const lengths = rawLens.filter(v => isFinite(v) && v > 0);
   if (!lengths.length) throw new Error('ادخل طول برج واحد على الأقل قبل نقل الأطوال لتصميم الفواني.');
   const out = { spanBoxes: lengths.map(len => ({ len, cnt: Math.max(1, Math.round(len / 2)),
       plugs: [], unequal: false, distances: null, distAuto: true, offset: '' })),
@@ -235,8 +244,11 @@ if (typeof document !== 'undefined') {
     const lastFilled = Math.max(0, ...Object.keys(rawLen).filter(i => rawLen[i] !== '').map(Number));
     for (let i = 1; i <= nTowers; i++) {
       const lv = rawLen[i], pv = rawPlanted[i];
-      let lenErr = lv === '' || (isFinite(+lv) && +lv > 0) ? ''
-        : 'طول برج ' + i + ' لازم أكبر من صفر (المدخل «' + lv + '») أو يفضل فارغ.';
+      let lenErr = lv === '' || (isFinite(+lv) && +lv > 0 && +lv <= AREA_MAX_TOWER_M) ? ''
+        : (isFinite(+lv) && +lv > AREA_MAX_TOWER_M)
+          ? 'طول برج ' + i + ' (' + lv + ' م) فوق الحد الأقصى لطول البرج الواحد ' +
+            AREA_MAX_TOWER_M + ' م — قلله أو راجع الرقم، ومش هيتحسب لحد ما يتصلح.'
+          : 'طول برج ' + i + ' لازم أكبر من صفر (المدخل «' + lv + '») أو يفضل فارغ.';
       if (lv === '' && i < lastFilled) {
         lenErr = 'برج ' + i + ' فارغ وبعده أطوال مدخلة — اتحسبت الأطوال المدخلة بس واترقمت من فوق، راجع الترتيب.';
         warnings.push(lenErr);
@@ -250,7 +262,7 @@ if (typeof document !== 'undefined') {
         warnings.push(pErr);
       } else if (pErr) warnings.push(pErr);
       fieldError('planted' + i, pErr);
-      if (lv !== '' && isFinite(+lv) && +lv > 0) {
+      if (lv !== '' && isFinite(+lv) && +lv > 0 && +lv <= AREA_MAX_TOWER_M) {
         lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); fieldIdx.push(i);
       }
     }
@@ -278,7 +290,8 @@ if (typeof document !== 'undefined') {
           ridgesByField[i] + ') — قللها.';
         fieldError('planted' + i, msg); warnings.push(msg);
       }
-      const recorded = pv !== '' && rawLen[i] && Number.isInteger(+pv) && +pv >= 0 && !over;
+      const recorded = pv !== '' && rawLen[i] && +rawLen[i] > 0 && +rawLen[i] <= AREA_MAX_TOWER_M &&
+        Number.isInteger(+pv) && +pv >= 0 && !over;
       ok.hidden = !recorded;
       ok.textContent = recorded ? '✓ اتسجلت: ' + pv + ' جرّة مزروعة في برج ' + i +
         (ridgesByField[i] != null ? ' من ' + ridgesByField[i] : '') : '';
@@ -393,6 +406,20 @@ if (typeof document !== 'undefined') {
         (cards ? '<div class="cards">' + cards + '</div>' : '') + sliceChart + towerTable + detailTable;
     } catch (e) {
       lastAreaResult = null;
+      const top = $('areaTotalTop');
+      if (top) {
+        if (!lengths.length) {
+          const chosen0 = [...document.querySelectorAll('[data-area-result]:checked')]
+            .map(cb => cb.dataset.areaResult);
+          const parts0 = [];
+          if (chosen0.includes('totalRidges')) parts0.push(num(0, 0) + ' جرّة');
+          if (chosen0.includes('halfFeddan')) parts0.push(num(0, 3) + ' فدان نصف دائرة');
+          if (chosen0.includes('halfHa')) parts0.push(num(0, 3) + ' هكتار');
+          if (chosen0.includes('radius')) parts0.push('نصف قطر ' + num(0, 1) + ' م');
+          top.innerHTML = parts0.length ? 'الإجمالي: ' + parts0.join(' · ') : '';
+          top.hidden = !parts0.length;
+        } else { top.innerHTML = ''; top.hidden = true; }
+      }
       if (window.SaylShare) SaylShare.clearResults();
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
@@ -588,6 +615,6 @@ if (typeof document !== 'undefined') {
     else if (restored) setAreaStatus('اتسترجعت إعداداتك المحفوظة على هذا الجهاز ✓');
   });
 }
-if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2, sanitizeAreaState,
+if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2, AREA_MAX_TOWER_M, sanitizeAreaState,
   areaStateToHash, areaStateFromHash, AREA_DEFAULTS, AREA_EXAMPLES, parseAreaLengthsText,
   areaExportRows, areaCsvText, areaExcelText, areaToSheetState, areaToSheetHash };

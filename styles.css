@@ -316,7 +316,7 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
   body.sheet-page .action-bar{bottom:52px}
   .mobile-bar{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:52;height:52px;align-items:center;gap:14px;padding:0 14px;background:var(--ink);color:#fff;font-weight:700;white-space:nowrap;overflow:hidden}
   .mobile-bar .mobile-name{color:var(--straw)}
-  .mobile-bar button{margin-inline-start:auto;background:transparent;color:#fff;font-size:22px;padding:4px 10px;min-height:44px}
+  .mobile-bar button{margin-inline-start:auto;background:var(--water);color:#fff;font-size:17px;font-weight:700;padding:4px 22px;min-height:44px}
 }
 @media print{
   .calc-gate .view-panel,.calc-gate .view-line,.calc-gate .print-choice,.inputs-line,.mobile-bar{display:none!important}
@@ -408,3 +408,7 @@ body.dark .mobile-bar{background:#050807}
 footer .disclaimer{font-weight:700;color:var(--water)}
 .share-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media print{.share-tools{display:none!important}}
+.footer-contact{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.footer-contact .contact-link{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:7px 12px;border:1.5px solid var(--line);background:var(--straw);color:var(--water);font-weight:700;text-decoration:none}
+.footer-contact .contact-link:hover,.footer-contact .contact-link:focus-visible{border-color:var(--water);outline:2px solid var(--copper);outline-offset:2px}
+.footer-contact svg{width:20px;height:20px;flex:none;fill:currentColor}

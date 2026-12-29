@@ -2072,7 +2072,7 @@ if (typeof document !== 'undefined') {
       ['inputsPanel','inputsLine'].forEach(id => { if ($(id)) $(id).hidden = true; });
       if ($('viewPanel')) $('viewPanel').hidden = true;
       if ($('viewLine')) $('viewLine').hidden = true;
-      document.querySelectorAll('.action-bar #calc,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
+      document.querySelectorAll('.action-bar #calc,#calcMobile,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
         .forEach(el => { el.hidden = true; });
     }
     const doCalc = () => {
@@ -2083,6 +2083,7 @@ if (typeof document !== 'undefined') {
       renderViewBoxes(); applyViews();
     };
     $('calc').addEventListener('click', doCalc);
+    if ($('calcMobile')) $('calcMobile').addEventListener('click', doCalc);
     if ($('calcMain')) $('calcMain').addEventListener('click', doCalc);
     $('refresh').addEventListener('click', doCalc);
     if ($('fillExample')) $('fillExample').addEventListener('click', () => {
@@ -2239,7 +2240,6 @@ if (typeof document !== 'undefined') {
     });
     on('print', 'click', openPrintChoice);
     on('printBtn', 'click', openPrintChoice);
-    on('printBtnMobile', 'click', openPrintChoice);
     on('printShown', 'click', () => doPrint('partial'));
     on('printFull', 'click', () => doPrint('full'));
     on('printCancel', 'click', () => { if ($('printChoice')) $('printChoice').hidden = true; });
