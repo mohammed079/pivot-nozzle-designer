@@ -90,10 +90,19 @@ function normalizeSpan(span) {
     if (distances.length !== cnt || distances.some(d => !(d > 0)))
       throw new Error('مسافات غير متساوية: يلزم ' + cnt + ' مسافة موجبة بعدد مواضع البحر');
     const sum = distances.reduce((a, c) => a + c, 0);
-    if (Math.abs(sum - len) > 0.01)
+    if (Math.abs(sum - len) > distTolerance(cnt))
       throw new Error('مجموع المسافات ' + sum.toFixed(2) + ' م لا يساوي طول البحر ' + len + ' م');
   }
   return { len, cnt, plugSet, pattern: pattern == null ? null : String(pattern), firstOffsetM, distances };
+}
+/* تسامح مجموع المسافات: كل مسافة مدخلة بثلاث خانات عشرية خطؤها الأقصى 0.0005 م،
+   فالمجموع المقرّب لا يفشل فحصه (50÷30=1.667×30=50.01 يمر)، والخطأ الحقيقي يُرفض. */
+function distTolerance(cnt) { return Math.max(0.01, cnt * 0.0005); }
+/* ملء تلقائي للمسافات المتساوية بوحدات مليمتر: الباقي يوزع مليمترًا على أول خانات،
+   فالمجموع يساوي طول البحر تمامًا (50÷30: عشرون 1.667 وعشر 1.666). */
+function autoDistances(len, cnt) {
+  const totalMilli = Math.round(len * 1000), base = Math.floor(totalMilli / cnt), rem = totalMilli - base * cnt;
+  return Array.from({ length: cnt }, (_, k) => (base + (k < rem ? 1 : 0)) / 1000);
 }
 /* هندسة فعلية: مواضع مخارج الأنبوب على خطوة البحر، والسدادات مواضع بلا رشاش.
    تباعد الرشاشات مسافة بين رشاشين متتاليين فعليًا، لا طول÷عدد ولا خطوة مخرج. */
@@ -773,7 +782,7 @@ if (typeof document !== 'undefined') {
     $('spanBoxes').innerHTML = spanBoxes.map((b, i) => {
       const spacing = b.cnt > 0 ? b.len / b.cnt : 0;
       const distSum = b.unequal && b.distances ? b.distances.reduce((a, c) => a + (+c || 0), 0) : null;
-      const distBad = distSum != null && Math.abs(distSum - b.len) > 0.01;
+      const distBad = distSum != null && Math.abs(distSum - b.len) > distTolerance(b.cnt || 0);
       return `<div class="span-box" data-span="${i}">
         <h3>بحر ${i + 1} — يحمله برج ${i + 1}</h3>
         <div class="span-grid">
@@ -796,48 +805,54 @@ if (typeof document !== 'undefined') {
           `<div class="field"><label for="dist${i}-${k}">مسافة ${k + 1} (م)</label>
            <input id="dist${i}-${k}" type="number" min="0" step="any" value="${d}" data-dist="${k}"></div>`).join('')}</div>
           <p class="${distBad ? 'span-err' : 'note'}" id="distSum${i}">مجموع المسافات ${distSum.toFixed(2)} م من طول البحر ${(+b.len).toFixed(2)} م${distBad ? ' — يجب أن يتساويا.' : ' — متساويان.'}</p>` : ''}
-        <div class="field"><label>السدادات — المس رقم الموضع لسدّه أو فتحه</label>
+        <details class="plug-fold"${b.plugsOpen ? ' open' : ''}>
+          <summary>السدادات${b.plugs.length ? ' — ' + b.plugs.length + ' سدادة' : ''} — المس رقم الموضع لسدّه أو فتحه</summary>
           <div class="plug-grid">${Array.from({ length: Math.max(0, Math.min(400, +b.cnt || 0)) }, (_, k) =>
             `<button type="button" class="plug-btn${b.plugs.includes(k + 1) ? ' plugged' : ''}" data-plug="${k + 1}" aria-pressed="${b.plugs.includes(k + 1)}" title="موضع ${k + 1}${b.plugs.includes(k + 1) ? ' مسدود' : ''}">${k + 1}</button>`).join('')}</div>
           <small>${b.plugs.length ? b.plugs.length + ' سدادة في هذا البحر، والرشاشات ' + (b.cnt - b.plugs.length) + '.' : 'لا سدادات في هذا البحر.'}</small>
-        </div>
+        </details>
       </div>`;
     }).join('');
     $('spanBoxes').querySelectorAll('.span-box').forEach(box => {
       const i = +box.dataset.span, b = spanBoxes[i];
-      box.querySelectorAll('input[data-k]').forEach(el => el.addEventListener('input', () => {
-        b[el.dataset.k] = el.value === '' ? '' : +el.value;
-        if (el.dataset.k === 'cnt') {
-          b.plugs = b.plugs.filter(n => n <= b.cnt);
-          if (b.unequal) b.distances = Array.from({ length: Math.max(1, b.cnt || 1) }, () => +(b.len / Math.max(1, b.cnt)).toFixed(3));
-          renderSpanBoxes();
-        } else {
-          const sp = $('spanSpacing' + i);
-          if (sp) sp.textContent = b.cnt > 0 && b.len > 0 ? (b.len / b.cnt).toFixed(2) : '—';
-          syncRecipe(); saveState();
-        }
-      }));
+      box.querySelectorAll('input[data-k]').forEach(el => {
+        el.addEventListener('input', () => {
+          b[el.dataset.k] = el.value === '' ? '' : +el.value;
+          if (el.dataset.k === 'cnt') {
+            b.plugs = b.plugs.filter(n => n <= b.cnt);
+            if (b.unequal) b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1));
+          } else {
+            const sp = $('spanSpacing' + i);
+            if (sp) sp.textContent = b.cnt > 0 && b.len > 0 ? (b.len / b.cnt).toFixed(2) : '—';
+          }
+          syncRecipe(); saveState(); scheduleRun();
+        });
+        /* إعادة رسم شبكة المواضع عند تثبيت العدد فقط، حتى لا يضيع تركيز الكتابة */
+        if (el.dataset.k === 'cnt') el.addEventListener('change', () => renderSpanBoxes());
+      });
       box.querySelectorAll('input[data-dist]').forEach(el => el.addEventListener('input', () => {
         b.distances[+el.dataset.dist] = el.value === '' ? 0 : +el.value;
         const sum = b.distances.reduce((a, c) => a + (+c || 0), 0);
         const elSum = $('distSum' + i);
         if (elSum) {
-          const bad = Math.abs(sum - b.len) > 0.01;
+          const bad = Math.abs(sum - b.len) > distTolerance(b.cnt || 0);
           elSum.className = bad ? 'span-err' : 'note';
           elSum.textContent = 'مجموع المسافات ' + sum.toFixed(2) + ' م من طول البحر ' + (+b.len).toFixed(2) + ' م' + (bad ? ' — يجب أن يتساويا.' : ' — متساويان.');
         }
-        syncRecipe(); saveState();
+        syncRecipe(); saveState(); scheduleRun();
       }));
       box.querySelectorAll('button[data-act]').forEach(btn => btn.addEventListener('click', () => {
         if (btn.dataset.act === 'unequal') {
           b.unequal = !b.unequal;
           if (b.unequal && !b.distances)
-            b.distances = Array.from({ length: Math.max(1, b.cnt || 1) }, () => +(b.len / Math.max(1, b.cnt)).toFixed(3));
+            b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1));
         } else if (btn.dataset.act === 'alt') {
           b.plugs = []; for (let n = 2; n <= b.cnt; n += 2) b.plugs.push(n);
         } else if (btn.dataset.act === 'clearPlugs') b.plugs = [];
         renderSpanBoxes(); syncRecipe(); saveState(); run(false);
       }));
+      const fold = box.querySelector('.plug-fold');
+      if (fold) fold.addEventListener('toggle', () => { b.plugsOpen = fold.open; });
       box.querySelectorAll('button[data-plug]').forEach(btn => btn.addEventListener('click', () => {
         const n = +btn.dataset.plug;
         b.plugs = b.plugs.includes(n) ? b.plugs.filter(x => x !== n) : [...b.plugs, n];
@@ -921,7 +936,9 @@ if (typeof document !== 'undefined') {
       banner.hidden = false;
       document.querySelectorAll('.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
         .forEach(p => { p.hidden = true; });
-      $('summary').hidden = true;
+      /* الملخص السابق يبقى ظاهرًا موسومًا قديمًا، لا يختفي ولا يُقرأ كحالي */
+      $('summary').hidden = !$('summary').innerHTML.trim();
+      markStale();
       if (focusFirst) {
         const firstId = Object.keys(errors)[0];
         const el = $(firstId) || $('spanBoxes');
@@ -933,10 +950,33 @@ if (typeof document !== 'undefined') {
       document.querySelectorAll('.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
         .forEach(p => { p.hidden = false; });
       $('summary').hidden = false;
+      clearStale();
     }
     return msgs.length === 0;
   }
 
+  /* النتائج القديمة تُعتّم وتُوسم حتى تصل إعادة الحساب، فلا تُقرأ كأنها للمدخلات الحالية */
+  let runTimer = null;
+  function markStale() {
+    document.querySelectorAll('#summary,.profile-panel,.hydraulics,.timing-panel,.sheetwrap,.materials-panel')
+      .forEach(p => p.classList.add('stale'));
+    const sum = $('summary');
+    if (sum.innerHTML.trim() && !sum.querySelector('.stale-badge')) {
+      const badge = document.createElement('p');
+      badge.className = 'stale-badge';
+      badge.textContent = 'نتائج قديمة — المدخلات تغيّرت، جارٍ إعادة الحساب أو راجع الخطأ أعلاه.';
+      sum.prepend(badge);
+    }
+  }
+  function clearStale() {
+    document.querySelectorAll('.stale').forEach(p => p.classList.remove('stale'));
+    document.querySelectorAll('.stale-badge').forEach(x => x.remove());
+  }
+  function scheduleRun() {
+    markStale();
+    clearTimeout(runTimer);
+    runTimer = setTimeout(() => run(false), 600);
+  }
   let last = null, lastMeta = '';
   function run(scrollToSummary) {
     updatePrintMeta();
@@ -1118,4 +1158,4 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits,
-  validateInputs, spansToRecipe };
+  validateInputs, spansToRecipe, autoDistances, distTolerance };
