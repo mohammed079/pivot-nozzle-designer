@@ -379,11 +379,21 @@ if (typeof document !== 'undefined') {
         new Date().toLocaleDateString('ar-EG') + ' · ' + r.rows.length + ' أبراج · نصف قطر ' +
         r.radiusM.toFixed(2) + ' م · عرض الجرّة ' + r.ridgeWidthM + ' م · الفدان ' +
         r.feddanM2 + ' م² · نصف الدائرة ' + r.halfFeddan.toFixed(3) +
-        ' فدان · العجلة الكاملة ' + r.fullFeddan.toFixed(3) + ' فدان</p>';
+        ' فدان · العجلة الكاملة ' + r.fullFeddan.toFixed(3) + ' فدان</p><p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
+      if (window.SaylShare) SaylShare.setResults(() => [
+        'سَيل — إجماليات حاسبة المساحات',
+        'عدد الأبراج: ' + r.rows.length + ' — نصف القطر الفعلي: ' + r.radiusM.toFixed(2) + ' م',
+        'عدد الجور: ' + r.totalRidges,
+        'مساحة نصف الدائرة: ' + r.halfFeddan.toFixed(3) + ' فدان (' + r.halfHa.toFixed(3) + ' هكتار)',
+        'مساحة العجلة: ' + r.fullFeddan.toFixed(3) + ' فدان (' + r.fullHa.toFixed(3) + ' هكتار)',
+        'عدد الجور المزروعة: ' + r.plantedRidges + ' — مساحة المزروعة: ' + r.plantedFeddan.toFixed(3) + ' فدان',
+        'عدد الجور المتبقية: ' + r.remainingRidges + ' — مساحة المتبقية: ' + r.remainingFeddan.toFixed(3) + ' فدان'
+      ].concat(warnings.length ? ['تنبيهات: ' + warnings.join(' · ')] : []).join('\n'));
       box.innerHTML = '<h2>النتيجة</h2>' +
         (cards ? '<div class="cards">' + cards + '</div>' : '') + sliceChart + towerTable + detailTable;
     } catch (e) {
       lastAreaResult = null;
+      if (window.SaylShare) SaylShare.clearResults();
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }

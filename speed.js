@@ -35,13 +35,14 @@ function clockText(totalMinutes) {
   const mm = String(mins % 60).padStart(2, '0');
   return { clock: hh + ':' + mm, dayOffset: day + Math.floor(mins / 1440) };
 }
-function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, flow = null, flowUnit = 'm3h', startTime = null }) {
+function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, flow = null, flowUnit = 'm3h', startTime = null, areaHa = null }) {
   if (flow != null) flowM3h = flowToM3h(flow, flowUnit);
   if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
   if (!(knownHours > 0)) throw new Error('زمن الدورة المعروف أكبر من صفر');
   if (customPct != null && !(customPct > 0 && customPct <= 100))
     throw new Error('النسبة اليدوية بين 1 و100%');
   if (flowM3h != null && !(flowM3h > 0)) throw new Error('تصرف البير أكبر من صفر');
+  if (areaHa != null && !(areaHa > 0)) throw new Error('مساحة الجهاز أكبر من صفر');
   const startMin = parseStartTime(startTime);
   const pcts = [];
   for (let p = 100; p >= 5; p -= 5) pcts.push(p);
@@ -55,15 +56,17 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, fl
       pct: p, revHours,
       waterM3: flowM3h == null ? null : flowM3h * revHours,
       waterGal: flowM3h == null ? null : m3ToGallons(flowM3h * revHours),
+      depthMm: (flowM3h == null || areaHa == null) ? null : flowM3h * revHours / (areaHa * 10),
       endClock: end ? end.clock : null,
       endDayOffset: end ? end.dayOffset : null,
       custom: customPct != null && p === customPct,
       known: p === knownPct
     };
   });
-  return { knownPct, knownHours, flowM3h, flowUnit, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
+  return { knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
     basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
       (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة' + (flowUnit === 'gpm' ? ' (1 GPM = 0.227125 م³/ساعة، والكمية بالجالون)' : ' (الكمية بالمتر المكعب)')) +
+      (areaHa == null ? '' : '؛ عمق اللفة (مم) = كمية مياه الدورة (م³) ÷ (مساحة الجهاز بالهكتار × 10)') +
       (startMin == null ? '' : '؛ ساعة الانتهاء = ساعة البدء + زمن الدورة') };
 }
 if (typeof document !== 'undefined') {
@@ -93,19 +96,21 @@ if (typeof document !== 'undefined') {
     const cv = $('speedCustomPct').value.trim(), cp = cv === '' ? null : +cv;
     const fv = $('speedFlow').value.trim(), flow = fv === '' ? null : +fv;
     const start = $('speedStart').value.trim() || null;
+    const av = $('speedAreaHa') ? $('speedAreaHa').value.trim() : '', areaHa = av === '' ? null : +av;
     fieldError('speedKnownPct', kp > 0 && kp <= 100 ? '' : 'النسبة بين 1 و100%.');
     fieldError('speedKnownHours', kh > 0 ? '' : 'زمن الدورة أكبر من صفر.');
     fieldError('speedCustomPct', cp == null || (cp > 0 && cp <= 100) ? '' : 'النسبة بين 1 و100%.');
     fieldError('speedFlow', flow == null || flow > 0 ? '' : 'تصرف البير أكبر من صفر.');
     fieldError('speedStart', '');
+    fieldError('speedAreaHa', areaHa == null || areaHa > 0 ? '' : 'مساحة الجهاز أكبر من صفر.');
     try {
-      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start });
+      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flow, flowUnit, startTime: start, areaHa });
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
       const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
       const fullBox = box.querySelector && box.querySelector('#speedFullTable');
       const showFull = !!(fullBox && fullBox.checked);
       /* كل نتيجة بعلامة اختيار: زمن وكمية وساعة انتهاء، والافتراضي الكل */
-      let chosen = ['speedTime', 'speedWater', 'speedEnd'];
+      let chosen = ['speedTime', 'speedWater', 'speedDepth', 'speedEnd'];
       try { const v = JSON.parse(localStorage.getItem('sayl-speed-results-v1') || '{}');
         if (Array.isArray(v)) chosen = v; } catch (e) {}
       const has = id => chosen.includes(id);
@@ -114,8 +119,19 @@ if (typeof document !== 'undefined') {
          ومفتاح «اعرض الجدول كامل» يوسع الصفوف من المختصرة لكل 5%. */
       const shown = showFull ? st.rows
         : st.rows.filter(r => r.pct % 10 === 0 || r.known || r.custom);
+      if (window.SaylShare) SaylShare.setResults(() => {
+        const pick = st.rows.filter(r => r.known || r.custom || r.pct === 100);
+        return ['سَيل — إجماليات حاسبة السرعة',
+          'النقطة المعروفة: ' + st.knownPct + '% ← ' + st.knownHours.toFixed(2) + ' ساعة للفة']
+          .concat(pick.map(r => r.pct + '%: زمن اللفة ' + r.revHours.toFixed(2) + ' ساعة' +
+            (r.waterM3 == null ? '' : ' — كمية المياه ' +
+              (flowUnit === 'gpm' ? r.waterGal.toFixed(0) + ' جالون' : r.waterM3.toFixed(1) + ' م³')) +
+            (r.depthMm == null ? '' : ' — عمق اللفة ' + r.depthMm.toFixed(2) + ' مم') +
+            (r.endClock ? ' — الانتهاء ' + r.endClock + ' (' + dayLabel(r.endDayOffset) + ')' : '')))
+          .join('\n');
+      });
       box.innerHTML = '<div class="result-choices">' +
-        [['speedTime', 'زمن الدورة'], ['speedWater', 'كمية مياه الدورة'], ['speedEnd', 'ساعة الانتهاء']]
+        [['speedTime', 'زمن الدورة'], ['speedWater', 'كمية مياه الدورة'], ['speedDepth', 'عمق اللفة (مم)'], ['speedEnd', 'ساعة الانتهاء']]
           .map(([id, label]) => '<label class="result-box"><input type="checkbox" data-speed-result="' + id + '"' +
             (has(id) ? ' checked' : '') + '> ' + label + '</label>').join('') + '</div>' +
         '<label class="check speed-full-toggle"><input type="checkbox" id="speedFullTable"' +
@@ -123,11 +139,13 @@ if (typeof document !== 'undefined') {
         '<table><thead><tr><th>نسبة السرعة %</th>' +
         (has('speedTime') ? '<th>زمن الدورة (ساعة)</th>' : '') +
         (has('speedWater') ? '<th>كمية مياه الدورة (' + waterUnit + ')</th>' : '') +
+        (has('speedDepth') ? '<th>عمق اللفة (مم)</th>' : '') +
         (has('speedEnd') ? '<th>ساعة الانتهاء</th>' : '') +
         '</tr></thead><tbody>' +
         shown.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}>${pctCell(r)}` +
           (has('speedTime') ? `<td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td>` : '') +
           (has('speedWater') ? `<td data-label="كمية مياه الدورة (${waterUnit})">${flow == null ? '—' : num(flowUnit === 'gpm' ? r.waterGal : r.waterM3, flowUnit === 'gpm' ? 0 : 1)}</td>` : '') +
+          (has('speedDepth') ? `<td data-label="عمق اللفة (مم)">${r.depthMm == null ? '—' : num(r.depthMm, 2)}</td>` : '') +
           (has('speedEnd') ? `<td data-label="ساعة الانتهاء">${start == null ? '—' : '<bdi dir="ltr" class="num">' + r.endClock + '</bdi> (' + dayLabel(r.endDayOffset) + ')'}</td>` : '') +
           '</tr>').join('') +
         '</tbody></table><p class="note">' + st.basis + '.</p>';
@@ -142,6 +160,7 @@ if (typeof document !== 'undefined') {
         }));
     } catch (e) {
       if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
+      if (window.SaylShare) SaylShare.clearResults();
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
@@ -158,7 +177,7 @@ if (typeof document !== 'undefined') {
     printFolded = [];
   });
   document.addEventListener('DOMContentLoaded', () => {
-    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart'].forEach(id => {
+    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart', 'speedAreaHa'].forEach(id => {
       const el = $(id); if (el) el.addEventListener('input', renderSpeed);
     });
     if ($('speedFlowUnitM3h')) $('speedFlowUnitM3h').addEventListener('click', () => setFlowUnit('m3h'));

@@ -404,3 +404,7 @@ body.dark .mobile-bar{background:#050807}
   body.area-page #areaResult td{display:table-cell;text-align:center;border-bottom:1px solid #C9BFA3;padding:3px 4px}
   body.area-page #areaResult td::before{content:none}
 }
+
+footer .disclaimer{font-weight:700;color:var(--water)}
+.share-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+@media print{.share-tools{display:none!important}}

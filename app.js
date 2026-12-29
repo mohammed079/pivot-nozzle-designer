@@ -1042,7 +1042,7 @@ function neoPrintHTML(result, opts = {}) {
       ['طول الدروب', n(result.dropM) + ' م'],
       ['متوسط مقاس كامل / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
     ]) + warn +
-    '<p class="neo-note">قيم نظرية بالمعادلات على المدخلات المعلنة — تحقق بقياسات ميدانية قبل الشراء والتركيب. ' +
+    '<p class="neo-note">النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ. ' +
     'كفاءة 100% نظرية وريح صفر، وفقد خرطوم الدروب غير محسوب.</p></section>';
   const page2 = '<section class="neo-page">' + head('مواصفات النظام') +
     tbl(['البحر (البرج)', 'النوع', 'الكود', 'الطول م', 'مواضع أنبوب', 'رشاشات', 'سدادات', 'خطوة مخرج م', 'تباعد رشاشات م'],
@@ -1837,7 +1837,7 @@ if (typeof document !== 'undefined') {
     const family = FAMILIES_DATA.find(f => f.id === famSel.value);
     if (family && $('autosys').checked) sysSel.value = family.system;
     const { errors, spans, marks } = collectErrors();
-    if (!showErrors(errors, scrollToSummary)) { last = null; saveState(); return; }
+    if (!showErrors(errors, scrollToSummary)) { last = null; if (window.SaylShare) SaylShare.clearResults(); saveState(); return; }
     try {
       const input = { Q: inputQgpm(), spans, IDmm: +$('IDmm').value, C: +$('C').value,
         dropM: +$('dropM').value, endBasis: $('endBasis').value, endP: inputEndPsi(),
@@ -1875,6 +1875,18 @@ if (typeof document !== 'undefined') {
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a> — ${esc(r.system.kBasis)}.</p>` : ''}
         ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
 
+      if (window.SaylShare) SaylShare.setResults(() => [
+        'سَيل — إجماليات تصميم الفواني',
+        'طول الجهاز: ' + f2(ms.lengthM, 1) + ' م (' + input.spans.length + ' بحور/أبراج)',
+        'ضغط قاعدة لازم: ' + press(r.Pp),
+        'مجموع الباقة أمامي: ' + flow(r.forward.Q) + ' (' + f2(ms.forwardDiffPct) + '% من الثابت)',
+        'ضغط نهاية أنبوب فعلي: ' + press(r.forward.pipeEnd),
+        'متوسط مقاس كامل: #' + f2(ms.avgFull),
+        'عمق إجمالي فعلي: ' + f2(ms.depthMmDay) + ' مم/يوم عند تشغيل 24 ساعة',
+        r.pipeOutlets + ' موضع أنبوب، ' + r.sprinklerCount + ' رشاشًا' +
+          (r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''),
+        'احتكاك: ' + press(r.fric) + ' — ضغط فوهة أخيرة: ' + press(r.forward.pNozEnd)
+      ].join('\n'));
       $('profile').innerHTML = profileSVG(r);
       $('rateStrip').innerHTML = rateStripSVG(r);
 
@@ -1967,7 +1979,7 @@ if (typeof document !== 'undefined') {
       }
     } catch (e) {
       showErrors({ spans: e.message }, scrollToSummary);
-      last = null;
+      last = null; if (window.SaylShare) SaylShare.clearResults();
     }
   }
   /* المكان اختياري: متوسط رياح من Open-Meteo (ERA5) أو إدخال يدوي،
@@ -2202,7 +2214,8 @@ if (typeof document !== 'undefined') {
             visibleWarnings(last.warnings)
               .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
           (lastBlockers.length ? '<p><b>تحذير مانع: ورق التركيب محجوب من هذه الطباعة.</b></p>' : '') +
-          (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '');
+          (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '') +
+          '<p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
       }
       if ($('printChoice')) $('printChoice').hidden = true;
       window.print();
