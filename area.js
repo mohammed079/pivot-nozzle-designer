@@ -55,6 +55,9 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
       : p >= counts[i] ? areaM2 : sliceAreaM2(R, plantedFromM, plantedToM);
     return { tower: i + 1, lengthM: L, fromM: a, toM: b, ridgesExact: L / ridgeWidthM,
       ridges: counts[i], cumRidges, ridgeAreaFeddan: counts[i] ? areaM2 / feddanM2 / counts[i] : 0,
+      ridgeAreaHa: counts[i] ? areaM2 / 10000 / counts[i] : 0,
+      densityFeddan: areaM2 ? counts[i] / (areaM2 / feddanM2) : 0,
+      densityHa: areaM2 ? counts[i] / (areaM2 / 10000) : 0,
       /* طول الجرّة الطولي عند موضعها: وتر الدائرة 2√(R²−x²) */
       ridgeLenStartM: 2 * Math.sqrt(Math.max(0, R * R - a * a)),
       ridgeLenEndM: 2 * Math.sqrt(Math.max(0, R * R - b * b)),
@@ -85,7 +88,9 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
     plantedHa: rows.reduce((s, r) => s + r.plantedHa, 0),
     remainingRidges: totalRidges - rows.reduce((s, r) => s + r.plantedRidges, 0),
     remainingFeddan: halfM2 / feddanM2 - rows.reduce((s, r) => s + r.plantedFeddan, 0),
-    remainingHa: halfM2 / 10000 - rows.reduce((s, r) => s + r.plantedHa, 0) };
+    remainingHa: halfM2 / 10000 - rows.reduce((s, r) => s + r.plantedHa, 0),
+    densityFeddan: halfM2 ? totalRidges / (halfM2 / feddanM2) : 0,
+    densityHa: halfM2 ? totalRidges / (halfM2 / 10000) : 0 };
 }
 
 
@@ -102,7 +107,7 @@ const AREA_CIRCLE_COLORS = { planted: '#009E73', selected: '#006B4F', start: '#E
   unplanted: '#E6E8EB', border: '#475569', center: '#263238', nominal: '#8A8F98' };
 const areaChordHalfUnits = (distM, radiusM) =>
   Math.sqrt(Math.max(0, 480 * 480 - Math.pow(distM * 480 / radiusM, 2)));
-function areaStripGeometry(r, mode = 'half', displayWidthPx = 640, selectedTower = 0) {
+function areaStripGeometry(r, mode = 'half', displayWidthPx = 640, selectedTower = 0, unit = 'feddan') {
   if (!r || !(r.radiusM > 0)) return null;
   const full = mode === 'full', scale = 480 / r.radiusM, centerY = full ? 500 : 20;
   const n = r.rows.length;
@@ -119,9 +124,13 @@ function areaStripGeometry(r, mode = 'half', displayWidthPx = 640, selectedTower
       chordEndM: 2 * Math.sqrt(Math.max(0, r.radiusM ** 2 - x.toM ** 2)),
       yFrom: centerY + x.fromM * scale, yTo: centerY + x.toM * scale,
       yMid: centerY + (x.fromM + x.toM) / 2 * scale,
-      /* رقم البرج ومسافة نهايته بس؛ فوق 10 أبراج: 1 وكل خامس والأخير */
+      /* رقم البرج ومساحة البرج بالفدان بس؛ فوق 10 أبراج: 1 وكل خامس والأخير.
+         البعد بالمتر في البطاقة والجدول. labelX سايب 45 وحدة من الحافة اليمين
+         (نحو 16px على شاشة 360px) عشان النص الأطول ما يتقصش على الموبايل. */
       labelVisible: n <= 10 || x.tower === 1 || x.tower % 5 === 0 || x.tower === n,
-      labelText: x.tower + ' · ' + (+x.toM.toFixed(2)) + ' m', row: x };
+      labelX: 955,
+      labelText: x.tower + ' · ' + (unit === 'ha' ? x.areaHa : x.areaFeddan).toFixed(2) +
+        (unit === 'ha' ? ' هكتار' : ' فدان'), row: x };
   });
   return { mode: full ? 'full' : 'half',
     viewBox: full ? '0 0 1000 1000' : '0 0 1000 520',
@@ -188,13 +197,14 @@ const areaSectorPath = (innerUnits, outerUnits, mode = 'half') =>
 
 /* حفظ الإعدادات ومشاركة رابط بالبيانات: حالة أرقام واختيارات بس،
    وتتنقى بقوائم بيضاء قبل ما تدخل أي خانة أو قالب. */
-const AREA_RESULT_IDS = ['totalTop','sideWarning','radius','fullFeddan','fullHa','nominalRadius','radiusDiff','areaDiff',
-  'totalRidgesExact','totalRidges','halfFeddan','halfHa','plantedRidges','plantedArea',
+const AREA_RESULT_IDS = ['totalTop','sideWarning','radius','fullFeddan','nominalRadius','radiusDiff','areaDiff',
+  'totalRidgesExact','totalRidges','halfFeddan','ridgeDensity','plantedRidges','plantedArea',
   'remainingRidges','remainingArea','sliceChart','circleChart','towerTable','plantedTable',
   'towerDetail','equation','tips'];
 const AREA_CIRCLE_MODES = ['half','full','both','custom'];
+const AREA_UNITS = ['feddan','ha'];
 const AREA_DEFAULTS = { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
-  plantedSide: 'center', circleMode: 'custom', lengths: ['56','54','54','54','54','54'], planted: [],
+  plantedSide: 'center', circleMode: 'custom', areaUnit: 'feddan', lengths: ['56','54','54','54','54','54'], planted: [],
   resultsVersion: 5,
   /* مبدأ محمد: فلتر من أول النتيجة لتحت كله؛ الرسم ظاهر افتراضيًا والباقي مخفي لحد ما يعلّم عليه */
   results: ['circleChart'] };
@@ -208,14 +218,17 @@ function sanitizeAreaState(raw) {
   const tc = Math.round(+raw.towerCount);
   /* إصدار 5: فلتر من أول النتيجة لتحت كله. اختيارات إصدار 4 تُحفظ كما هي
      (والإجمالي والتنبيه الجديدان غير مختارين)، وأي حالة أقدم تتصفّر للرسم فقط. */
-  const results = (raw.resultsVersion === 4 || raw.resultsVersion === 5) && Array.isArray(raw.results)
-    ? [...new Set(raw.results.filter(x => AREA_RESULT_IDS.includes(x)))]
+  const rawResults = (raw.resultsVersion === 4 || raw.resultsVersion === 5) && Array.isArray(raw.results)
+    ? raw.results.map(x => x === 'fullHa' ? 'fullFeddan' : x === 'halfHa' ? 'halfFeddan' : x) : null;
+  const results = rawResults
+    ? [...new Set(rawResults.filter(x => AREA_RESULT_IDS.includes(x)))]
     : AREA_DEFAULTS.results.slice();
   return { towerCount: isFinite(tc) ? Math.min(20, Math.max(1, tc)) : 6,
     ridgeWidth: numStr(raw.ridgeWidth), feddanM2: numStr(raw.feddanM2),
     nominalFeddan: numStr(raw.nominalFeddan),
     plantedSide: raw.plantedSide === 'tip' ? 'tip' : 'center',
     circleMode: AREA_CIRCLE_MODES.includes(raw.circleMode) ? raw.circleMode : 'custom',
+    areaUnit: AREA_UNITS.includes(raw.areaUnit) ? raw.areaUnit : 'feddan',
     lengths: arr20(raw.lengths), planted: arr20(raw.planted),
     resultsVersion: 5, results };
 }
@@ -235,10 +248,10 @@ function areaStateFromHash(hash) {
 /* أمثلة جاهزة قابلة للتعديل، لا توصيات زراعية ثابتة */
 const AREA_EXAMPLES = {
   potato6: { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '71.4',
-    plantedSide: 'center', circleMode: 'custom', lengths: ['56','54','54','54','54','54'],
+    plantedSide: 'center', circleMode: 'custom', areaUnit: 'feddan', lengths: ['56','54','54','54','54','54'],
     planted: [], resultsVersion: 5, results: AREA_DEFAULTS.results.slice() },
   wheat8: { towerCount: 8, ridgeWidth: '1.8', feddanM2: '4200', nominalFeddan: '',
-    plantedSide: 'center', circleMode: 'custom',
+    plantedSide: 'center', circleMode: 'custom', areaUnit: 'feddan',
     lengths: ['54','54','54','54','54','54','54','54'], planted: [],
     resultsVersion: 5, results: AREA_DEFAULTS.results.slice() },
 };
@@ -264,42 +277,43 @@ function parseAreaLengthsText(text) {
   }
   return lengths;
 }
-function areaExportRows(r) {
+function areaExportRows(r, unit = 'feddan') {
+  const ha = unit === 'ha', u = ha ? 'هكتار' : 'فدان';
+  const A = (fed, hect) => +(ha ? hect : fed).toFixed(6);
   const head = ['المرحلة','الطول (م)','عدد الجرر (دقيق)','عدد الجرر (صحيح)',
-    'الجرر الصحيحة التراكمي','من (م)','إلى (م)','المساحة التراكمية (فدان)',
-    'مساحة المرحلة (فدان)','مساحة الجرّة (فدان)','طول الجرّة عند البداية (م)',
-    'طول الجرّة عند النهاية (م)','مساحة المرحلة (هكتار)','نسبة المرحلة من نصف الدائرة %',
-    'عدد الجرر المزروعة','مساحة المزروعة (فدان)','عدد الجرر المتبقية','مساحة المتبقية (فدان)'];
+    'الجرر الصحيحة التراكمي','من (م)','إلى (م)','المساحة التراكمية (' + u + ')',
+    'مساحة المرحلة (' + u + ')','مساحة الجرّة (' + u + ')','طول الجرّة عند البداية (م)',
+    'طول الجرّة عند النهاية (م)','كثافة الجرر (جرّة/' + u + ')','نسبة المرحلة من نصف الدائرة %',
+    'عدد الجرر المزروعة','مساحة المزروعة (' + u + ')','عدد الجرر المتبقية','مساحة المتبقية (' + u + ')'];
   const rows = r.rows.map(x => ['برج ' + x.tower, x.lengthM, +x.ridgesExact.toFixed(6), x.ridges,
-    x.cumRidges, x.fromM, x.toM, +x.cumFeddan.toFixed(6), +x.areaFeddan.toFixed(6),
-    +x.ridgeAreaFeddan.toFixed(6), +x.ridgeLenStartM.toFixed(6), +x.ridgeLenEndM.toFixed(6),
-    +x.areaHa.toFixed(6), +x.sharePct.toFixed(4), x.plantedRidges,
-    +x.plantedFeddan.toFixed(6), x.remainingRidges, +x.remainingFeddan.toFixed(6)]);
+    x.cumRidges, x.fromM, x.toM, A(x.cumFeddan, x.cumHa), A(x.areaFeddan, x.areaHa),
+    A(x.ridgeAreaFeddan, x.ridgeAreaHa), +x.ridgeLenStartM.toFixed(6), +x.ridgeLenEndM.toFixed(6),
+    A(x.densityFeddan, x.densityHa), +x.sharePct.toFixed(4), x.plantedRidges,
+    A(x.plantedFeddan, x.plantedHa), x.remainingRidges, A(x.remainingFeddan, x.remainingHa)]);
   rows.push(['الإجمالي', r.radiusM, +r.totalRidgesExact.toFixed(6), r.totalRidges,
-    r.totalRidges, 0, r.radiusM, +r.halfFeddan.toFixed(6), +r.halfFeddan.toFixed(6),
-    '', '', '', +r.halfHa.toFixed(6), 100, r.plantedRidges,
-    +r.plantedFeddan.toFixed(6), r.remainingRidges, +r.remainingFeddan.toFixed(6)]);
+    r.totalRidges, 0, r.radiusM, A(r.halfFeddan, r.halfHa), A(r.halfFeddan, r.halfHa),
+    '', '', '', A(r.densityFeddan, r.densityHa), 100, r.plantedRidges,
+    A(r.plantedFeddan, r.plantedHa), r.remainingRidges, A(r.remainingFeddan, r.remainingHa)]);
   const plantedHead = ['البرج','عدد جرر البرج','الجرر المزروعة','من بعد (م)','إلى بعد (م)',
-    'المساحة (فدان)','المساحة (هكتار)','نسبة المزروع من البرج %',
-    'الجرر المتبقية في البرج','تنبيه'];
+    'المساحة (' + u + ')','نسبة المزروع من البرج %','الجرر المتبقية في البرج','تنبيه'];
   const plantedRows = r.rows.map(x => x.plantedInput == null
-    ? ['برج ' + x.tower, x.ridges, '', '', '', '', '', '', '', '']
+    ? ['برج ' + x.tower, x.ridges, '', '', '', '', '', '', '']
     : ['برج ' + x.tower, x.ridges, x.plantedInput, +x.plantedFromM.toFixed(6),
-      +x.plantedToM.toFixed(6), +x.plantedFeddan.toFixed(6), +x.plantedHa.toFixed(6),
+      +x.plantedToM.toFixed(6), A(x.plantedFeddan, x.plantedHa),
       +x.plantedPct.toFixed(4), x.remainingRidges, x.plantedWarning]);
   plantedRows.push(['الإجمالي', r.totalRidges, r.plantedRidges, '', '',
-    +r.plantedFeddan.toFixed(6), +r.plantedHa.toFixed(6), '', '', '']);
+    A(r.plantedFeddan, r.plantedHa), '', '', '']);
   plantedRows.push(['المتبقي من نصف الدائرة', '', r.remainingRidges, '', '',
-    +r.remainingFeddan.toFixed(6), +r.remainingHa.toFixed(6), '', '', '']);
+    A(r.remainingFeddan, r.remainingHa), '', '', '']);
   return [head, ...rows, [], ['مساحة الجرر المزروعة في كل برج'], plantedHead, ...plantedRows];
 }
-function areaCsvText(r) {
+function areaCsvText(r, unit) {
   const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
-  return '\ufeff' + areaExportRows(r).map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return '\ufeff' + areaExportRows(r, unit).map(row => row.map(cell).join(',')).join('\r\n') + '\r\n';
 }
-function areaExcelText(r) {
+function areaExcelText(r, unit) {
   const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const rows = areaExportRows(r).map((row, ri) => '<Row>' + row.map(v =>
+  const rows = areaExportRows(r, unit).map((row, ri) => '<Row>' + row.map(v =>
     '<Cell><Data ss:Type="' + (ri && typeof v === 'number' ? 'Number' : 'String') + '">' +
     esc(v) + '</Data></Cell>').join('') + '</Row>').join('');
   return '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n' +
@@ -332,6 +346,9 @@ function areaToSheetHash(rawState, record) {
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
   const num = (v, d) => '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
+  const areaUnitNow = () => $('areaUnit') && $('areaUnit').value === 'ha' ? 'ha' : 'feddan';
+  const unitAr = () => areaUnitNow() === 'ha' ? 'هكتار' : 'فدان';
+  const av = (fed, ha) => areaUnitNow() === 'ha' ? ha : fed;
   function fieldError(id, msg) {
     const e = $('err-' + id), el = $(id);
     if (e) { e.textContent = msg || ''; e.hidden = !msg; }
@@ -346,7 +363,8 @@ if (typeof document !== 'undefined') {
     r.rows.forEach((x, k) => {
       const e = $('lenInfo' + fieldIdx[k]); if (!e) return;
       e.innerHTML = 'الجرر: ' + num(x.ridges, 0) +
-        ' · المساحة: ' + num(x.areaFeddan, 3) + ' فدان (' + num(x.areaHa, 3) + ' هكتار)';
+        ' · المساحة: ' + num(av(x.areaFeddan, x.areaHa), 3) + ' ' + unitAr() +
+        ' · الكثافة: ' + num(av(x.densityFeddan, x.densityHa), 2) + ' جرّة/' + unitAr();
     });
   }
   let towerCountError = '', lastAreaResult = null;
@@ -402,7 +420,7 @@ if (typeof document !== 'undefined') {
         'text-anchor': 'start', 'dominant-baseline': 'middle', direction: 'rtl' });
       labels.push(label);
       const tr = document.createElement('tr'), cells = [];
-      for (let c = 0; c < 9; c++) { const td = document.createElement('td'); tr.appendChild(td); cells.push(td); }
+      for (let c = 0; c < 10; c++) { const td = document.createElement('td'); tr.appendChild(td); cells.push(td); }
       $('areaCircleAltBody').appendChild(tr); altRows.push({ tr, cells });
     }
     const zoomFurrows = [];
@@ -469,7 +487,7 @@ if (typeof document !== 'undefined') {
     section.classList.toggle('is-half-circle', mode !== 'full');
     const displayW = circleEls.svg.clientWidth || 640;
     if (r && circleSelected > r.rows.length) circleSelected = r.rows.length;
-    const g = areaStripGeometry(r, mode, displayW, circleSelected);
+    const g = areaStripGeometry(r, mode, displayW, circleSelected, areaUnitNow());
     circleEls.svg.setAttribute('viewBox', mode === 'full' ? '0 0 1000 1000' : '0 0 1000 520');
     circleEls.svg.style.aspectRatio = mode === 'full' ? '1 / 1' : '1000 / 520';
     const centerY = mode === 'full' ? 500 : 20;
@@ -501,7 +519,7 @@ if (typeof document !== 'undefined') {
         ? 'الرسم متوقف: ' + error
         : 'ادخل طول برج واحد على الأقل عشان يظهر رسم الشرايط.';
       ['areaCardTower','areaCardRange','areaCardLength','areaCardRidges','areaCardPlanted',
-       'areaCardRemaining','areaCardArea','areaCardPlantedArea','areaCardSide']
+       'areaCardRemaining','areaCardArea','areaCardPlantedArea','areaCardDensity','areaCardSide']
         .forEach(id => { $(id).textContent = '—'; });
       $('areaCircleCardTitle').textContent = 'بيانات البرج المحدد';
       return;
@@ -523,7 +541,8 @@ if (typeof document !== 'undefined') {
         ' متر، إجمالي الجرر ' + x.ridges + '، المزروعة ' +
         (x.plantedInput == null ? 'لا شيء (فارغ)' : x.plantedInput) +
         '، المتبقية ' + x.remainingRidges + '، مساحة البرج ' +
-        x.areaFeddan.toFixed(3) + ' فدان، الزراعة ' + sideAr);
+        av(x.areaFeddan, x.areaHa).toFixed(3) + ' ' + unitAr() + '، كثافة الجرر ' +
+        av(x.densityFeddan, x.densityHa).toFixed(2) + ' جرّة/' + unitAr() + '، الزراعة ' + sideAr);
       const pr = strip.plantedRangeM;
       const pd = pr ? areaStripPath(pr[0], pr[1], r.radiusM, mode) : '';
       [circleEls.planted[i], circleEls.hatch[i]].forEach(e => {
@@ -539,7 +558,7 @@ if (typeof document !== 'undefined') {
       } else startEl.setAttribute('hidden', '');
       const label = circleEls.labels[i];
       label.textContent = strip.labelText;
-      label.setAttribute('x', 985);
+      label.setAttribute('x', strip.labelX);
       label.setAttribute('y', strip.yMid.toFixed(2));
       label.setAttribute('font-size', fontUnits.toFixed(2));
       label.setAttribute('opacity', sel || !circleSelected || !circleInteracted ? 1 : 0.45);
@@ -548,7 +567,7 @@ if (typeof document !== 'undefined') {
       circleEls.altRows[i].tr.hidden = false;
       [x.tower, x.fromM.toFixed(2), x.toM.toFixed(2), x.lengthM.toFixed(2), x.ridges,
        x.plantedInput == null ? 'فارغ' : x.plantedInput, x.remainingRidges,
-       x.areaFeddan.toFixed(3), sideAr].forEach((v, c) => { cells[c].textContent = v; });
+       av(x.areaFeddan, x.areaHa).toFixed(3), av(x.densityFeddan, x.densityHa).toFixed(2), sideAr].forEach((v, c) => { cells[c].textContent = v; });
     });
     for (let i = g.strips.length; i < 20; i++) {
       circleEls.strips[i].setAttribute('hidden', '');
@@ -601,8 +620,11 @@ if (typeof document !== 'undefined') {
     $('areaCardRidges').textContent = x ? x.ridges : '—';
     $('areaCardPlanted').textContent = x ? (x.plantedInput == null ? 'فارغ = ماتزرعش' : x.plantedInput) : '—';
     $('areaCardRemaining').textContent = x ? x.remainingRidges : '—';
-    $('areaCardArea').textContent = x ? x.areaFeddan.toFixed(3) + ' فدان (' + x.areaHa.toFixed(3) + ' هكتار)' : '—';
-    $('areaCardPlantedArea').textContent = x ? x.plantedFeddan.toFixed(3) + ' فدان (' + x.plantedHa.toFixed(3) + ' هكتار)' : '—';
+    $('areaCardArea').textContent = x ? av(x.areaFeddan, x.areaHa).toFixed(3) + ' ' + unitAr() : '—';
+    $('areaCardPlantedArea').textContent = x ? av(x.plantedFeddan, x.plantedHa).toFixed(3) + ' ' + unitAr() : '—';
+    if ($('areaCardDensity')) $('areaCardDensity').textContent = x ? av(x.densityFeddan, x.densityHa).toFixed(2) + ' جرّة/' + unitAr() : '—';
+    const altHead = $('areaCircleAltAreaHead'); if (altHead) altHead.textContent = 'مساحة البرج (' + unitAr() + ')';
+    const altDensityHead = $('areaCircleAltDensityHead'); if (altDensityHead) altDensityHead.textContent = 'كثافة الجرر (جرّة/' + unitAr() + ')';
     $('areaCardSide').textContent = x ? sideAr : '—';
     /* الشريط المكبّر للبرج المحدد */
     const zoomBox = $('areaZoomStrip');
@@ -747,12 +769,11 @@ if (typeof document !== 'undefined') {
       if (top) {
         const parts = [];
         if (has('radius')) parts.push('نصف قطر ' + num(r.radiusM, 1) + ' م');
-        if (has('fullFeddan')) parts.push(num(r.fullFeddan, 3) + ' فدان دائرة فعلية');
-        if (has('fullHa')) parts.push(num(r.fullHa, 3) + ' هكتار');
+        if (has('fullFeddan')) parts.push(num(av(r.fullFeddan, r.fullHa), 3) + ' ' + unitAr() + ' دائرة فعلية');
         if (has('totalRidgesExact')) parts.push(num(r.totalRidgesExact, 3) + ' جرّة دقيق');
         if (has('totalRidges')) parts.push(num(r.totalRidges, 0) + ' جرّة');
-        if (has('halfFeddan')) parts.push(num(r.halfFeddan, 3) + ' فدان نصف دائرة');
-        if (has('halfHa')) parts.push(num(r.halfHa, 3) + ' هكتار');
+        if (has('halfFeddan')) parts.push(num(av(r.halfFeddan, r.halfHa), 3) + ' ' + unitAr() + ' نصف دائرة');
+        if (has('ridgeDensity')) parts.push('كثافة الجرر ' + num(av(r.densityFeddan, r.densityHa), 2) + ' جرّة/' + unitAr());
         top.innerHTML = parts.length ? 'الإجمالي: ' + parts.join(' · ') : '';
         top.hidden = !has('totalTop') || !parts.length;
       }
@@ -761,36 +782,36 @@ if (typeof document !== 'undefined') {
         ? '<div class="card"><span>' + label + '</span><b>' + val + '</b></div>' : '';
       const cards = [
         card('radius', 'نصف القطر الفعلي (م) = مجموع الأطوال', num(r.radiusM, 2)),
-        card('fullFeddan', 'مساحة الدائرة الفعلية — مساحة العجلة (فدان)', num(r.fullFeddan, 3)),
-        card('fullHa', 'مساحة الدائرة الفعلية — مساحة العجلة (هكتار)', num(r.fullHa, 3)),
+        card('fullFeddan', 'مساحة الدائرة الفعلية — مساحة العجلة (' + unitAr() + ')', num(av(r.fullFeddan, r.fullHa), 3)),
         r.nominal ? card('nominalRadius', 'نصف القطر من المساحة الاسمية (م)', num(r.nominal.nominalRadiusM, 2)) : '',
         r.nominal ? card('radiusDiff', 'الفرق: الفعلي − الاسمي (م)', num(r.nominal.radiusDiffM, 2)) : '',
         r.nominal ? card('areaDiff', 'الفرق في المساحة عن الاسمية (%)', num(r.nominal.areaDiffPct, 2)) : '',
         card('totalRidgesExact', 'إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)', num(r.totalRidgesExact, 3)),
         card('totalRidges', 'إجمالي عدد الجرر (مقرّب لأقرب رقم صحيح)', num(r.totalRidges, 0)),
-        card('halfFeddan', 'مساحة نصف الدائرة (فدان)', num(r.halfFeddan, 3)),
-        card('halfHa', 'مساحة نصف الدائرة (هكتار)', num(r.halfHa, 3)),
+        card('halfFeddan', 'مساحة نصف الدائرة (' + unitAr() + ')', num(av(r.halfFeddan, r.halfHa), 3)),
+        card('ridgeDensity', 'كثافة الجرر (جرّة/' + unitAr() + ')', num(av(r.densityFeddan, r.densityHa), 2)),
         card('plantedRidges', 'عدد الجرر المزروعة (' + sideAr + ')', num(r.plantedRidges, 0)),
-        card('plantedArea', 'مساحة المزروعة (فدان)', num(r.plantedFeddan, 3)),
+        card('plantedArea', 'مساحة المزروعة (' + unitAr() + ')', num(av(r.plantedFeddan, r.plantedHa), 3)),
         card('remainingRidges', 'عدد الجرر المتبقية', num(r.remainingRidges, 0)),
-        card('remainingArea', 'مساحة المتبقية (فدان)', num(r.remainingFeddan, 3)),
+        card('remainingArea', 'مساحة المتبقية (' + unitAr() + ')', num(av(r.remainingFeddan, r.remainingHa), 3)),
       ].join('');
-      const maxSlice = Math.max(...r.rows.map(x => x.areaFeddan), 0.000001);
+      const maxSlice = Math.max(...r.rows.map(x => av(x.areaFeddan, x.areaHa)), 0.000001);
       const sliceChart = has('sliceChart')
         ? '<div class="slice-chart" role="img" aria-label="رسم شرائح مساحة الأبراج: برج 1 ' +
-          r.rows[0].areaFeddan.toFixed(3) + ' فدان وآخر برج ' +
-          r.rows[r.rows.length - 1].areaFeddan.toFixed(3) + ' فدان">' +
+          av(r.rows[0].areaFeddan, r.rows[0].areaHa).toFixed(3) + ' ' + unitAr() + ' وآخر برج ' +
+          av(r.rows[r.rows.length - 1].areaFeddan, r.rows[r.rows.length - 1].areaHa).toFixed(3) + ' ' + unitAr() + '">' +
           '<h3>شرائح المساحة — القريب من السنتر أكبر من الطرف</h3>' +
           r.rows.map(x => '<div class="slice-row"><span class="slice-label">برج ' + num(x.tower, 0) +
             '</span><span class="slice-track"><span class="slice-bar" style="width:' +
-            Math.max(2, x.areaFeddan / maxSlice * 100).toFixed(1) + '%"></span></span>' +
-            '<span class="slice-value">' + num(x.areaFeddan, 3) + ' فدان · ' +
+            Math.max(2, av(x.areaFeddan, x.areaHa) / maxSlice * 100).toFixed(1) + '%"></span></span>' +
+            '<span class="slice-value">' + num(av(x.areaFeddan, x.areaHa), 3) + ' ' + unitAr() + ' · ' +
             num(x.sharePct, 1) + '%</span></div>').join('') + '</div>' : '';
       const towerTable = has('towerTable')
         ? '<h3>توزيع الجرر والمساحة على الأبراج</h3><div class="tablewrap"><table><thead><tr><th>المرحلة</th><th>الطول (م)</th>' +
           '<th>عدد الجرر (دقيق)</th><th>عدد الجرر (صحيح)</th><th>الجرر الصحيحة التراكمي</th>' +
-          '<th>من (م)</th><th>إلى (م)</th><th>المساحة التراكمية (فدان)</th>' +
-          '<th>مساحة المرحلة (فدان)</th><th>مساحة الجرّة (فدان)</th>' +
+          '<th>من (م)</th><th>إلى (م)</th><th>المساحة التراكمية (' + unitAr() + ')</th>' +
+          '<th>مساحة المرحلة (' + unitAr() + ')</th><th>مساحة الجرّة (' + unitAr() + ')</th>' +
+          '<th>كثافة الجرر (جرّة/' + unitAr() + ')</th>' +
           '<th>طول الجرّة عند البداية (م)</th><th>طول الجرّة عند النهاية (م)</th></tr></thead><tbody>' +
           r.rows.map(x => '<tr><td data-label="المرحلة">برج ' + num(x.tower, 0) + '</td>' +
             '<td data-label="الطول (م)">' + num(x.lengthM, 2) + '</td>' +
@@ -799,33 +820,34 @@ if (typeof document !== 'undefined') {
             '<td data-label="الجرر الصحيحة التراكمي">' + num(x.cumRidges, 0) + '</td>' +
             '<td data-label="من (م)">' + num(x.fromM, 2) + '</td>' +
             '<td data-label="إلى (م)">' + num(x.toM, 2) + '</td>' +
-            '<td data-label="المساحة التراكمية (فدان)">' + num(x.cumFeddan, 3) + '</td>' +
-            '<td data-label="مساحة المرحلة (فدان)">' + num(x.areaFeddan, 3) + '</td>' +
-            '<td data-label="مساحة الجرّة (فدان)">' + num(x.ridgeAreaFeddan, 3) + '</td>' +
+            '<td data-label="المساحة التراكمية (' + unitAr() + ')">' + num(av(x.cumFeddan, x.cumHa), 3) + '</td>' +
+            '<td data-label="مساحة المرحلة (' + unitAr() + ')">' + num(av(x.areaFeddan, x.areaHa), 3) + '</td>' +
+            '<td data-label="مساحة الجرّة (' + unitAr() + ')">' + num(av(x.ridgeAreaFeddan, x.ridgeAreaHa), 3) + '</td>' +
+            '<td data-label="كثافة الجرر (جرّة/' + unitAr() + ')">' + num(av(x.densityFeddan, x.densityHa), 2) + '</td>' +
             '<td data-label="طول الجرّة عند البداية (م)">' + num(x.ridgeLenStartM, 2) + '</td>' +
             '<td data-label="طول الجرّة عند النهاية (م)">' + num(x.ridgeLenEndM, 2) + '</td></tr>').join('') +
           '<tr><td data-label="المرحلة">الإجمالي</td><td data-label="الطول (م)">' + num(r.radiusM, 2) +
           '</td><td data-label="عدد الجرر (دقيق)">' + num(r.totalRidgesExact, 3) +
           '</td><td data-label="عدد الجرر (صحيح)">' + num(r.totalRidges, 0) +
           '</td><td data-label="الجرر الصحيحة التراكمي">—</td><td data-label="من (م)">—</td>' +
-          '<td data-label="إلى (م)">—</td><td data-label="المساحة التراكمية (فدان)">—</td>' +
-          '<td data-label="مساحة المرحلة (فدان)">' + num(r.halfFeddan, 3) +
-          '</td><td data-label="مساحة الجرّة (فدان)">—</td>' +
+          '<td data-label="إلى (م)">—</td><td data-label="المساحة التراكمية (' + unitAr() + ')">—</td>' +
+          '<td data-label="مساحة المرحلة (' + unitAr() + ')">' + num(av(r.halfFeddan, r.halfHa), 3) +
+          '</td><td data-label="مساحة الجرّة (' + unitAr() + ')">—</td>' +
+          '<td data-label="كثافة الجرر (جرّة/' + unitAr() + ')">' + num(av(r.densityFeddan, r.densityHa), 2) + '</td>' +
           '<td data-label="طول الجرّة عند البداية (م)">—</td>' +
           '<td data-label="طول الجرّة عند النهاية (م)">—</td></tr>' +
           '</tbody></table></div>' : '';
       const plantedTable = has('plantedTable')
         ? '<h3>مساحة الجرر المزروعة في كل برج</h3><div class="tablewrap"><table><thead><tr>' +
           '<th>البرج</th><th>عدد جرر البرج</th><th>الجرر المزروعة</th><th>من بعد (م)</th>' +
-          '<th>إلى بعد (م)</th><th>المساحة (فدان)</th><th>المساحة (هكتار)</th>' +
+          '<th>إلى بعد (م)</th><th>المساحة (' + unitAr() + ')</th>' +
           '<th>نسبة المزروع من البرج %</th><th>الجرر المتبقية في البرج</th><th>تنبيه</th>' +
           '</tr></thead><tbody>' +
           r.rows.map(x => x.plantedInput == null
             ? '<tr><td data-label="البرج">برج ' + num(x.tower, 0) + '</td>' +
               '<td data-label="عدد جرر البرج">' + num(x.ridges, 0) + '</td>' +
               '<td data-label="الجرر المزروعة">—</td><td data-label="من بعد (م)">—</td>' +
-              '<td data-label="إلى بعد (م)">—</td><td data-label="المساحة (فدان)">—</td>' +
-              '<td data-label="المساحة (هكتار)">—</td>' +
+              '<td data-label="إلى بعد (م)">—</td><td data-label="المساحة (' + unitAr() + ')">—</td>' +
               '<td data-label="نسبة المزروع من البرج %">—</td>' +
               '<td data-label="الجرر المتبقية في البرج">—</td><td data-label="تنبيه"></td></tr>'
             : '<tr><td data-label="البرج">برج ' + num(x.tower, 0) + '</td>' +
@@ -833,8 +855,7 @@ if (typeof document !== 'undefined') {
               '<td data-label="الجرر المزروعة">' + num(x.plantedInput, 0) + '</td>' +
               '<td data-label="من بعد (م)">' + num(x.plantedFromM, 2) + '</td>' +
               '<td data-label="إلى بعد (م)">' + num(x.plantedToM, 2) + '</td>' +
-              '<td data-label="المساحة (فدان)">' + num(x.plantedFeddan, 3) + '</td>' +
-              '<td data-label="المساحة (هكتار)">' + num(x.plantedHa, 3) + '</td>' +
+              '<td data-label="المساحة (' + unitAr() + ')">' + num(av(x.plantedFeddan, x.plantedHa), 3) + '</td>' +
               '<td data-label="نسبة المزروع من البرج %">' + num(x.plantedPct, 2) + '</td>' +
               '<td data-label="الجرر المتبقية في البرج">' + num(x.remainingRidges, 0) + '</td>' +
               '<td data-label="تنبيه">' + x.plantedWarning + '</td></tr>').join('') +
@@ -842,37 +863,36 @@ if (typeof document !== 'undefined') {
           '<td data-label="عدد جرر البرج">' + num(r.totalRidges, 0) + '</td>' +
           '<td data-label="الجرر المزروعة">' + num(r.plantedRidges, 0) + '</td>' +
           '<td data-label="من بعد (م)">—</td><td data-label="إلى بعد (م)">—</td>' +
-          '<td data-label="المساحة (فدان)">' + num(r.plantedFeddan, 3) + '</td>' +
-          '<td data-label="المساحة (هكتار)">' + num(r.plantedHa, 3) + '</td>' +
+          '<td data-label="المساحة (' + unitAr() + ')">' + num(av(r.plantedFeddan, r.plantedHa), 3) + '</td>' +
           '<td data-label="نسبة المزروع من البرج %">—</td>' +
           '<td data-label="الجرر المتبقية في البرج">—</td><td data-label="تنبيه"></td></tr>' +
           '</tbody></table></div>' +
           '<h3>المتبقي من نصف الدائرة</h3><div class="cards">' +
-          '<div class="card"><span>مساحة نصف الدائرة (فدان)</span><b>' + num(r.halfFeddan, 3) + '</b></div>' +
-          '<div class="card"><span>المساحة المتبقية (فدان)</span><b>' + num(r.remainingFeddan, 3) + '</b></div>' +
-          '<div class="card"><span>المساحة المتبقية (هكتار)</span><b>' + num(r.remainingHa, 3) + '</b></div>' +
-          '<div class="card"><span>الجرر المتبقية</span><b>' + num(r.remainingRidges, 0) + '</b></div></div>' +
+          '<div class="card"><span>مساحة نصف الدائرة (' + unitAr() + ')</span><b>' + num(av(r.halfFeddan, r.halfHa), 3) + '</b></div>' +
+          '<div class="card"><span>المساحة المتبقية (' + unitAr() + ')</span><b>' + num(av(r.remainingFeddan, r.remainingHa), 3) + '</b></div>' +
+          '<div class="card"><span>الجرر المتبقية</span><b>' + num(r.remainingRidges, 0) + '</b></div>' +
+          '<div class="card"><span>كثافة الجرر (جرّة/' + unitAr() + ')</span><b>' + num(av(r.densityFeddan, r.densityHa), 2) + '</b></div></div>' +
           '<p class="note">اكتب عدد الجرر المزروعة في كل برج، وسيبه فاضي للبرج اللي ماتزرعش. ' +
           'لو الجرر المزروعة = كل جرر البرج بتتحسب مساحة البرج كاملة. الزراعة ' + sideAr +
           '، وعرض المزروعة = عددها × عرض الجرّة.</p>' : '';
       const detailTable = has('towerDetail')
         ? '<div class="tablewrap"><table><thead><tr><th>البرج</th><th>من–إلى (م)</th>' +
           '<th>طول الجرّة عند البداية (م)</th><th>طول الجرّة عند النهاية (م)</th>' +
-          '<th>نسبة البرج من الإجمالي %</th>' +
-          '<th>المساحة التراكمية (فدان)</th><th>المساحة التراكمية (هكتار)</th>' +
-          '<th>عدد الجرر المزروعة</th><th>مساحة المزروعة (فدان)</th><th>عدد الجرر المتبقية</th>' +
-          '<th>مساحة المتبقية (فدان)</th></tr></thead><tbody>' +
+          '<th>نسبة البرج من الإجمالي %</th><th>كثافة الجرر (جرّة/' + unitAr() + ')</th>' +
+          '<th>المساحة التراكمية (' + unitAr() + ')</th>' +
+          '<th>عدد الجرر المزروعة</th><th>مساحة المزروعة (' + unitAr() + ')</th><th>عدد الجرر المتبقية</th>' +
+          '<th>مساحة المتبقية (' + unitAr() + ')</th></tr></thead><tbody>' +
           r.rows.map(x => '<tr><td data-label="البرج">' + num(x.tower, 0) + '</td>' +
             '<td data-label="من–إلى (م)">' + num(x.fromM, 1) + '–' + num(x.toM, 1) + '</td>' +
             '<td data-label="طول الجرّة عند البداية (م)">' + num(x.ridgeLenStartM, 2) + '</td>' +
             '<td data-label="طول الجرّة عند النهاية (م)">' + num(x.ridgeLenEndM, 2) + '</td>' +
             '<td data-label="نسبة البرج من الإجمالي %">' + num(x.sharePct, 2) + '</td>' +
-            '<td data-label="المساحة التراكمية (فدان)">' + num(x.cumFeddan, 3) + '</td>' +
-            '<td data-label="المساحة التراكمية (هكتار)">' + num(x.cumHa, 3) + '</td>' +
+            '<td data-label="كثافة الجرر (جرّة/' + unitAr() + ')">' + num(av(x.densityFeddan, x.densityHa), 2) + '</td>' +
+            '<td data-label="المساحة التراكمية (' + unitAr() + ')">' + num(av(x.cumFeddan, x.cumHa), 3) + '</td>' +
             '<td data-label="عدد الجرر المزروعة">' + num(x.plantedRidges, 0) + '</td>' +
-            '<td data-label="مساحة المزروعة (فدان)">' + num(x.plantedFeddan, 3) + '</td>' +
+            '<td data-label="مساحة المزروعة (' + unitAr() + ')">' + num(av(x.plantedFeddan, x.plantedHa), 3) + '</td>' +
             '<td data-label="عدد الجرر المتبقية">' + num(x.remainingRidges, 0) + '</td>' +
-            '<td data-label="مساحة المتبقية (فدان)">' + num(x.remainingFeddan, 3) + '</td></tr>').join('') +
+            '<td data-label="مساحة المتبقية (' + unitAr() + ')">' + num(av(x.remainingFeddan, x.remainingHa), 3) + '</td></tr>').join('') +
           '</tbody></table></div>' +
           '<p class="note">عدد جرر كل برج = طوله ÷ عرض الجرّة مقربًا لأقرب صحيح، وآخر برج يأخذ الباقي. ' +
           'طول الجرّة الطولي عند بداية البرج ونهايته = 2 × √(نصف القطر الكلي² − بعد الموضع عن السنتر²). ' +
@@ -884,18 +904,20 @@ if (typeof document !== 'undefined') {
       if (ph) ph.innerHTML = '<h2>سَيل — حاسبة المساحات وعدد الجرر</h2><p>' +
         new Date().toLocaleDateString('ar-EG') + ' · ' + r.rows.length + ' أبراج · نصف قطر ' +
         r.radiusM.toFixed(2) + ' م · عرض الجرّة ' + r.ridgeWidthM + ' م · الفدان ' +
-        r.feddanM2 + ' م² · نصف الدائرة ' + r.halfFeddan.toFixed(3) +
-        ' فدان · العجلة الكاملة ' + r.fullFeddan.toFixed(3) + ' فدان</p><p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
+        r.feddanM2 + ' م² · نصف الدائرة ' + av(r.halfFeddan, r.halfHa).toFixed(3) +
+        ' ' + unitAr() + ' · العجلة الكاملة ' + av(r.fullFeddan, r.fullHa).toFixed(3) + ' ' + unitAr() +
+        ' · كثافة الجرر ' + av(r.densityFeddan, r.densityHa).toFixed(2) + ' جرّة/' + unitAr() + '</p><p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
       if (window.SaylShare) SaylShare.setResults(() => [
         'سَيل — إجماليات حاسبة المساحات',
         'عدد الأبراج: ' + r.rows.length + ' — نصف القطر الفعلي: ' + r.radiusM.toFixed(2) + ' م',
-        'مساحة الدائرة الفعلية: ' + r.fullFeddan.toFixed(3) + ' فدان (' + r.fullHa.toFixed(3) + ' هكتار)',
+        'مساحة الدائرة الفعلية: ' + av(r.fullFeddan, r.fullHa).toFixed(3) + ' ' + unitAr(),
         'إجمالي عدد الجرر على نصف الدائرة (دقيق): ' + r.totalRidgesExact.toFixed(3) +
           ' — مقرّب: ' + r.totalRidges,
-        'مساحة نصف الدائرة: ' + r.halfFeddan.toFixed(3) + ' فدان (' + r.halfHa.toFixed(3) + ' هكتار)',
-        'مساحة العجلة: ' + r.fullFeddan.toFixed(3) + ' فدان (' + r.fullHa.toFixed(3) + ' هكتار)',
-        'عدد الجرر المزروعة: ' + r.plantedRidges + ' — مساحة المزروعة: ' + r.plantedFeddan.toFixed(3) + ' فدان',
-        'عدد الجرر المتبقية: ' + r.remainingRidges + ' — مساحة المتبقية: ' + r.remainingFeddan.toFixed(3) + ' فدان'
+        'مساحة نصف الدائرة: ' + av(r.halfFeddan, r.halfHa).toFixed(3) + ' ' + unitAr() +
+          ' — كثافة الجرر: ' + av(r.densityFeddan, r.densityHa).toFixed(2) + ' جرّة/' + unitAr(),
+        'مساحة العجلة: ' + av(r.fullFeddan, r.fullHa).toFixed(3) + ' ' + unitAr(),
+        'عدد الجرر المزروعة: ' + r.plantedRidges + ' — مساحة المزروعة: ' + av(r.plantedFeddan, r.plantedHa).toFixed(3) + ' ' + unitAr(),
+        'عدد الجرر المتبقية: ' + r.remainingRidges + ' — مساحة المتبقية: ' + av(r.remainingFeddan, r.remainingHa).toFixed(3) + ' ' + unitAr()
       ].concat(warnings.length ? ['تنبيهات: ' + warnings.join(' · ')] : []).join('\n'));
       updateAreaCircle(r, '');
       const detailHtml = (cards ? '<div class="cards">' + cards + '</div>' : '') +
@@ -910,12 +932,11 @@ if (typeof document !== 'undefined') {
             .map(cb => cb.dataset.areaResult);
           const parts0 = [];
           if (chosen0.includes('radius')) parts0.push('نصف قطر ' + num(0, 1) + ' م');
-          if (chosen0.includes('fullFeddan')) parts0.push(num(0, 3) + ' فدان دائرة فعلية');
-          if (chosen0.includes('fullHa')) parts0.push(num(0, 3) + ' هكتار');
+          if (chosen0.includes('fullFeddan')) parts0.push(num(0, 3) + ' ' + unitAr() + ' دائرة فعلية');
           if (chosen0.includes('totalRidgesExact')) parts0.push(num(0, 3) + ' جرّة دقيق');
           if (chosen0.includes('totalRidges')) parts0.push(num(0, 0) + ' جرّة');
-          if (chosen0.includes('halfFeddan')) parts0.push(num(0, 3) + ' فدان نصف دائرة');
-          if (chosen0.includes('halfHa')) parts0.push(num(0, 3) + ' هكتار');
+          if (chosen0.includes('halfFeddan')) parts0.push(num(0, 3) + ' ' + unitAr() + ' نصف دائرة');
+          if (chosen0.includes('ridgeDensity')) parts0.push('كثافة الجرر ' + num(0, 2) + ' جرّة/' + unitAr());
           top.innerHTML = parts0.length ? 'الإجمالي: ' + parts0.join(' · ') : '';
           top.hidden = !chosen0.includes('totalTop') || !parts0.length;
         } else { top.innerHTML = ''; top.hidden = true; }
@@ -944,6 +965,7 @@ if (typeof document !== 'undefined') {
       ridgeWidth: $('ridgeWidth').value, feddanM2: $('feddanM2').value,
       nominalFeddan: $('nominalFeddan').value, plantedSide: $('plantedSide').value,
       circleMode: $('areaCircleMode') ? $('areaCircleMode').value : 'custom',
+      areaUnit: areaUnitNow(),
       lengths: Array.from({ length: 20 }, (_, i) => $('len' + (i + 1)).value),
       planted: Array.from({ length: 20 }, (_, i) => $('planted' + (i + 1)).value),
       resultsVersion: 5,
@@ -966,6 +988,7 @@ if (typeof document !== 'undefined') {
     $('feddanM2').value = st.feddanM2; $('nominalFeddan').value = st.nominalFeddan;
     $('plantedSide').value = st.plantedSide;
     if ($('areaCircleMode')) $('areaCircleMode').value = st.circleMode;
+    if ($('areaUnit')) $('areaUnit').value = st.areaUnit;
     for (let i = 1; i <= 20; i++) {
       $('len' + i).value = st.lengths[i - 1] || '';
       $('planted' + i).value = st.planted[i - 1] || '';
@@ -1024,7 +1047,7 @@ if (typeof document !== 'undefined') {
     const ids = ['towerCount', 'ridgeWidth', 'feddanM2', 'nominalFeddan', 'plantedSide'];
     document.querySelectorAll('[data-area-result]').forEach(cb =>
       cb.addEventListener('change', () => {
-        if (['halfFeddan','halfHa','fullFeddan','fullHa'].includes(cb.dataset.areaResult) &&
+        if (['halfFeddan','fullFeddan'].includes(cb.dataset.areaResult) &&
             $('areaCircleMode')) $('areaCircleMode').value = 'custom';
         renderArea(); saveAreaSettings();
       }));
@@ -1038,10 +1061,13 @@ if (typeof document !== 'undefined') {
       const mode = $('areaCircleMode').value;
       if (mode !== 'custom') document.querySelectorAll('[data-area-result]').forEach(cb => {
         const id = cb.dataset.areaResult;
-        if (id === 'halfFeddan' || id === 'halfHa') cb.checked = mode === 'half' || mode === 'both';
-        if (id === 'fullFeddan' || id === 'fullHa') cb.checked = mode === 'full' || mode === 'both';
+        if (id === 'halfFeddan') cb.checked = mode === 'half' || mode === 'both';
+        if (id === 'fullFeddan') cb.checked = mode === 'full' || mode === 'both';
       });
       renderArea(); saveAreaSettings();
+    });
+    if ($('areaUnit')) $('areaUnit').addEventListener('change', () => {
+      renderArea(); saveAreaSettings('اتحفظت وحدة عرض المساحات: ' + unitAr() + '.');
     });
     for (let i = 1; i <= 20; i++) ids.push('len' + i, 'planted' + i);
     ids.forEach(id => { const el = $(id); if (el) el.addEventListener('input', () => {
@@ -1082,10 +1108,10 @@ if (typeof document !== 'undefined') {
       return lastAreaResult;
     };
     if ($('areaCsv')) $('areaCsv').addEventListener('click', () => {
-      const r = exportGuard(); if (r) downloadArea('sayl-area.csv', areaCsvText(r), 'text/csv;charset=utf-8');
+      const r = exportGuard(); if (r) downloadArea('sayl-area.csv', areaCsvText(r, areaUnitNow()), 'text/csv;charset=utf-8');
     });
     if ($('areaExcel')) $('areaExcel').addEventListener('click', () => {
-      const r = exportGuard(); if (r) downloadArea('sayl-area.xls', areaExcelText(r), 'application/vnd.ms-excel;charset=utf-8');
+      const r = exportGuard(); if (r) downloadArea('sayl-area.xls', areaExcelText(r, areaUnitNow()), 'application/vnd.ms-excel;charset=utf-8');
     });
     if ($('areaPrint')) $('areaPrint').addEventListener('click', () => { if (exportGuard()) window.print(); });
     const applyExample = (key, label) => {

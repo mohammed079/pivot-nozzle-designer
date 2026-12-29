@@ -387,7 +387,7 @@ details.read-more summary{cursor:pointer;font-weight:700;min-height:44px;display
 .area-examples{align-items:center}
 .area-examples .note{flex:1 1 160px}
 .area-recipe .field{margin-top:10px}
-.area-circle-mode{margin:12px 0}
+.area-circle-mode,.area-unit-mode{margin:12px 0}
 .slice-chart{border:1.5px solid var(--line);border-top:5px solid var(--water);padding:14px;margin:14px 0;background:#FFFDF6}
 .slice-chart h3{margin:0 0 12px}
 .slice-row{display:grid;grid-template-columns:74px 1fr minmax(132px,auto);gap:10px;align-items:center;margin:7px 0}
@@ -421,7 +421,7 @@ body.dark .mobile-bar{background:#050807}
   body.area-page{background:#fff;color:#17211D}
   body.area-page .hero,body.area-page .topnav,body.area-page .bottomnav,body.area-page footer,
   body.area-page .area-tools,body.area-page #areaSaveStatus,body.area-page .area-recipe,
-  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-detail-filter,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
+  body.area-page .area-circle-mode,body.area-page .area-unit-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-detail-filter,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
   body.area-page .area-total-top,body.area-page #areaWarnings,
   body.area-page #areaCalc>h1,body.area-page #areaCalc>h2,body.area-page #areaCalc>.note,
   body.area-page #areaCalc>.read-more,body.area-page #areaCalc>.grid{display:none!important}
