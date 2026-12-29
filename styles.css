@@ -1,7 +1,7 @@
 :root{--bg:#f4f6f2;--card:#fff;--ink:#1b2a1f;--muted:#5c6d60;--accent:#1e7a3c;--accent2:#14532d;--warn:#9a2a12;--line:#d9e0d5;--soft:#eef3ec}
 *{box-sizing:border-box}
 html,body{max-width:100%;overflow-x:hidden}
-body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+body{margin:0;font-family:"IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
 .hero{background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;padding:28px 18px 22px}
 .hero h1{margin:0 auto 8px;max-width:1100px;font-size:1.9rem}
 .hero p{margin:0 auto;max-width:1100px;opacity:.94}
@@ -38,6 +38,10 @@ table{border-collapse:collapse;width:100%;min-width:560px;font-size:1.02rem}
 #sheet table{min-width:780px}
 th,td{border:1px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
 thead th{background:var(--soft);position:sticky;top:0;color:var(--accent2)}
+table.span-table{min-width:0;width:100%;font-size:.92rem}
+table.span-table th{white-space:normal;line-height:1.35;vertical-align:bottom}
+table.span-table td{white-space:nowrap;padding:5px 6px}
+table.span-table th:first-child,table.span-table td:first-child{position:sticky;inset-inline-start:0;background:var(--soft);z-index:1}
 tbody tr:nth-child(even){background:#f7faf6}
 td.size{font-size:1.3rem;font-weight:800}
 tr.tower-sep td{background:#e3edde;font-weight:800;color:var(--accent2);text-align:start}
@@ -45,24 +49,35 @@ tr.tower-sep td{background:#e3edde;font-weight:800;color:var(--accent2);text-ali
 a{color:var(--accent)}
 .print-head,.print-foot{display:none}
 @media (max-width:640px){
+  table.span-table{min-width:760px;font-size:.85rem}
+  table.span-table td{padding:4px 5px}
   .hero h1{font-size:1.5rem}table{font-size:.95rem}td.size{font-size:1.2rem}
   .panel{padding:14px 12px}.actions button{flex:1}
 }
-@page{size:A4;margin:14mm 10mm 16mm}
+@page{size:A4;margin:14mm 10mm 16mm;
+  @bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:9pt;color:#5c6d60}
+  @bottom-left{content:"مصمم فواني السنتر بيفوت";font-size:9pt;color:#5c6d60}}
 @media print{
   .inputs,.actions,footer,.hero{display:none}
   body{background:#fff;font-size:11pt}
   main{max-width:none;padding:0}
-  .panel{border:0;box-shadow:none;margin:0 0 10mm;padding:0;break-inside:avoid}
+  .panel{border:0;box-shadow:none;margin:0 0 8mm;padding:0;break-inside:auto}
+  .panel h2{break-after:avoid}
+  .card{break-inside:avoid}
+  .assumptions li{break-inside:avoid}
   .sheetwrap{break-inside:auto}
   thead{display:table-header-group}
   tr{break-inside:avoid}
   .tablewrap,#sheet,.drawing{overflow:visible}
   table,#sheet table{min-width:0;font-size:9.5pt}
-  .assumptions{break-inside:avoid;font-size:10pt}
+  table.span-table{min-width:0;width:100%;font-size:7.6pt}
+  table.span-table td{padding:3px 4px}
+  table.span-table th:first-child,table.span-table td:first-child{position:static}
+  .assumptions{break-inside:auto;font-size:10pt}
   .print-head{display:block;font-weight:800;font-size:14pt;color:var(--accent2);border-bottom:2px solid var(--accent);padding-bottom:6px;margin-bottom:8mm}
   .print-meta{font-weight:600;font-size:11pt;color:var(--ink);margin-top:4px}
   .print-meta:empty{display:none}
+  .print-date{font-weight:600;font-size:10pt;color:var(--muted);margin-top:2px}
   .print-foot{display:block;position:fixed;bottom:0;inset-inline:0;text-align:center;color:var(--muted);font-size:9pt;border-top:1px solid var(--line);padding-top:4px;background:#fff}
   .drawing svg{min-width:0}
 }

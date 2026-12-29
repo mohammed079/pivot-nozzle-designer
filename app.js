@@ -498,7 +498,7 @@ function materialsList(result, opts = {}) {
 }
 /* بروفايل نظام SVG: أطوال متناسبة أفقيًا، ارتفاع توضيحي. */
 function profileSVG(result) {
-  const W = 1000, H = 270, padL = 55, padR = 25, pipeY = 95, groundY = 215;
+  const W = 1000, H = 292, padL = 55, padR = 25, pipeY = 95, groundY = 215;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   let x = 0; const towers = [0]; const spans = result.spans.map((span, i) => {
@@ -517,7 +517,7 @@ function profileSVG(result) {
   // مركز
   parts.push('<path d="M' + X(0) + ' ' + pipeY + ' L' + (X(0) - 22) + ' ' + groundY + ' L' + (X(0) + 22) + ' ' + groundY + ' Z" fill="none" stroke="#14532d" stroke-width="2.5"/>');
   parts.push('<line x1="' + (X(0) - 22) + '" y1="' + ((pipeY + groundY) / 2) + '" x2="' + (X(0) + 22) + '" y2="' + ((pipeY + groundY) / 2) + '" stroke="#14532d"/>');
-  parts.push('<text x="' + X(0) + '" y="' + (groundY + 26) + '" text-anchor="middle" font-size="14" fill="#14532d">المركز</text>');
+  parts.push('<text x="' + X(0) + '" y="' + (groundY + 40) + '" text-anchor="middle" font-size="13" fill="#14532d">المركز</text>');
   // أنبوب مقوس لكل بحر + أبراج
   spans.forEach(s => {
     const mid = (X(s.x0) + X(s.x1)) / 2;
@@ -525,7 +525,12 @@ function profileSVG(result) {
     parts.push('<line x1="' + X(s.x0) + '" y1="' + pipeY + '" x2="' + mid + '" y2="' + (pipeY - 20) + '" stroke="#9db8a2"/>');
     parts.push('<line x1="' + X(s.x1) + '" y1="' + pipeY + '" x2="' + mid + '" y2="' + (pipeY - 20) + '" stroke="#9db8a2"/>');
     parts.push('<text x="' + mid + '" y="' + (pipeY - 42) + '" text-anchor="middle" font-size="15" font-weight="bold" fill="#14532d">بحر ' + s.i + '</text>');
-    parts.push('<text x="' + mid + '" y="' + (pipeY + 24) + '" text-anchor="middle" font-size="13.5" fill="#1b2a1f">' + s.len.toFixed(1) + ' م · ' + s.cnt + ' موضع أنبوب · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '') + '</text>');
+    // تسمية معلومات قصيرة على صفين متناوبين ومقصوصة داخل الإطار حتى لا تتداخل في البحور الضيقة
+    const info = s.len.toFixed(1) + ' م · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '');
+    const infoW = info.length * 7.2, row = (s.i % 2 === 0) ? 1 : 0;
+    const infoX = Math.max(padL + infoW / 2, Math.min(W - padR - infoW / 2, mid));
+    parts.push('<line x1="' + mid + '" y1="' + (pipeY + 6) + '" x2="' + infoX + '" y2="' + (pipeY + 18 + row * 18) + '" stroke="#c3d2c5"/>');
+    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (pipeY + 30 + row * 18) + '" text-anchor="middle" font-size="13" fill="#1b2a1f">' + info + '</text>');
     // بعد البحر
     const dy = groundY + 18;
     parts.push('<line x1="' + X(s.x0) + '" y1="' + dy + '" x2="' + X(s.x1) + '" y2="' + dy + '" stroke="#5c6d60"/>');
@@ -535,7 +540,7 @@ function profileSVG(result) {
   towers.slice(1).forEach((tx, i) => {
     parts.push('<path d="M' + X(tx) + ' ' + pipeY + ' L' + (X(tx) - 13) + ' ' + (groundY - 12) + ' M' + X(tx) + ' ' + pipeY + ' L' + (X(tx) + 13) + ' ' + (groundY - 12) + '" stroke="#14532d" stroke-width="2.2" fill="none"/>');
     parts.push('<circle cx="' + X(tx) + '" cy="' + (groundY - 9) + '" r="9" fill="none" stroke="#14532d" stroke-width="2.2"/>');
-    parts.push('<text x="' + X(tx) + '" y="' + (pipeY - 10) + '" text-anchor="middle" font-size="12" fill="#14532d">برج ' + (i + 1) + '</text>');
+    parts.push('<text x="' + X(tx) + '" y="' + (groundY + 40) + '" text-anchor="middle" font-size="11.5" fill="#14532d">برج ' + (i + 1) + '</text>');
   });
   // دروبات وفوهات
   dropRows.forEach(r => {
@@ -548,9 +553,12 @@ function profileSVG(result) {
   parts.push('</svg>');
   return parts.join('\n');
 }
-/* شريط معدل إضافة متدرج على طول الجهاز مع مقياس وفواصل بحور. */
+/* شريط معدل إضافة متدرج على طول الجهاز مع مقياس وفواصل بحور.
+   مقياس اللون حول المعدل المستهدف المنتظم (تصرف ÷ مساحة) ±30% حتى لا يبتلع
+   مخرج شاذ واحد (كأول مخرج بأصغر مقاس) المدى فيبدو الشريط لونًا موحدًا؛
+   القيم خارج المقياس تُشبَع لونيًا وتظهر قيمتها الفعلية في التلميح والملخص. */
 function rateStripSVG(result) {
-  const W = 1000, H = 150, padL = 55, padR = 25, y0 = 38, h = 44;
+  const W = 1000, H = 168, padL = 55, padR = 25, y0 = 52, h = 44;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   const rates = result.rows.map(r => {
@@ -559,31 +567,52 @@ function rateStripSVG(result) {
     return area > 0 ? r.qActual * 0.227125 / area * 1000 : 0;
   });
   const liveRates = rates.filter(v => v != null);
-  const lo = Math.min(...liveRates), hi = Math.max(...liveRates), mid = (lo + hi) / 2 || 1;
-  const color = v => { const t = hi > lo ? (v - lo) / (hi - lo) : 0.5;
+  const target = result.Q * 0.227125 / (Math.PI * result.L * result.L) * 1000; // مم/ساعة منتظم
+  const lo = target * 0.7, hi = target * 1.3;
+  const actualLo = Math.min(...liveRates), actualHi = Math.max(...liveRates);
+  const color = v => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
     return 'hsl(' + (210 - t * 210).toFixed(0) + ' 75% ' + (72 - t * 30).toFixed(0) + '%)'; };
   const parts = ['<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="شريط معدل الإضافة على طول الجهاز" xmlns="http://www.w3.org/2000/svg">'];
+  parts.push('<text x="' + padL + '" y="20" font-size="15" font-weight="bold" fill="#14532d">معدل الإضافة الموضعي (مم/ساعة) على طول الجهاز</text>');
+  parts.push('<text x="' + padL + '" y="40" font-size="12.5" fill="#5c6d60">المستهدف المنتظم ' + target.toFixed(3) +
+    ' مم/ساعة — مقياس اللون ±30% حوله، والفعلي ' + actualLo.toFixed(3) + '–' + actualHi.toFixed(3) + ' مم/ساعة</text>');
   result.rows.forEach((r, i) => {
     if (rates[i] == null) return; // موضع مسدود: حلقته ضمن حلقة الرشاش المجاور
     const x0 = X(r.b0), x1 = X(r.b1);
-    parts.push('<rect x="' + x0.toFixed(1) + '" y="' + y0 + '" width="' + Math.max(1, x1 - x0).toFixed(1) + '" height="' + h + '" fill="' + color(rates[i]) + '"><title>مخرج ' + r.i + ': ' + rates[i].toFixed(2) + ' مم/ساعة</title></rect>');
+    parts.push('<rect x="' + x0.toFixed(1) + '" y="' + y0 + '" width="' + Math.max(1, x1 - x0).toFixed(1) + '" height="' + h + '" fill="' + color(rates[i]) + '"><title>مخرج ' + r.i + ': ' + rates[i].toFixed(3) + ' مم/ساعة</title></rect>');
   });
   let x = 0;
   result.spans.forEach((span, i) => { const len = normalizeSpan(span).len; x += len;
     parts.push('<line x1="' + X(x) + '" y1="' + (y0 - 8) + '" x2="' + X(x) + '" y2="' + (y0 + h + 8) + '" stroke="#14532d" stroke-width="1.6"/>');
-    parts.push('<text x="' + X(x - len / 2) + '" y="' + (y0 + h + 26) + '" text-anchor="middle" font-size="13" fill="#14532d">بحر ' + (i + 1) + '</text>');
+    parts.push('<text x="' + X(x - len / 2) + '" y="' + (y0 + h + 24) + '" text-anchor="middle" font-size="13" fill="#14532d">بحر ' + (i + 1) + '</text>');
   });
-  parts.push('<text x="' + padL + '" y="20" font-size="14" font-weight="bold" fill="#14532d">معدل إضافة موضعي (مم/ساعة) من المركز إلى الطرف</text>');
-  // مقياس لوني
-  const gx = W - padR - 220;
-  for (let i = 0; i < 22; i++)
-    parts.push('<rect x="' + (gx + i * 10) + '" y="8" width="10" height="12" fill="' + color(lo + (hi - lo) * i / 21) + '"/>');
-  parts.push('<text x="' + gx + '" y="34" font-size="12" fill="#1b2a1f">' + lo.toFixed(2) + '</text>');
-  parts.push('<text x="' + (gx + 220) + '" y="34" text-anchor="end" font-size="12" fill="#1b2a1f">' + hi.toFixed(2) + '</text>');
-  parts.push('<text x="' + X(0) + '" y="' + (H - 4) + '" font-size="12" fill="#5c6d60">0 م</text>');
-  parts.push('<text x="' + X(result.L) + '" y="' + (H - 4) + '" text-anchor="end" font-size="12" fill="#5c6d60">' + result.L.toFixed(0) + ' م</text>');
+  // مقياس لوني متصل بالمدى: طرفان ووسط موسومة بالوحدة
+  const gx = W - padR - 240;
+  for (let i = 0; i < 24; i++)
+    parts.push('<rect x="' + (gx + i * 10) + '" y="8" width="10" height="12" fill="' + color(lo + (hi - lo) * i / 23) + '"/>');
+  parts.push('<text x="' + gx + '" y="34" font-size="12" fill="#1b2a1f">' + lo.toFixed(3) + '</text>');
+  parts.push('<text x="' + (gx + 120) + '" y="34" text-anchor="middle" font-size="12" fill="#1b2a1f">' + target.toFixed(3) + '</text>');
+  parts.push('<text x="' + (gx + 240) + '" y="34" text-anchor="end" font-size="12" fill="#1b2a1f">' + hi.toFixed(3) + ' مم/ساعة</text>');
+  // محور مسافة كامل العنوان بعلامات كل 50 أو 100 م
+  const step = result.L > 250 ? 100 : 50, axisY = H - 22;
+  for (let d = 0; d <= result.L + 0.01; d += step) {
+    parts.push('<line x1="' + X(Math.min(d, result.L)) + '" y1="' + axisY + '" x2="' + X(Math.min(d, result.L)) + '" y2="' + (axisY + 5) + '" stroke="#5c6d60"/>');
+    parts.push('<text x="' + X(Math.min(d, result.L)) + '" y="' + (axisY + 18) + '" text-anchor="middle" font-size="11.5" fill="#5c6d60">' + Math.min(d, result.L).toFixed(0) + '</text>');
+  }
+  parts.push('<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 2) + '" text-anchor="middle" font-size="12.5" fill="#5c6d60">المسافة من المركز (م)</text>');
   parts.push('</svg>');
   return parts.join('\n');
+}
+
+/* ملخص متري أولًا: بطاقات بوحدة مترية واحدة، والإمبراطوري سطر مرجعي منفصل لا داخل بطاقة. */
+const GPM_TO_M3H = 0.227125, PSI_TO_BAR = 0.0689476;
+function metricSummary(result) {
+  return { lengthM: result.L, baseBar: result.Pp * PSI_TO_BAR, frictionBar: result.fric * PSI_TO_BAR,
+    forwardM3h: result.forward.Q * GPM_TO_M3H, forwardDiffPct: result.forwardDiffPct,
+    endPipeBar: result.forward.pipeEnd * PSI_TO_BAR, endNozzleBar: result.forward.pNozEnd * PSI_TO_BAR,
+    avgFull: result.avgFull, avgCont: result.avgCont, depthMmDay: result.grossDepthMmDay,
+    imperial: { basePsi: result.Pp, forwardGpm: result.forward.Q,
+      endPipePsi: result.forward.pipeEnd, gpmPerAcre: result.gpmPerAcre } };
 }
 
 /* بيانات تقرير اختيارية: فارغة افتراضيًا، وتظهر في ترويسة الطباعة فقط إن مُلئت. */
@@ -617,6 +646,9 @@ if (typeof document !== 'undefined') {
     const items = reportMeta({ project: $('metaProject').value, client: $('metaClient').value,
       farm: $('metaFarm').value, location: $('metaLocation').value });
     $('printMeta').textContent = items.map(f => f.label + ': ' + f.value).join(' — ');
+    const d = new Date();
+    $('printDate').textContent = 'تاريخ التقرير: ' + d.getFullYear() + '-' +
+      String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
   let last = null, lastMeta = '';
   function run() {
@@ -633,15 +665,17 @@ if (typeof document !== 'undefined') {
       const r = last = design(input);
       lastMeta = `Q=${input.Q} GPM spans=${$('spans').value.replace(/\n/g,' ')} ID=${input.IDmm}mm C=${input.C} drop=${input.dropM}m end=${input.endP}psi(${input.endBasis}) system=${input.systemId} family=${input.familyId} shape=${input.shapePct}%`;
       const f = r.family;
+      const ms = metricSummary(r);
       $('summary').innerHTML = '<h2>ملخص التصميم</h2>' +
         `<div class="cards">
-          <div class="card"><b>${f2(r.L,1)} م</b><span>طول الجهاز — ${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''}، ${input.spans.length} بحور</span></div>
-          <div class="card"><b>${f2(r.Pp)} psi</b><span>ضغط قاعدة لازم (احتكاك ${f2(r.fric)})</span></div>
-          <div class="card"><b>${f2(r.forward.Q,1)} GPM</b><span>مجموع الباقة أمامي (${r.forwardDiffPct >= 0 ? '+' : ''}${f2(r.forwardDiffPct)}% من الثابت)</span></div>
-          <div class="card"><b>${f2(r.forward.pipeEnd)} psi</b><span>ضغط نهاية أنبوب فعلي — فوهة ${f2(r.forward.pNozEnd)}</span></div>
-          <div class="card"><b>#${f2(r.avgFull)}</b><span>متوسط مقاس كامل (مستمر ${f2(r.avgCont)})</span></div>
-          <div class="card"><b>${f2(r.grossDepthMmDay)} مم/يوم</b><span>عمق إجمالي عند 24 ساعة — ${f2(r.gpmPerAcre)} gpm/acre</span></div>
+          <div class="card"><b>${f2(ms.lengthM,1)} م</b><span>طول الجهاز — ${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''}، ${input.spans.length} بحور</span></div>
+          <div class="card"><b>${f2(ms.baseBar)} بار</b><span>ضغط قاعدة لازم (احتكاك ${f2(ms.frictionBar)} بار)</span></div>
+          <div class="card"><b>${f2(ms.forwardM3h,1)} م³/ساعة</b><span>مجموع الباقة أمامي (${ms.forwardDiffPct >= 0 ? '+' : ''}${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
+          <div class="card"><b>${f2(ms.endPipeBar)} بار</b><span>ضغط نهاية أنبوب فعلي — فوهة ${f2(ms.endNozzleBar)} بار</span></div>
+          <div class="card"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل (مستمر ${f2(ms.avgCont)})</span></div>
+          <div class="card"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي عند تشغيل 24 ساعة</span></div>
         </div>
+        <p class="note">مرجع إمبراطوري منفصل: قاعدة ${f2(ms.imperial.basePsi)} psi — أمامي ${f2(ms.imperial.forwardGpm,1)} GPM — نهاية أنبوب ${f2(ms.imperial.endPipePsi)} psi — ${f2(ms.imperial.gpmPerAcre)} gpm/acre.</p>
         <p class="note">التشكيل ${input.shapePct}%: أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct,1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct,1)}% مقابل التوزيع المنتظم، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         ${r.regulator ? `<p class="note">وضع منظم ${r.regulator.setPsi} psi مفعّل: التحجيم عند ضغط الضبط الثابت، وحارس دخول كل مخرج ≥ ${f2(r.regulator.needPsi)} psi على أساس <b>ضغط الأنبوب + عمود النزول</b> — ${r.regulator.marginLabel}. هامش الأنبوب وحده للمقارنة فقط ولا يحكم الحارس.${r.regulator.ok ? ' كل المخارج سليمة.' : ' ' + r.regulator.starvedCount + ' مخرجًا جائعًا تصرفه تقدير عند الضغط المتاح.'}</p>` : ''}
         ${f ? `<p class="note">العائلة: ${f.brand} ${f.name} — ضغط منشور ${f.psi ? f.psi.join('–') + ' psi' : 'null'}، مقاسات ${f.nozzle ? '#' + f.nozzle.join('–#') : 'null'}، حد تباعد ${f.spacingMaxM ? f.spacingMaxM + ' م' : 'null'}، حالة البيانات ${statusAr(f.status)}. ${f.source ? `<a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a>` : 'لا رابط مصدر'} — ${r.system.kBasis}.</p>` : ''}
@@ -651,9 +685,9 @@ if (typeof document !== 'undefined') {
       $('rateStrip').innerHTML = rateStripSVG(r);
 
       const sr = spanReport(r);
-      $('spanTable').innerHTML = '<table><thead><tr><th>بحر</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة ها</th><th>مطلوب GPM</th><th>فعلي GPM</th><th>انحراف %</th><th>فقد تراكمي psi</th><th>معدل متوسط مم/س</th><th>أقسام البحر ١–٥ مم/س</th></tr></thead><tbody>' +
-        sr.map(s => `<tr><td>${s.span}</td><td>${f2(s.lengthM,1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${s.sprinklerSpacingM == null ? '—' : f2(s.sprinklerSpacingM)}</td><td>${s.firstSprinklerOffsetM == null ? '—' : f2(s.firstSprinklerOffsetM,1)}</td><td>${f2(s.areaHa,3)}</td><td>${f2(s.qRequiredGpm,1)}</td><td>${f2(s.qActualGpm,1)}</td><td>${s.deviationPct >= 0 ? '+' : ''}${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => f2(v,1)).join(' · ')}</td></tr>`).join('') +
-        `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.lengthM,0),1)}</b></td><td><b>${sr.reduce((a,s)=>a+s.pipeOutlets,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.plugs,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.sprinklers,0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a,s)=>a+s.areaHa,0),3)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qRequiredGpm,0),1)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qActualGpm,0),1)}</b></td><td colspan="4"></td></tr>` +
+      $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة ها</th><th>مطلوب م³/ساعة</th><th>فعلي م³/ساعة</th><th>انحراف %</th><th>فقد تراكمي بار</th><th>معدل متوسط مم/س</th><th>أقسام البحر ١–٥ مم/س</th></tr></thead><tbody>' +
+        sr.map(s => `<tr><td>${s.span}</td><td>${f2(s.lengthM,1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${s.sprinklerSpacingM == null ? '—' : f2(s.sprinklerSpacingM)}</td><td>${s.firstSprinklerOffsetM == null ? '—' : f2(s.firstSprinklerOffsetM,1)}</td><td>${f2(s.areaHa,3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H,2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H,2)}</td><td>${s.deviationPct >= 0 ? '+' : ''}${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR,3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => f2(v,1)).join(' · ')}</td></tr>`).join('') +
+        `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.lengthM,0),1)}</b></td><td><b>${sr.reduce((a,s)=>a+s.pipeOutlets,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.plugs,0)}</b></td><td><b>${sr.reduce((a,s)=>a+s.sprinklers,0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a,s)=>a+s.areaHa,0),3)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qRequiredGpm,0) * GPM_TO_M3H,1)}</b></td><td><b>${f2(sr.reduce((a,s)=>a+s.qActualGpm,0) * GPM_TO_M3H,1)}</b></td><td colspan="4"></td></tr>` +
         '</tbody></table>';
 
       const tm = timingTable({ Q: input.Q, L: r.L, revHours100: +$('revH100').value || 12,
@@ -722,10 +756,11 @@ if (typeof document !== 'undefined') {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
     });
-    $('print').addEventListener('click', () => window.print());
+    $('print').addEventListener('click', () => { updatePrintMeta(); window.print(); });
+    window.addEventListener('beforeprint', updatePrintMeta);
   });
 }
 if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
-  sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta,
+  sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr };
