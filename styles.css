@@ -238,3 +238,29 @@ details.assumptions summary h2{display:inline}
 details.more-details{margin-top:16px}
 details.more-details>summary{color:var(--water)}
 details.more-details .cards{margin-top:12px}
+
+/* طباعة شيت الفواني بهيكل نيو ماستر: قسم طباعة فقط، والشاشة مختصرة */
+.neo-print{display:none}
+@media print{
+  body.sheet-page main>*:not(#neoPrint){display:none!important}
+  body.sheet-page .print-head{display:none!important}
+  .neo-print{display:block}
+  .neo-page{break-after:page;padding-top:2mm}
+  .neo-page:last-child{break-after:auto}
+  .neo-head{display:flex;align-items:baseline;gap:14px;border-bottom:3px solid #146C7E;padding-bottom:6px;margin-bottom:8mm}
+  .neo-brand{font-family:"Alexandria",Tahoma,sans-serif;font-size:22pt;font-weight:700;color:#146C7E}
+  .neo-title{font-size:14pt;font-weight:700}
+  .neo-credit{margin-inline-start:auto;color:#B45A28;font-weight:700;font-size:10pt}
+  .neo-date{color:#4C554E;font-size:10pt}
+  .neo-page h3{break-after:avoid;margin:6mm 0 3mm}
+  table.neo-kv,table.neo-table{min-width:0;width:100%;font-size:9.5pt}
+  table.neo-kv th{text-align:start;background:#E4D9BE;white-space:normal;width:38%}
+  table.neo-kv td{text-align:start;white-space:normal}
+  table.neo-table th{white-space:normal;line-height:1.3}
+  .neo-drawing svg{min-width:0;width:100%;height:auto}
+  .neo-note{color:#4C554E;font-size:9.5pt}
+  .neo-warn li{margin:2mm 0}
+  /* احتياط قاطع: محتوى أي مطوي (details.more-details وغيرها) يظهر في الطباعة
+     حتى لو لم يصل beforeprint، والشاشة تفضل مختصرة */
+  details:not([open])>*:not(summary){display:block!important}
+}

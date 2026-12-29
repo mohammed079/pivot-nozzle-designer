@@ -824,6 +824,148 @@ function coordsFromMapClick(fracX, fracY, centerLat, centerLon, spanLat, spanLon
   return { lat: Math.max(-85, Math.min(85, lat)), lon: Math.max(-180, Math.min(180, lon)) };
 }
 
+
+/* طباعة شيت الفواني بهيكل «نيو ماستر» (نظرة عامة/مواصفات/هيدروليكا/معدل تطبيق/
+   تجميعة دروب/فواني كل مخرج) ببيانات سَيل فقط، بلا أي شعار أو اسم مصنّع في الترويسة.
+   قسم طباعة فقط: لا يظهر على الشاشة، والشاشة تفضل مختصرة. */
+function neoPrintHTML(result, opts = {}) {
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const n = (v, d = 2) => v == null || !isFinite(v) ? '—' :
+    '<bdi dir="ltr" class="num">' + (+v).toFixed(d) + '</bdi>';
+  const m = opts.units !== 'imperial';
+  const flow = gpm => m ? n(gpm * GPM_TO_M3H, 1) + ' م³/ساعة' : n(gpm, 1) + ' GPM';
+  const press = psi => m ? n(psi * PSI_TO_BAR) + ' بار' : n(psi) + ' psi';
+  const sr = spanReport(result);
+  const tm = timingTable({ Q: result.Q, L: result.L,
+    revHours100: opts.revHours100 || 12, lastTowerR: opts.lastTowerR || null });
+  const mat = materialsList(result, { systemId: opts.systemId,
+    pipeHeightM: opts.pipeHeightM == null ? null : opts.pipeHeightM,
+    clearanceM: opts.clearanceM == null ? null : opts.clearanceM });
+  const f = result.family;
+  const famName = f ? esc(f.name) : 'عائلة غير محددة'; /* بلا اسم براند في المطبوع */
+  const meta = reportMeta(opts.meta || {});
+  const head = title => '<div class="neo-head"><span class="neo-brand">سَيل</span>' +
+    '<span class="neo-title">' + title + '</span>' +
+    '<span class="neo-credit">إعداد: م. محمد أحمد نوح</span></div>';
+  const kv = rows => '<table class="neo-kv"><tbody>' + rows.map(r =>
+    '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
+  const tbl = (heads, rows) => '<table class="neo-table"><thead><tr>' +
+    heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.join('') + '</tbody></table>';
+  const warn = result.warnings.length
+    ? '<h3>تحذيرات الحراس</h3><ul class="neo-warn">' +
+      [...new Map(result.warnings.map(w => [w.code + '|' + w.text, w])).values()]
+        .map(w => '<li>' + esc(w.text) + '</li>').join('') + '</ul>'
+    : '<p>لا تحذيرات حراس.</p>';
+  const sizes = Object.entries(result.counts).sort((a, b) => a[0] - b[0]);
+  const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
+    (meta.length ? kv(meta.map(x => [x.label, esc(x.value)])) : '') +
+    (opts.date ? '<p class="neo-date">' + esc(opts.date) + '</p>' : '') +
+    kv([
+      ['عدد الأبراج (البحور)', n(result.spans.length, 0)],
+      ['طول الجهاز', n(result.L, 1) + ' م'],
+      ['زاوية الدوران', 'دائرة كاملة ' + n(360, 0) + '° (افتراض معلن)'],
+      ['المساحة المغطاة', n(tm.areaHa, 2) + ' هكتار'],
+      ['ضغط قاعدة البيفوت اللازم', press(result.Pp)],
+      ['ضغط نهاية الأنبوب الفعلي', press(result.forward.pipeEnd)],
+      ['التصرف الثابت', flow(result.Q)],
+      ['مجموع الباقة الأمامي', flow(result.forward.Q) + ' (' + n(result.forwardDiffPct) + '% من الثابت)'],
+      ['معدل التطبيق (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
+      ['عمق لفة عند مؤقت 100%', n(tm.depth100Mm) + ' مم في ' + n(tm.revHours100, 1) + ' ساعة (نظري)'],
+      ['عدد مواضع الأنبوب / الرشاشات / السدادات',
+        n(result.pipeOutlets, 0) + ' / ' + n(result.sprinklerCount, 0) + ' / ' + n(result.plugCount, 0)],
+      ['نوع الرشاش', famName + ' — نظام مقاس n/' + result.system.denominator + ' بوصة'],
+      ['المنظمات', result.regulator
+        ? n(mat.regulators.count, 0) + ' منظم بضبط ' + press(result.regulator.setPsi)
+        : 'بلا منظمات (لا ضبط مدخل)'],
+      ['القطر الداخلي للأنبوب / معامل C',
+        (opts.IDmm ? n(opts.IDmm, 1) + ' مم' : '—') + ' / ' + (opts.C ? n(opts.C, 0) : '—')],
+      ['طول الدروب', n(result.dropM) + ' م'],
+      ['متوسط مقاس كامل / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
+    ]) + warn +
+    '<p class="neo-note">قيم نظرية بالمعادلات على المدخلات المعلنة — تحقق بقياسات ميدانية قبل الشراء والتركيب. ' +
+    'كفاءة 100% نظرية وريح صفر، وفقد خرطوم الدروب غير محسوب.</p></section>';
+  const page2 = '<section class="neo-page">' + head('مواصفات النظام') +
+    tbl(['البحر (البرج)', 'النوع', 'الكود', 'الطول م', 'مواضع أنبوب', 'رشاشات', 'سدادات', 'خطوة مخرج م', 'تباعد رشاشات م'],
+      sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' +
+        (x.span === sr.length ? 'بحر أخير' : 'بحر برج') + '</td><td dir="ltr">S' + x.span + '</td><td>' +
+        n(x.lengthM, 1) + '</td><td>' + n(x.pipeOutlets, 0) + '</td><td>' + n(x.sprinklers, 0) +
+        '</td><td>' + n(x.plugs, 0) + '</td><td>' + n(x.outletStepM) + '</td><td>' +
+        n(x.sprinklerSpacingM) + '</td></tr>')) +
+    '<h3>رسم البيفوت بالأطوال</h3><div class="neo-drawing">' + profileSVG(result) + '</div>' +
+    '<h3>عدد الفواني بالمقاس</h3>' +
+    tbl(['المقاس', 'قطر الفتحة مم', 'العدد'],
+      sizes.map(([sz, c]) => '<tr><td>#' + sz + '</td><td>' +
+        n(sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm) + '</td><td><b>' + c + '</b></td></tr>')) +
+    '</section>';
+  const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
+    tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف التصرف %', 'فقد ضغط البحر', 'فقد تراكمي', 'ضغط أنبوب أول/آخر مخرج'],
+      sr.map(x => {
+        const rows = result.rows.filter(r => r.span === x.span);
+        const prevCum = x.span > 1 ? sr[x.span - 2].cumFrictionPsi : 0;
+        return '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + flow(x.qRequiredGpm) +
+          '</td><td>' + flow(x.qActualGpm) + '</td><td>' + n(x.deviationPct) + '</td><td>' +
+          press(x.cumFrictionPsi - prevCum) + '</td><td>' + press(x.cumFrictionPsi) + '</td><td>' +
+          press(rows[0].pPipe) + ' / ' + press(rows[rows.length - 1].pPipe) + '</td></tr>';
+      })) +
+    '<p class="neo-note">احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين، ' +
+    'والمجموع الأمامي بالمقاسات الكاملة عند ضغط القاعدة.</p></section>';
+  const page4 = '<section class="neo-page">' + head('معدل التطبيق لكل برج') +
+    '<div class="neo-drawing">' + rateStripSVG(result) + '</div>' +
+    tbl(['البحر (البرج)', 'مساحة هكتار', 'معدل متوسط مم/ساعة', 'أقسام البحر 1–5 مم/ساعة'],
+      sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + n(x.areaHa, 3) +
+        '</td><td><b>' + n(x.avgRateMmH) + '</b></td><td dir="ltr">' +
+        x.sectionsMmH.map(v => v == null ? 'لا رشاش' : v.toFixed(1)).join(' · ') + '</td></tr>')) +
+    '<h3>جدول الماء والتوقيت (نظري)</h3>' +
+    tbl(['مؤقت %', 'عمق مم/لفة', 'زمن لفة ساعة', 'سرعة برج أخير م/دقيقة'],
+      tm.rows.map(t => '<tr><td>' + t.timerPct + '</td><td>' + n(t.depthMm, 1) + '</td><td>' +
+        n(t.revHours, 1) + '</td><td>' + n(t.lastTowerSpeedMMin) + '</td></tr>')) +
+    '<p class="neo-note">' + esc(tm.basis) + '. معدل الإضافة متوسط عمق على مساحة الحلقة لا شدة لحظية.</p></section>';
+  const page5 = '<section class="neo-page">' + head('تجميعة الدروب') +
+    (mat.purchaseBlocked
+      ? '<p class="neo-warn"><b>قائمة الشراء محجوبة</b> — ' + esc(mat.purchaseBlockReasons.join('؛ ')) + '</p>'
+      : kv([
+          ['خرطوم الدروب', 'طول ' + n(result.dropM) + ' م × ' + n(mat.sprinklers, 0) +
+            ' — إجمالي تقريبي ' + n(mat.drops.totalM, 1) + ' م. ' + esc(mat.drops.basis)],
+          ['المنظم', result.regulator
+            ? 'ضبط ' + press(result.regulator.setPsi) + ' × ' + n(mat.regulators.count, 0) +
+              ' — ' + esc(mat.regulators.basis)
+            : 'بلا منظمات — ' + esc(mat.regulators.basis)],
+          ['الرشاش', famName + ' × ' + n(mat.sprinklers, 0) +
+            (mat.partCircle ? ' — منها جزئي الدائرة ' + n(mat.partCircle, 0) : '') +
+            (mat.dual ? ' — مخارج مزدوجة ' + n(mat.dual, 0) : '')],
+          ['السدادات', n(mat.plugs, 0)],
+        ]) +
+        '<h3>الفواني بالمقاس</h3>' +
+        tbl(['المقاس', 'قطر الفتحة مم', 'العدد'],
+          mat.nozzles.map(nz => '<tr><td>#' + nz.size + '</td><td>' + n(nz.color.diameterMm) +
+            '</td><td><b>' + nz.count + '</b></td></tr>'))) +
+    '<p class="neo-note">أعداد للمراجعة بعد قياسات الميدان ومعيار المطابقة — لا شراء من مثال افتراضي. ' +
+    'لون المقاس على الشاشة مقياس توضيحي بقطر الفتحة لا لون مصنّع، وطابِق رقم المقاس المطبوع.</p></section>';
+  let sprinklerNo = 0;
+  const page6 = '<section class="neo-page neo-outlets">' + head('تكوين الفواني لكل مخرج') +
+    sr.map(x => {
+      const rows = result.rows.filter(r => r.span === x.span).map(r => {
+        const plug = r.mark === 'plug';
+        if (!plug) sprinklerNo += r.mark === 'dual' ? 2 : 1;
+        return '<tr><td>' + r.i + '</td><td>' + (plug ? '—' : sprinklerNo) + '</td><td>' +
+          n(r.r, 1) + '</td><td>' + n(r.outletStep) + '</td><td>' + n(r.sprinklerSpacing) +
+          '</td><td><b>' + (plug ? 'سدادة' : '#' + r.nFull) + '</b></td><td>' +
+          (r.mark === 'pc' ? 'جزئي الدائرة' : r.mark === 'dual' ? 'مزدوج ÷2' : plug ? 'سدادة' : '') +
+          '</td><td>' + (result.regulator && !plug
+            ? press(result.regulator.setPsi) + (r.regOk ? '' : ' — جائع') : '—') +
+          '</td><td>' + press(r.pPipe) + ' / ' + press(r.pNozActual) + '</td><td>' +
+          flow(r.qReq) + ' / ' + flow(r.qActual) + '</td></tr>';
+      }).join('');
+      return '<h3>بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + n(x.lengthM, 1) + ' م</h3>' +
+        tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
+          'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], [rows]);
+    }).join('') +
+    '<p class="neo-note">ترتيب التركيب مخرجًا بمخرج من المركز للخارج — طابِق رقم اللوحة عند كل مخرج.</p></section>';
+  return page1 + page2 + page3 + page4 + page5 + page6;
+}
+
 /* ===== واجهة المتصفح ===== */
 if (typeof document !== 'undefined') {
   const $ = id => document.getElementById(id);
@@ -1332,6 +1474,15 @@ if (typeof document !== 'undefined') {
         mat.drops.groups.map(g => `<tr><td data-label="بند">دروبات</td><td data-label="مواصفة">طول ${f2(g.lengthM)} م — ${esc(mat.drops.basis)}</td><td data-label="عدد"><b>${g.count}</b></td></tr>`).join('') +
         `<tr><td data-label="بند">إجمالي طول الدروبات</td><td data-label="مواصفة">تقريبي</td><td data-label="عدد"><b>${f2(mat.drops.totalM, 1)} م</b></td></tr>` +
         '</tbody></table><p class="note">قائمة أعداد للمراجعة بعد قياسات الميدان ومعيار المطابقة — لا شراء من المثال الافتراضي.</p>';
+      const neo = $('neoPrint');
+      if (neo) neo.innerHTML = neoPrintHTML(r, { units, meta: {
+          project: $('metaProject').value, client: $('metaClient').value,
+          farm: $('metaFarm').value, location: $('metaLocation').value },
+        date: ($('printDate') || {}).textContent || '', systemId: input.systemId,
+        IDmm: input.IDmm, C: input.C, revHours100: +$('revH100').value || 12,
+        lastTowerR: $('lastTowerR').value === '' ? null : +$('lastTowerR').value,
+        pipeHeightM: $('pipeH').value === '' ? null : +$('pipeH').value,
+        clearanceM: $('clearance').value === '' ? null : +$('clearance').value });
       saveState();
       if (scrollToSummary) $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
@@ -1498,12 +1649,24 @@ if (typeof document !== 'undefined') {
     if ($('windLat') && $('windLat').value !== '' && $('windLon') && $('windLon').value !== '')
       setWindPin(+$('windLat').value, +$('windLon').value);
     else renderWindMap();
-    window.addEventListener('beforeprint', updatePrintMeta);
+    /* الطباعة كاملة والشاشة مختصرة: افتح كل المطوي (ومنها details.more-details)
+       قبل الطباعة وأعد حالته بعدها. */
+    let printFolded = [];
+    window.addEventListener('beforeprint', () => {
+      updatePrintMeta();
+      if (printFolded.length) return;
+      printFolded = Array.from(document.querySelectorAll('details:not([open])'));
+      printFolded.forEach(d => { d.open = true; });
+    });
+    window.addEventListener('afterprint', () => {
+      printFolded.forEach(d => { d.open = false; });
+      printFolded = [];
+    });
   });
 }
 if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
-  windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
+  windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance };
