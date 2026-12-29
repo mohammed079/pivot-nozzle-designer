@@ -443,10 +443,12 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .footer-contact .contact-link:hover,.footer-contact .contact-link:focus-visible{border-color:var(--water);outline:2px solid var(--copper);outline-offset:2px}
 .footer-contact svg{width:20px;height:20px;flex:none;fill:currentColor}
 
-/* الرسم الدائري للمساحات: أخضر Okabe-Ito #009E73 ومحدد #006B4F */
+/* رسم شرايط المساحات المستقيمة: أخضر Okabe-Ito #009E73 ومحدد #006B4F
+   وبداية زراعة برتقالية #E69F00 */
 .area-circle-chart{border:1.5px solid var(--line);border-top:5px solid #009E73;padding:14px;margin:14px 0;background:#FFFDF6}
 .area-circle-chart[hidden]{display:none}
 .area-circle-chart h3{margin:0 0 8px}
+.area-planting-direction{font-weight:800;color:#006B4F;margin:8px 0}
 .area-circle-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .area-circle-wrap{width:100%;display:flex;justify-content:center}
 /* ديسكتوب حتى 640px، وموبايل بعرض الحاوية المتاح كله؛ الارتفاع من viewBox بلا تشويه */
@@ -455,19 +457,20 @@ footer .disclaimer{font-weight:700;color:var(--water)}
   .area-circle-chart{padding-inline:8px}
   #areaCircleSvg{width:100%;max-width:none}
 }
-#areaCircleSvg [hidden]{display:none}
-.area-ring{cursor:pointer;outline:none}
-.area-ring:focus-visible{stroke:#006B4F;stroke-width:4}
-.area-ring-label{fill:#263238;font-weight:700;direction:ltr;unicode-bidi:isolate;pointer-events:none;paint-order:stroke;stroke:rgba(255,253,246,.85);stroke-width:3}
+#areaCircleSvg [hidden],#areaZoomSvg [hidden]{display:none}
+.area-strip{cursor:pointer;outline:none}
+.area-strip:focus-visible{stroke:#006B4F;stroke-width:4}
+.area-strip-label{fill:#263238;font-weight:700;pointer-events:none;paint-order:stroke;stroke:rgba(255,253,246,.85);stroke-width:3}
 #areaCircleCenterLabel{fill:#263238;font-weight:700;paint-order:stroke;stroke:var(--paper);stroke-width:6}
-.area-ring-hatch{display:none}
+.area-strip-hatch,#areaZoomHatch{display:none}
 .area-circle-legend{list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px;padding:0;margin:10px 0;font-weight:600}
 .area-circle-legend li{display:inline-flex;align-items:center;gap:7px;min-height:32px}
 /* مربعات المفتاح SVG بخصائص fill/stroke فتطبع بلا Background graphics */
 .area-swatch{display:inline-block;width:22px;height:22px;flex:none}
-.area-direction-icon{color:var(--muted)}
-.area-direction-icon svg{width:22px;height:22px;flex:none}
-.area-direction-icon.active{color:#006B4F;text-decoration:underline;text-underline-offset:4px}
+.area-zoom-strip{border:1.5px solid var(--line);padding:10px 12px;margin:12px 0;background:var(--paper)}
+.area-zoom-strip[hidden]{display:none}
+.area-zoom-strip h4{margin:0 0 8px}
+#areaZoomSvg{width:100%;max-width:640px;height:180px;display:block;margin:0 auto}
 .area-circle-card{border:2px solid #006B4F;padding:12px;margin:12px 0;background:var(--paper)}
 .area-circle-card h4{margin:0 0 10px}
 .area-circle-card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0}
@@ -475,30 +478,38 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .area-circle-card dt{color:var(--muted);font-weight:600}
 .area-circle-card dd{margin:3px 0 0;font-weight:800;font-size:18px}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-body.dark .area-circle-chart,body.dark .area-circle-card,body.dark .area-circle-card dl>div{background:#18211E;color:var(--ink)}
-body.dark .area-direction-icon.active{color:#35C48D}
+body.dark .area-circle-chart,body.dark .area-circle-card,body.dark .area-circle-card dl>div,body.dark .area-zoom-strip{background:#18211E;color:var(--ink)}
+body.dark .area-planting-direction{color:#35C48D}
 @media (max-width:899px){.area-nominal-compare{display:none}}
-@media (prefers-reduced-motion:reduce){.area-circle-chart *,#areaCircleSvg *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){.area-circle-chart *,#areaCircleSvg *,#areaZoomSvg *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media (prefers-contrast:more){
-  .area-ring{stroke:#000}
-  .area-ring:focus-visible{stroke:#006B4F;stroke-width:5}
-  .area-ring-hatch{display:block}
+  .area-strip{stroke:#000}
+  .area-strip:focus-visible{stroke:#006B4F;stroke-width:5}
+  .area-strip-hatch,#areaZoomHatch{display:block}
   .area-circle-card{border-width:3px}
+}
+@media (forced-colors:active){
+  .area-strip,.area-strip-planted,#areaZoomBase,#areaZoomPlanted{forced-color-adjust:none}
+  .area-strip:focus-visible{stroke:Highlight;stroke-width:5}
+  .area-strip-label,#areaCircleCenterLabel{fill:CanvasText;stroke:Canvas}
+  .area-strip-start,#areaZoomStart{forced-color-adjust:none;stroke:#E69F00}
 }
 @media print{
   body.area-page .area-circle-chart:not([hidden]){display:block;border:0;background:#fff;padding:0;margin:0 0 6mm;break-inside:avoid}
-  /* الارتفاع يتبع viewBox: نصف الدائرة ~88مم والعجلة 170مم، بلا فراغ أو تجاوز لعرض الصفحة */
-  body.area-page #areaCircleSvg{width:170mm;max-width:100%;height:auto;max-height:170mm;margin:0 auto}
+  /* طباعة A4: الرسم 150مم وارتفاعه يتبع viewBox، مع الجدول التفصيلي، بلا عناصر تحكم */
+  body.area-page #areaCircleSvg{width:150mm;max-width:100%;height:auto;max-height:150mm;margin:0 auto}
   body.area-page .area-circle-controls,body.area-page .area-nominal-compare,
-  body.area-page .area-circle-card,
-  body.area-page #areaCircleFurrows{display:none!important}
-  /* الطباعة بلا تفتيح تحديد: كل الحلقات كاملة */
-  body.area-page #areaCircleSvg .area-ring,body.area-page #areaCircleSvg .area-ring-planted,
-  body.area-page #areaCircleSvg .area-ring-hatch,body.area-page #areaCircleSvg .area-ring-label{opacity:1!important}
-  body.area-page .area-direction-icon{color:#475569}
-  body.area-page .area-direction-icon.active{color:#006B4F}
-  body.area-page .area-ring-hatch{display:block}
+  body.area-page .area-circle-card,body.area-page .area-zoom-strip{display:none!important}
+  /* الطباعة بلا تفتيح تحديد: كل الشرايط كاملة */
+  body.area-page #areaCircleSvg .area-strip,body.area-page #areaCircleSvg .area-strip-planted,
+  body.area-page #areaCircleSvg .area-strip-hatch,body.area-page #areaCircleSvg .area-strip-label,
+  body.area-page #areaCircleSvg .area-strip-start{opacity:1!important}
+  body.area-page .area-strip-hatch{display:block}
   body.area-page .area-circle-legend{justify-content:center}
+  /* الجدول التفصيلي يطبع دائمًا ولو مخفي بصريًا على الشاشة */
+  body.area-page #areaCircleAltTable{position:static!important;width:100%;height:auto;margin:4mm 0 0;overflow:visible;clip:auto;white-space:normal;border-collapse:collapse;font-size:9.5pt}
+  body.area-page #areaCircleAltTable caption{font-weight:800;text-align:start;padding:2mm 0}
+  body.area-page #areaCircleAltTable th,body.area-page #areaCircleAltTable td{border-bottom:1px solid #C9BFA3;padding:3px 4px;text-align:center}
 }
 
 /* فلتر نتيجة المساحات من أولها لتحت: المختار بس يظهر */

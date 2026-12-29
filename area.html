@@ -126,48 +126,57 @@
 <h2>النتيجة</h2>
 <section class="area-detail-filter area-customize" aria-labelledby="areaDetailFilterTitle">
 <h3 id="areaDetailFilterTitle">فلتر النتيجة — من أول النتيجة لتحت</h3>
-<p class="note">علّم على اللي عايز تعرضه بس من أول النتيجة لتحت كله، والباقي مخفي. افتراضيًا الرسم الدائري ظاهر وكل اللي حواليه وتحته مخفي، واختيارك يتحفظ على الجهاز وفي رابط البيانات.</p>
-<div class="area-filter-actions"><button id="areaShowAllDetails" type="button" class="ghost">عرض النتيجة كلها</button><button id="areaHideAllDetails" type="button" class="ghost">إخفاء النتيجة كلها</button><span class="note" id="areaFilterStatus" aria-live="polite">المعروض الآن: الرسم الدائري بس</span></div>
-<div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalTop"> الإجمالي الثابت فوق النتيجة</label><label class="result-box"><input type="checkbox" data-area-result="sideWarning"> تنبيه المساحة لجانب واحد</label><label class="result-box"><input type="checkbox" data-area-result="circleChart" checked> الرسم الدائري للأبراج والمزروعة</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي (م) = مجموع الأطوال</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة الدائرة الفعلية — مساحة العجلة فدان</label><label class="result-box"><input type="checkbox" data-area-result="fullHa"> مساحة الدائرة الفعلية — مساحة العجلة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر من المساحة الاسمية (م)</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> الفرق: الفعلي − الاسمي (م)</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> الفرق في المساحة عن الاسمية (%)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidgesExact"> إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidges"> إجمالي عدد الجرر (مقرّب لأقرب رقم صحيح)</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan"> مساحة نصف الدائرة فدان</label><label class="result-box"><input type="checkbox" data-area-result="halfHa"> مساحة نصف الدائرة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجرر المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجرر المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="sliceChart"> رسم شرائح المساحة</label><label class="result-box"><input type="checkbox" data-area-result="towerTable"> توزيع الجرر والمساحة على الأبراج</label><label class="result-box"><input type="checkbox" data-area-result="plantedTable"> مساحة الجرر المزروعة في كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label><label class="result-box"><input type="checkbox" data-area-result="equation"> شرح معادلة شريحة الدائرة</label><label class="result-box"><input type="checkbox" data-area-result="tips"> نصائح شيت المرجع</label></div>
+<p class="note">علّم على اللي عايز تعرضه بس من أول النتيجة لتحت كله، والباقي مخفي. افتراضيًا الرسم ظاهر وكل اللي حواليه وتحته مخفي، واختيارك يتحفظ على الجهاز وفي رابط البيانات.</p>
+<div class="area-filter-actions"><button id="areaShowAllDetails" type="button" class="ghost">عرض النتيجة كلها</button><button id="areaHideAllDetails" type="button" class="ghost">إخفاء النتيجة كلها</button><span class="note" id="areaFilterStatus" aria-live="polite">المعروض الآن: الرسم بس</span></div>
+<div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalTop"> الإجمالي الثابت فوق النتيجة</label><label class="result-box"><input type="checkbox" data-area-result="sideWarning"> تنبيه المساحة لجانب واحد</label><label class="result-box"><input type="checkbox" data-area-result="circleChart" checked> رسم الأبراج والمزروعة — شرايط مستقيمة</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي (م) = مجموع الأطوال</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة الدائرة الفعلية — مساحة العجلة فدان</label><label class="result-box"><input type="checkbox" data-area-result="fullHa"> مساحة الدائرة الفعلية — مساحة العجلة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر من المساحة الاسمية (م)</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> الفرق: الفعلي − الاسمي (م)</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> الفرق في المساحة عن الاسمية (%)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidgesExact"> إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidges"> إجمالي عدد الجرر (مقرّب لأقرب رقم صحيح)</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan"> مساحة نصف الدائرة فدان</label><label class="result-box"><input type="checkbox" data-area-result="halfHa"> مساحة نصف الدائرة هكتار</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجرر المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجرر المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="sliceChart"> رسم شرائح المساحة</label><label class="result-box"><input type="checkbox" data-area-result="towerTable"> توزيع الجرر والمساحة على الأبراج</label><label class="result-box"><input type="checkbox" data-area-result="plantedTable"> مساحة الجرر المزروعة في كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label><label class="result-box"><input type="checkbox" data-area-result="equation"> شرح معادلة شريحة الدائرة</label><label class="result-box"><input type="checkbox" data-area-result="tips"> نصائح شيت المرجع</label></div>
 </section>
 <p class="area-side-warning" id="areaSideWarning" hidden><strong>تنبيه:</strong> المساحة لجانب واحد من السنتر — الجانبين بنفس العدد = × 2.</p>
 <div class="area-total-top" id="areaTotalTop" aria-live="polite" hidden></div>
 <div class="area-print-head" id="areaPrintHead"></div>
-<section class="area-circle-chart" id="areaCircleChart" aria-labelledby="areaCircleTitle">
-<h3 id="areaCircleTitle">الرسم الدائري للأبراج والمزروعة</h3>
-<p class="note">حلقات بنسبة حقيقية من السنتر للطرف؛ الأخضر هو المزروع والرمادي غير المزروع. دوس على أي حلقة أو تنقّل بالكيبورد (الأسهم وHome وEnd وEnter) لعرض بيانات برجها تحت الرسم.</p>
+<section class="area-circle-chart is-half-circle" id="areaCircleChart" data-circle-layout="half" aria-labelledby="areaCircleTitle">
+<h3 id="areaCircleTitle">رسم الأبراج والمزروعة — شرايط مستقيمة</h3>
+<p class="note">الزراعة خطوط مستقيمة طولية، فكل برج شريط أفقي موازٍ للقطر بين بعده عن السنتر، وطول الجرّة وتر الدائرة فيقصر ناحية الطرف. الأخضر هو المزروع والرمادي غير المزروع، والخط البرتقالي بداية الزراعة. دوس على أي شريط (الاختيار بموضعك الرأسي) أو تنقّل بالكيبورد (الأسهم وHome وEnd وEnter) لعرض بيانات برجه تحت الرسم.</p>
+<p class="area-planting-direction" id="areaPlantingDirection">جهة الزراعة: ناحية السنتر — تبدأ من السنتر وتتجه للطرف.</p>
 <div class="area-circle-controls">
 <label class="result-box area-nominal-compare"><input type="checkbox" id="areaNominalCompare"> مقارنة بالمساحة الاسمية (دائرة متقطعة — ديسكتوب فقط)</label>
 <span class="note" id="areaNominalNote"></span>
 </div>
 <div class="area-circle-wrap">
-<svg id="areaCircleSvg" viewBox="0 0 1000 520" role="group" aria-label="رسم دائري لحلقات الأبراج من السنتر للطرف، والأخضر هو الجزء المزروع" aria-describedby="areaCircleCard">
+<svg id="areaCircleSvg" viewBox="0 0 1000 520" role="group" aria-label="رسم شرايط مستقيمة موازية للقطر لأبراج الجهاز من السنتر فوق للطرف تحت، والأخضر هو الجزء المزروع والخط البرتقالي بداية الزراعة" aria-describedby="areaCircleCard">
 <defs>
 <pattern id="areaPlantedHatch" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="none"></rect><line x1="0" y1="0" x2="0" y2="18" stroke="#006B4F" stroke-width="5"></line></pattern>
-<marker id="areaArrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#263238"></path></marker>
 </defs>
-<g id="areaCircleRings"></g>
+<g id="areaCircleStrips"></g>
 <g id="areaCirclePlanted"></g>
-<g id="areaCircleFurrows" aria-hidden="true"></g>
+<g id="areaCircleStarts" aria-hidden="true"></g>
 <path id="areaCircleNominal" class="area-circle-nominal" fill="none" stroke="#8A8F98" stroke-width="3" stroke-dasharray="10 8" hidden></path>
-<line id="areaCircleDiameter" x1="20" y1="500" x2="980" y2="500" stroke="#475569" stroke-width="3"></line>
+<line id="areaCircleDiameter" x1="20" y1="20" x2="980" y2="20" stroke="#475569" stroke-width="3"></line>
 <g id="areaCircleLabels" aria-hidden="true"></g>
-<line id="areaCircleSelectedArrow" stroke="#263238" stroke-width="5" marker-end="url(#areaArrowHead)" hidden></line>
-<line id="areaCircleGeneralArrow" stroke="#263238" stroke-width="6" marker-end="url(#areaArrowHead)"></line>
-<circle id="areaCircleCenter" cx="500" cy="500" r="13" fill="#263238"></circle>
-<text id="areaCircleCenterLabel" x="522" y="516" text-anchor="start" font-size="26" direction="ltr">السنتر</text>
+<circle id="areaCircleCenter" cx="500" cy="20" r="13" fill="#263238"></circle>
+<text id="areaCircleCenterLabel" x="620" y="28" text-anchor="start" font-size="26">السنتر</text>
 </svg>
 </div>
-<ul class="area-circle-legend" aria-label="مفتاح الرسم الدائري">
+<div class="area-circle-details">
+<ul class="area-circle-legend" aria-label="مفتاح الرسم">
 <li><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" fill="#009E73" stroke="#475569" stroke-width="2"></rect></svg> مزروع</li>
 <li><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" fill="#E6E8EB" stroke="#475569" stroke-width="2"></rect></svg> غير مزروع</li>
 <li><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" fill="#E6E8EB" stroke="#006B4F" stroke-width="4"></rect></svg> البرج المحدد</li>
+<li><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><line x1="1" y1="11" x2="21" y2="11" stroke="#E69F00" stroke-width="5"></line></svg> بداية الزراعة</li>
 <li><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="#263238"></circle></svg> السنتر</li>
-<li class="area-direction-icon" id="areaDirectionOut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21 L19 5 M10 5 H19 V14" fill="none" stroke="currentColor" stroke-width="2.5"></path></svg> الزراعة من السنتر للخارج</li>
-<li class="area-direction-icon" id="areaDirectionIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 L5 19 M14 19 H5 V10" fill="none" stroke="currentColor" stroke-width="2.5"></path></svg> الزراعة من الطرف للداخل</li>
 <li id="areaNominalLegend" hidden><svg class="area-swatch" viewBox="0 0 22 22" aria-hidden="true"><rect x="1.5" y="1.5" width="19" height="19" fill="none" stroke="#8A8F98" stroke-width="3" stroke-dasharray="5 4"></rect></svg> نصف القطر المكافئ للمساحة الاسمية</li>
 </ul>
 <p class="note" id="areaCircleMessage" aria-live="polite"></p>
+<div class="area-zoom-strip" id="areaZoomStrip" hidden>
+<h4 id="areaZoomTitle">شريط مكبّر للبرج المحدد</h4>
+<svg id="areaZoomSvg" viewBox="0 0 1000 220" role="img" aria-label="شريط مكبّر للبرج المحدد يوضح الجرر المستقيمة والمزروع وبداية الزراعة">
+<path id="areaZoomBase" fill="#E6E8EB" stroke="#475569" stroke-width="2"></path>
+<path id="areaZoomPlanted" fill="#009E73" stroke="none"></path>
+<path id="areaZoomHatch" fill="url(#areaPlantedHatch)" stroke="none"></path>
+<g id="areaZoomFurrows" aria-hidden="true"></g>
+<line id="areaZoomStart" stroke="#E69F00" stroke-width="5" hidden></line>
+</svg>
+<p class="note" id="areaZoomNote" aria-live="polite"></p>
+</div>
 <div class="area-circle-card" id="areaCircleCard" aria-live="polite">
 <h4 id="areaCircleCardTitle">بيانات البرج المحدد</h4>
 <dl>
@@ -182,7 +191,8 @@
 <div><dt>جهة الزراعة</dt><dd id="areaCardSide">—</dd></div>
 </dl>
 </div>
-<table class="sr-only" id="areaCircleAltTable"><caption>بديل نصي للرسم الدائري: بيانات كل برج من السنتر للطرف</caption>
+</div>
+<table class="sr-only" id="areaCircleAltTable"><caption>الجدول التفصيلي للأبراج من السنتر للطرف</caption>
 <thead><tr><th>البرج</th><th>من (م)</th><th>إلى (م)</th><th>الطول (م)</th><th>إجمالي الجرر</th><th>المزروعة</th><th>المتبقية</th><th>مساحة البرج (فدان)</th><th>جهة الزراعة</th></tr></thead>
 <tbody id="areaCircleAltBody"></tbody></table>
 </section>
