@@ -155,6 +155,10 @@ details.assumptions summary h2{display:inline}
   .assumptions li{break-inside:avoid}
   details.assumptions{display:block}
   details.assumptions summary{list-style:none}
+  /* احتياط لمتصفحات تدعم ::details-content: محتوى المطوي يظهر في الطباعة
+     حتى لو لم يصل حدث beforeprint، والشاشة تفضل مختصرة. */
+  details::details-content{content-visibility:visible}
+  details.more-details{background:#fff}
   .sheetwrap{break-inside:auto}
   thead{display:table-header-group}
   tr{break-inside:avoid}

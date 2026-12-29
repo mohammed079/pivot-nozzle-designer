@@ -162,6 +162,18 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  /* الشاشة مختصرة والطباعة كاملة: افتح كل المطوي مؤقتًا قبل الطباعة
+     (ومنها «تفاصيل أكتر») ثم أعد حالته كما كانت بعدها. */
+  let printFolded = [];
+  window.addEventListener('beforeprint', () => {
+    if (printFolded.length) return;
+    printFolded = Array.from(document.querySelectorAll('details:not([open])'));
+    printFolded.forEach(d => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    printFolded.forEach(d => { d.open = false; });
+    printFolded = [];
+  });
   document.addEventListener('DOMContentLoaded', () => {
     const ids = ['ridgeWidth', 'feddanM2', 'nominalFeddan', 'plantedSide'];
     for (let i = 1; i <= 20; i++) ids.push('len' + i, 'planted' + i);

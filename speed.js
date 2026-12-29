@@ -124,6 +124,18 @@ if (typeof document !== 'undefined') {
       box.innerHTML = '<p class="note">' + e.message + '</p>';
     }
   }
+  /* الشاشة مختصرة والطباعة كاملة: افتح كل المطوي مؤقتًا قبل الطباعة
+     (ومنها «تفاصيل أكتر») ثم أعد حالته كما كانت بعدها. */
+  let printFolded = [];
+  window.addEventListener('beforeprint', () => {
+    if (printFolded.length) return;
+    printFolded = Array.from(document.querySelectorAll('details:not([open])'));
+    printFolded.forEach(d => { d.open = true; });
+  });
+  window.addEventListener('afterprint', () => {
+    printFolded.forEach(d => { d.open = false; });
+    printFolded = [];
+  });
   document.addEventListener('DOMContentLoaded', () => {
     ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart'].forEach(id => {
       const el = $(id); if (el) el.addEventListener('input', renderSpeed);
