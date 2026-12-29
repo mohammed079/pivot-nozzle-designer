@@ -248,6 +248,35 @@ function convertSize(fromSystem, toSystem, n) {
   return { n: dMm / 25.4 * SYSTEMS[toSystem].denominator, diameterMm: dMm,
     warning: 'تحويل بقطر الفتحة مم؛ التصرف الفعلي يختلف باختلاف k/Cd بين المصنّعين — تحقق من جدول المصنّع' };
 }
+/* اختيار الرشاش يطبق في الاتجاهين عند المطابقة التلقائية:
+   تغيير العائلة يبدّل نظام المقاس، وتغيير نظام المقاس/الماركة يبدّل العائلة
+   لعائلة ظاهرة متوافقة بدل إلغاء اختيار المستخدم بصمت. أصغر مقاس يحوّل
+   بما يكافئ قطر فتحته (#5 في n/64 = #10 في n/128). إلغاء المطابقة يبقي
+   الاختيارين كما اختارهما المستخدم لتظهر بوابة الخلط، لا يعيدهما خفية. */
+const DEFAULT_FAMILY_BY_SYSTEM = {
+  senninger_up3: 'senninger.super_spray',
+  nelson_3tn_3nv: 'nelson.d3000',
+  komet_rapid_fit: 'komet.kpt',
+};
+function resolveSprinklerSelection({ changed = 'family', systemId, familyId,
+    autosys = true, minSize = null, convertMinSize = true } = {}) {
+  let family = VISIBLE_FAMILIES.find(f => f.id === familyId) || null;
+  let nextSystem = SYSTEMS[systemId] ? systemId : 'senninger_up3';
+  if (!family) family = VISIBLE_FAMILIES.find(f => f.id === DEFAULT_FAMILY_BY_SYSTEM[nextSystem])
+    || VISIBLE_FAMILIES[0];
+  const previousSystem = changed === 'system' ? family.system : nextSystem;
+  if (autosys && changed === 'system' && family.system !== nextSystem) {
+    family = VISIBLE_FAMILIES.find(f => f.id === DEFAULT_FAMILY_BY_SYSTEM[nextSystem])
+      || VISIBLE_FAMILIES.find(f => f.system === nextSystem) || family;
+  } else if (autosys && changed !== 'system') {
+    nextSystem = family.system;
+  }
+  let nextMinSize = minSize;
+  if (autosys && convertMinSize && previousSystem !== nextSystem &&
+      SYSTEMS[previousSystem] && SYSTEMS[nextSystem] && isFinite(+minSize) && +minSize > 0)
+    nextMinSize = Math.max(1, Math.round(convertSize(previousSystem, nextSystem, +minSize).n));
+  return { systemId: nextSystem, familyId: family.id, minSize: nextMinSize };
+}
 /* حارس المنظم: الدخول ≥ الضبط + ΔP الأدنى (5 psi لمعظم الموديلات المنشورة). */
 function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange = null }) {
   const need = setPsi + deltaPMin, margin = inletPsi - need;
@@ -1229,6 +1258,16 @@ if (typeof document !== 'undefined') {
       `<option value="${f.id}">${f.brand} — ${f.name}</option>`).join('');
     famSel.value = 'senninger.super_spray';
   }
+  function syncSprinklerSelection(changed, convertMinSize = true) {
+    const sel = resolveSprinklerSelection({ changed, systemId: sysSel.value,
+      familyId: famSel.value, autosys: !!($('autosys') && $('autosys').checked),
+      minSize: $('minSize') && $('minSize').value !== '' ? +$('minSize').value : null,
+      convertMinSize });
+    sysSel.value = sel.systemId;
+    famSel.value = sel.familyId;
+    if (sel.minSize != null && $('minSize')) $('minSize').value = sel.minSize;
+    return sel;
+  }
   function parseMarks(txt) {
     const marks = {};
     normalizeDigits(txt).split(/[,;\n]+/).map(s => s.trim()).filter(Boolean).forEach(s => {
@@ -1532,6 +1571,8 @@ if (typeof document !== 'undefined') {
     }
     if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
+    /* حالة محفوظة/منقولة: العائلة هي نوع الرشاش الصريح، فيتبعها النظام بلا تحويل أصغر مقاس */
+    syncSprinklerSelection('family', false);
     if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) {
       spanBoxes = st.spanBoxes;
       spanBoxes.forEach(b => {
@@ -1582,7 +1623,7 @@ if (typeof document !== 'undefined') {
   }
   /* رسائل الخطأ لا تظهر عند الفتح الأول: بعد أول محاولة حساب تظهر كلها،
      وقبلها لا يظهر إلا خطأ حقل غادره المستخدم بنفسه (touched). */
-  function showErrors(errors, focusFirst) {
+  function showErrors(errors, focusFirst, forceFresh = false) {
     const visible = {};
     Object.entries(errors).forEach(([id, msg]) => {
       if (errorsVisibleFor(id)) visible[id] = msg;
@@ -1613,7 +1654,7 @@ if (typeof document !== 'undefined') {
       markStale(); stampPrintStale();
     } else {
       banner.hidden = true;
-      if (!editingInputs) { applyViews(); clearStale(); }
+      if (!editingInputs || forceFresh) { applyViews(); clearStale(); }
     }
     return msgs.length === 0;
   }
@@ -1831,13 +1872,12 @@ if (typeof document !== 'undefined') {
     try { marks = parseMarks($('marks').value); } catch (e) { errors.marks = e.message; }
     return { errors, spans, marks };
   }
-  function run(scrollToSummary) {
-    if (editingInputs && !scrollToSummary) { markStale(); saveState(); return; }
+  function run(scrollToSummary, forceFresh = false) {
+    if (editingInputs && !scrollToSummary && !forceFresh) { markStale(); saveState(); return; }
     updatePrintMeta();
-    const family = FAMILIES_DATA.find(f => f.id === famSel.value);
-    if (family && $('autosys').checked) sysSel.value = family.system;
+    /* لا إعادة صامتة لاختيار النظام هنا: المزامنة تتم عند تغيير القائمة نفسها */
     const { errors, spans, marks } = collectErrors();
-    if (!showErrors(errors, scrollToSummary)) { last = null; if (window.SaylShare) SaylShare.clearResults(); saveState(); return; }
+    if (!showErrors(errors, scrollToSummary, forceFresh)) { last = null; if (window.SaylShare) SaylShare.clearResults(); saveState(); return; }
     try {
       const input = { Q: inputQgpm(), spans, IDmm: +$('IDmm').value, C: +$('C').value,
         dropM: +$('dropM').value, endBasis: $('endBasis').value, endP: inputEndPsi(),
@@ -2174,6 +2214,13 @@ if (typeof document !== 'undefined') {
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
       el.addEventListener('change', () => {
         if (el.id) touchedFields.add(el.id);
+        if (['family', 'system', 'autosys'].includes(el.id)) {
+          /* نوع الرشاش يطبق فورًا حتى أثناء تعديل المدخلات، لا ينتظر «احسب» */
+          syncSprinklerSelection(el.id);
+          const family = FAMILIES_DATA.find(f => f.id === famSel.value);
+          if (family && family.system !== sysSel.value) calcAttempted = true;
+          saveState(); run(false, true); return;
+        }
         saveState(); run(false);
       }));
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -2333,7 +2380,8 @@ if (typeof document !== 'undefined') {
   });
 }
 if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
-  assertSameSystem, convertSize, sizeDiameterMm, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
+  assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
+  DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,

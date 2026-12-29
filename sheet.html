@@ -130,13 +130,14 @@
 
   <h2><span class="step">3</span> الرشاش والمنظم</h2>
   <div class="grid">
-    <div class="field"><label for="system">نظام المقاس</label>
+    <div class="field"><label for="system">الماركة / نظام المقاس</label>
       <select id="system">
         <option value="senninger_up3" selected>Senninger UP3 — n/64</option>
         <option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option>
         <option value="komet_rapid_fit">Komet Rapid Fit — n/128</option>
-      </select></div>
-    <div class="field field-wide"><label for="family">عائلة الرشاش</label><select id="family"></select></div>
+      </select><small>تغيير الماركة يبدّل النوع لعائلة متوافقة ويعيد الحساب فورًا.</small></div>
+    <div class="field field-wide"><label for="family">النوع / عائلة الرشاش</label><select id="family"></select>
+      <small>تغيير النوع يبدّل نظام المقاس معه ويعيد الحساب فورًا؛ أصغر مقاس يحوّل بما يكافئ قطر فتحته.</small></div>
     <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
       <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
     <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="number" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
@@ -312,7 +313,7 @@
 <script src="share.js"></script>
 <script src="units.js"></script>
 <script src="families.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=20261229-sprinkler1"></script>
 <script src="speed.js"></script>
 </body>
 </html>
