@@ -334,6 +334,8 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 .mobile-bar{display:none}
 .tool-need,.tool-out{display:block;font-size:15px}
 .tool-need{color:var(--ink)} .tool-out{color:var(--water);font-weight:600}
+.area-side-warning{border:2px solid var(--alarm,#9A2A12);background:#FFF3E8;padding:10px 14px;font-weight:700;margin:12px 0}
+.area-tips ul{margin:6px 0;padding-inline-start:22px}
 .area-total-top{position:sticky;top:0;z-index:20;background:var(--straw);border:2px solid var(--ink);padding:10px 14px;font-weight:700;margin:12px 0}
 .area-toggles{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-weight:700}
 @media (max-width:640px){
@@ -419,7 +421,7 @@ body.dark .mobile-bar{background:#050807}
   body.area-page{background:#fff;color:#17211D}
   body.area-page .hero,body.area-page .topnav,body.area-page .bottomnav,body.area-page footer,
   body.area-page .area-tools,body.area-page #areaSaveStatus,body.area-page .area-recipe,
-  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,
+  body.area-page .area-circle-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
   body.area-page .area-total-top,body.area-page #areaWarnings,
   body.area-page #areaCalc>h1,body.area-page #areaCalc>h2,body.area-page #areaCalc>.note,
   body.area-page #areaCalc>.read-more,body.area-page #areaCalc>.grid{display:none!important}
