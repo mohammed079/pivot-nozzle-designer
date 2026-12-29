@@ -1,0 +1,664 @@
+// ملخص عائلات: مديات وحراس وروابط مصادر فقط — لا خلايا جداول مصنّع (قيود ترخيص).
+const FAMILIES = [
+ {
+  "id": "senninger.super_spray",
+  "brand": "Senninger",
+  "name": "Super Spray UP3",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   40
+  ],
+  "nozzle": [
+   4,
+   26
+  ],
+  "spacingMaxM": 3.0,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "cells",
+  "diameterNull": "published diameter table stops at #12 flat smooth; family to #26 has no diameter table in Mechanized catalog (0330). No extrapolation.",
+  "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0"
+ },
+ {
+  "id": "senninger.ldn_single",
+  "brand": "Senninger",
+  "name": "LDN Single UP3",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   4,
+   26
+  ],
+  "spacingMaxM": 3.0,
+  "usable": true,
+  "status": "conflicting",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf"
+ },
+ {
+  "id": "senninger.ldn_double",
+  "brand": "Senninger",
+  "name": "LDN Double 66-groove",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   15,
+   26
+  ],
+  "spacingMaxM": 3.0,
+  "usable": true,
+  "status": "conflicting",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf"
+ },
+ {
+  "id": "senninger.ldn_triple",
+  "brand": "Senninger",
+  "name": "LDN Triple 99-groove",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   20,
+   26
+  ],
+  "spacingMaxM": 3.0,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf"
+ },
+ {
+  "id": "senninger.iwob2",
+  "brand": "Senninger",
+  "name": "i-Wob2 UP3",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   15
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "range_per_deflector_at_h0.91m_only",
+  "diameterNull": "no size x pressure cells extracted",
+  "source": "https://res.cloudinary.com/agrimark/image/upload/v1698405446/uploads/assets/Mechanized-Irrigation-45053e.pdf"
+ },
+ {
+  "id": "senninger.iwob2_pc",
+  "brand": "Senninger",
+  "name": "i-Wob2 Part-Circle",
+  "system": "senninger_up3",
+  "psi": [
+   10,
+   15
+  ],
+  "nozzle": [
+   7,
+   26
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "radius_range_per_height",
+  "diameterNull": "range across all sizes/pressures, no cells",
+  "source": "https://agriculture.hunterirrigation.com/sites/senninger.hunterindustries.com/files/senninger-i-wob2pc-install.pdf"
+ },
+ {
+  "id": "senninger.ldn_pc",
+  "brand": "Senninger",
+  "name": "LDN Part-Circle",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   15
+  ],
+  "nozzle": [
+   6,
+   18
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "conflicting",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.hunterirrigation.com/irrigation-product/ldnr-spray-sprinklers/ldn-part-circle-deflector-pad"
+ },
+ {
+  "id": "nelson.r3000",
+  "brand": "Nelson",
+  "name": "R3000 Rotator",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   10,
+   50
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "conflicting",
+  "diameterBasis": "family_range",
+  "diameterNull": "plate anchors only, see plates",
+  "source": "https://static.irrigationparts.eu/manuals/a/1/a116feb5e68379e7f5c0257f9289e6fa22fb56ec.pdf"
+ },
+ {
+  "id": "nelson.d3000",
+  "brand": "Nelson",
+  "name": "D3000/D3030 Sprayhead",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   40
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "anchors",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/Pivot_D3030-SPRAYHEAD.PDF"
+ },
+ {
+  "id": "nelson.s3000",
+  "brand": "Nelson",
+  "name": "S3000 Spinner",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   10,
+   20
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/PIVOT_pocketguide.pdf"
+ },
+ {
+  "id": "nelson.a3000",
+  "brand": "Nelson",
+  "name": "A3000 Accelerator",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   15
+  ],
+  "nozzle": [
+   10,
+   50
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "anchors_10psi_no_wind",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/PIVOT_pocketguide.pdf"
+ },
+ {
+  "id": "nelson.o3000",
+  "brand": "Nelson",
+  "name": "O3000 Orbitor",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/PIVOT_pocketguide.pdf"
+ },
+ {
+  "id": "nelson.ofx3030",
+  "brand": "Nelson",
+  "name": "Orbitor FX (3030 only)",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   10
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/PIVOT_pocketguide.pdf"
+ },
+ {
+  "id": "nelson.n3000",
+  "brand": "Nelson",
+  "name": "N3000 Nutator (legacy)",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   10,
+   15
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "legacy_edition",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://fliphtml5.com/clay/gpwi/Pivot_Pocket_Guide.pdf_-_Nelson_Irrigation/"
+ },
+ {
+  "id": "nelson.pc_rotator",
+  "brand": "Nelson",
+  "name": "PC-Rotator 3030",
+  "system": "nelson_3tn_3nv",
+  "psi": null,
+  "nozzle": null,
+  "spacingMaxM": 3.4,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://nelsonirrigation.com/library/Pivot_PART-CIRCLE.PDF"
+ },
+ {
+  "id": "nelson.pc_spinner",
+  "brand": "Nelson",
+  "name": "PC-Spinner 3030",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   10,
+   20
+  ],
+  "nozzle": [
+   14,
+   40
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "anchor",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/Pivot_PART-CIRCLE.PDF"
+ },
+ {
+  "id": "nelson.pc_sprayhead",
+  "brand": "Nelson",
+  "name": "PC-Sprayhead 3030",
+  "system": "nelson_3tn_3nv",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   9,
+   50
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "anchors",
+  "diameterNull": null,
+  "source": "https://nelsonirrigation.com/library/Pivot_PART-CIRCLE.PDF"
+ },
+ {
+  "id": "komet.kpt",
+  "brand": "Komet",
+  "name": "KPT",
+  "system": "komet_rapid_fit",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   10,
+   52
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_model",
+  "diameterBasis": "manufacturer_model_table",
+  "diameterNull": null,
+  "source": "https://a.storyblok.com/f/290953902895530/e19805c641/brochure-komet-kpt-a4-rif-504.pdf"
+ },
+ {
+  "id": "komet.kpt_peak",
+  "brand": "Komet",
+  "name": "KPT Peak (up-top)",
+  "system": "komet_rapid_fit",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   10,
+   52
+  ],
+  "spacingMaxM": 6.1,
+  "usable": true,
+  "status": "manufacturer_model",
+  "diameterBasis": "table_heights_ft",
+  "diameterNull": "cells not extracted in checkpoints",
+  "source": "https://a.storyblok.com/f/290953902895530/cc5a19a36b/brochure-komet-kpt-peak-us-rif-509.pdf"
+ },
+ {
+  "id": "komet.kpt_pc180",
+  "brand": "Komet",
+  "name": "KPT PC180",
+  "system": "komet_rapid_fit",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "unpublished",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://a.storyblok.com/f/290953902895530/0ce80cce68/operating-instruction-kpt-pc180-rif-306.pdf"
+ },
+ {
+  "id": "raintek.d3000",
+  "brand": "RainTek",
+  "name": "D3000 (RTSP-NE-DB/DG/DBG3000)",
+  "system": "raintek_3tn_up3",
+  "psi": [
+   6,
+   40
+  ],
+  "nozzle": [
+   9,
+   50
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "identical_to_oem_unverified",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf"
+ },
+ {
+  "id": "raintek.iwob",
+  "brand": "RainTek",
+  "name": "I-Wob RTSP-SE-IWOB",
+  "system": "raintek_3tn_up3",
+  "psi": [
+   6,
+   15
+  ],
+  "nozzle": [
+   6,
+   26
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "identical_to_oem_unverified",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf"
+ },
+ {
+  "id": "raintek.ldn",
+  "brand": "RainTek",
+  "name": "LDN single/double/triple RTSP-SE-LDNS/LDND/LDNT",
+  "system": "raintek_3tn_up3",
+  "psi": null,
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "insufficient_data",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf"
+ },
+ {
+  "id": "raintek.super_spray",
+  "brand": "RainTek",
+  "name": "Super Spray RTSP-SE-SS",
+  "system": "raintek_3tn_up3",
+  "psi": null,
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "insufficient_data",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf"
+ },
+ {
+  "id": "raintek.r3000",
+  "brand": "RainTek",
+  "name": "R3000 RTSP-R3BR/WT/OR/GN",
+  "system": "raintek_3tn_up3",
+  "psi": null,
+  "nozzle": [
+   14,
+   50
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "identical_to_oem_unverified",
+  "diameterBasis": "family_range",
+  "diameterNull": null,
+  "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf"
+ },
+ {
+  "id": "raintek.xcel",
+  "brand": "RainTek",
+  "name": "Xcel Wobbler",
+  "system": "raintek_3tn_up3",
+  "psi": [
+   10,
+   25
+  ],
+  "nozzle": [
+   6,
+   14
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "identical_to_oem_unverified",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": null
+ },
+ {
+  "id": "raintek.rt7025",
+  "brand": "RainTek",
+  "name": "RT7025RD-1",
+  "system": "raintek_3tn_up3",
+  "psi": null,
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "identical_to_oem_unverified",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": null
+ },
+ {
+  "id": "alwasail.ws2000",
+  "brand": "Alwasail",
+  "name": "Super Spray WS-2000",
+  "system": "alwasail_nozzle",
+  "psi": null,
+  "nozzle": [
+   4,
+   25
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "insufficient_data",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.alwasail.com/products/super-spray-sprinkler/"
+ },
+ {
+  "id": "alwasail.ws_cps_05",
+  "brand": "Alwasail",
+  "name": "Center Pivot Spray WS-CPS-05",
+  "system": "alwasail_nozzle",
+  "psi": null,
+  "nozzle": [
+   5,
+   30
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "insufficient_data",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.alwasail.com/products/center-pivot-spray-sprinkler-center-pivot-irrigation/"
+ },
+ {
+  "id": "senninger.xcel_wobbler_top",
+  "brand": "Senninger",
+  "name": "Xcel-Wobbler TOP UP3 (2024)",
+  "system": "senninger_up3",
+  "psi": [
+   10,
+   10
+  ],
+  "nozzle": [
+   6,
+   26
+  ],
+  "spacingMaxM": 6.1,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "range_at_h3.66m_only",
+  "diameterNull": "no size x pressure cells published for UP3 generation; 2007 cells must not fill #15-26 (0600)",
+  "source": "https://www.senninger.com/sites/senninger.hunterindustries.com/files/xcel-wobbler-top.pdf"
+ },
+ {
+  "id": "senninger.xcel_wobbler_2007",
+  "brand": "Senninger",
+  "name": "Xcel-Wobbler pivot pre-UP3 (2007)",
+  "system": "senninger_up3",
+  "psi": [
+   10,
+   10
+  ],
+  "nozzle": [
+   6,
+   14
+  ],
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "legacy_edition",
+  "diameterBasis": "cells_at_h4m_legacy_generation_only",
+  "diameterNull": "legacy generation; never transfer diameter to UP3 TOP record (0600)",
+  "source": "http://www.hydrus.co.za/sprinklers/xcelwob/XcelWobPivot.pdf"
+ },
+ {
+  "id": "senninger.xi_wob",
+  "brand": "Senninger",
+  "name": "Xi-Wob UP3",
+  "system": "senninger_up3",
+  "psi": [
+   10,
+   15
+  ],
+  "nozzle": [
+   7,
+   24
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "range_per_deflector_per_clearance_only",
+  "diameterNull": "no deflector x size x pressure x height cells published (0630)",
+  "source": "https://stadex.nl/_clientfiles/PDF/02300022-Senninger Xi-Wob productinformatie.pdf"
+ },
+ {
+  "id": "senninger.ldn_mini",
+  "brand": "Senninger",
+  "name": "LDN Mini Pad UP3",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   4,
+   9
+  ],
+  "spacingMaxM": 2.13,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://static1.squarespace.com/static/57c8abde03596e6a9ab7cbcb/t/57c93376579fb35c8fbbe34d/1472803717090/LDN-UP3-install-sheet.pdf"
+ },
+ {
+  "id": "senninger.ldn_bubbler",
+  "brand": "Senninger",
+  "name": "LDN Bubbler Pad UP3 (LEPA)",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   20
+  ],
+  "nozzle": [
+   4,
+   26
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://static1.squarespace.com/static/57c8abde03596e6a9ab7cbcb/t/57c93376579fb35c8fbbe34d/1472803717090/LDN-UP3-install-sheet.pdf"
+ },
+ {
+  "id": "senninger.ldn_dynamic_drive",
+  "brand": "Senninger",
+  "name": "LDN Dynamic Drive (5 models)",
+  "system": "senninger_up3",
+  "psi": [
+   10,
+   50
+  ],
+  "nozzle": [
+   6,
+   26
+  ],
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://agriculture.hunterirrigation.com/sites/senninger.hunterindustries.com/files/ldn_dynamic_drive_brochure_en_a4_0.pdf"
+ },
+ {
+  "id": "senninger.ldn_wide_spray_bubbler",
+  "brand": "Senninger",
+  "name": "LDN Wide Spray Bubbler/Bubble UP3 (LEPA, plate variant)",
+  "system": "senninger_up3",
+  "psi": [
+   6,
+   10
+  ],
+  "nozzle": null,
+  "spacingMaxM": 1.52,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": null,
+  "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
+  "source": "https://www.senninger.com/sites/senninger.hunterindustries.com/files/pivot-irrigation-product-overview-a4.pdf"
+ }
+];
+if (typeof module !== 'undefined') module.exports = FAMILIES;
