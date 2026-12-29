@@ -25,7 +25,7 @@ const FAMILIES = [
   "usable": true,
   "status": "manufacturer_published",
   "diameterBasis": "cells",
-  "diameterNull": "قطر الابتلال فوق #12 لا تنشره الشركة نفسها: جدول القطر ينتهي عند #12 ويحيل لطلب بيانات الأداء من المصنع — بلا استقراء، والتحذير «لا يُحسب هنا» هو السلوك الصحيح",
+  "diameterNull": "التصرف وقطر الابتلال رسميان منشوران لمقاسات #5–#12 (جدول تصرف عند 10–40 رطل/بوصة² في كتالوج المصنّع)؛ فوق #12 فقط لا تنشره الشركة ويحيل جدولها لطلب بيانات الأداء من المصنع — بلا استقراء، والتحذير «لا يُحسب هنا» فوق #12 هو السلوك الصحيح",
   "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0",
   "sources": [
    {
@@ -38,11 +38,11 @@ const FAMILIES = [
     "label": "جدول Solid Set/Nursery (A4) — Hunter",
     "url": "https://www.hunterirrigation.com/sites/default/files/2026-03/senninger-solid-set-nursery-irrigation-products-a4.pdf",
     "edition": "جدول A4 على موقع Hunter؛ ونفس النص في الكتالوج الموثق 2014، منقح 2023-10-04",
-    "covers": "جدول قطر الابتلال ينتهي عند #12، ونص: «Other nozzle sizes are available. Consult factory for specific performance data.»"
+    "covers": "جدول تصرف وقطر ابتلال رسمي لمقاسات #5–#12 عند 10–40 psi وينتهي عند #12، ونص: «Other nozzle sizes are available. Consult factory for specific performance data.»"
    }
   ],
   "docNotes": [
-   "قطر الابتلال فوق #12 لا تنشره الشركة نفسها (الـ null حقيقي لا عيب موقع)؛ التحذير «لا يُحسب هنا» يبقى كما هو، بلا استقراء",
+   "تصحيح: التصرف وقطر الابتلال رسميان منشوران لمقاسات #5–#12 عند 10–40 psi في كتالوج Hunter؛ فوق #12 فقط لا تنشره الشركة نفسها (الـ null حقيقي لا عيب موقع) والتحذير «لا يُحسب هنا» فوق #12 يبقى كما هو، بلا استقراء",
    "طريقا الحل لو لزم القطر فوق #12: (أ) طلب بيانات الأداء من مصنع Senninger/Hunter — النشرة نفسها تدعو لذلك؛ (ب) قياس ميداني: مساطر 0.91/1.83 م، ضغوط 0.69/1.03/1.38 بار، علب تجميع على شبكة 1 م",
    "قطر الابتلال يدخل في عرض التغطية فقط، ليس في الهيدروليكا"
   ]
@@ -475,6 +475,44 @@ const FAMILIES = [
   ]
  },
  {
+  "id": "komet.twin_max",
+  "brand": "Komet",
+  "name": "Twin Max — مدفع نهاية نظام",
+  "system": "komet_rapid_fit",
+  "psi": [
+   29,
+   94
+  ],
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": true,
+  "status": "manufacturer_published",
+  "diameterBasis": "throw_radius_24deg_table",
+  "diameterNull": null,
+  "source": "https://a.storyblok.com/f/290953902895530/2537c41209/brochure-komet-twin-max-a4-rif-622.pdf",
+  "endOfSystem": true,
+  "sources": [
+   {
+    "label": "كتيب Twin Max المتري — Rif. 622",
+    "url": "https://a.storyblok.com/f/290953902895530/2537c41209/brochure-komet-twin-max-a4-rif-622.pdf",
+    "edition": "Rif. 622، ED. Z25/09",
+    "covers": "جدول أداء زاوية 24°: فوهات 10–24 مم، ضغط 2–6.5 بار، تصرف ونصف قطر رمية بالمتر؛ وقاعدة كل 3° هبوط في الزاوية تقلل الرمية ~3–4%، ومعامل 0.82 لنموذج 18° عند نهاية البيفوت فقط"
+   },
+   {
+    "label": "كتيب Twin Max الأمريكي — Rif. 623",
+    "url": "https://a.storyblok.com/f/290953902895530/e5f62feb1b/brochure-komet-twin-max-us-rif-623.pdf",
+    "edition": "Rif. 623، ED. Z25/09",
+    "covers": "نفس جدول 24° بوحدات أمريكية: قطر ابتلال بالقدم؛ يتفق مع Rif. 622 عند نفس الضغط بانحراف 0.4–1.4% فلا معامل إصدار بين الطبعتين"
+   }
+  ],
+  "docNotes": [
+   "الطبعتان متفقتان لا مختلفتان: Rif. 622 متري بنصف قطر بالمتر وRif. 623 أمريكي بقطر بالقدم، والاتفاق عند نفس الضغط بانحراف 0.4–1.4%، فلا حاجة لمعامل إصدار",
+   "التصميم من جدول زاوية 24° المنشور، ومعامل 0.82 لنموذج 18° عند نهاية البيفوت فقط كما تنص Komet، وقاعدة كل 3° هبوط في الزاوية تقلل الرمية ~3–4% إرشادية منشورة",
+   "نموذج 12° خارج القابل للتصميم: معامل غير منشور بلا قيمة (لا جدول ولا معامل، والقاعدتان تتناقضان 0.84–0.88 مقابل ~0.67)، لحين رد Komet أو قياس ميداني بنفس الفوهة والضغط رأس 24° مقابل 12° على نفس الساق",
+   "Twin Max مدفع نهاية نظام بفوهات مليمتر 10–24 مم، لا يُحجَّم كباقة مخارج هنا؛ اختياره عند الطرف من جدولي Rif. 622/623"
+  ]
+ },
+ {
   "id": "komet.kpt_pc180",
   "brand": "Komet",
   "name": "KPT PC180",
@@ -642,7 +680,28 @@ const FAMILIES = [
   "status": "insufficient_data",
   "diameterBasis": null,
   "diameterNull": "لا جدول قطر ابتلال منشور في المصادر المقروءة",
-  "source": "https://www.alwasail.com/products/center-pivot-spray-sprinkler-center-pivot-irrigation/"
+  "source": "https://www.alwasail.com/products/center-pivot-spray-sprinkler-center-pivot-irrigation/",
+  "docNotes": [
+   "WS-CPS-05 موجود بمقاسات #5–30 لكن بلا جدول تصرف ولا معامل k منشور، فيبقى تصرفه null ولا يُصمَّم هنا حتى يتوثق بجدول رسمي أو قياس حاسم"
+  ]
+ },
+ {
+  "id": "alwasail.ws_pdi",
+  "brand": "Alwasail",
+  "name": "WS-PDI — مانيفولد تنقيط",
+  "system": "alwasail_nozzle",
+  "psi": null,
+  "nozzle": null,
+  "spacingMaxM": null,
+  "usable": false,
+  "status": "insufficient_data",
+  "diameterBasis": null,
+  "diameterNull": "مانيفولد تنقيط لا رشاش: لا قطر ابتلال له",
+  "source": "https://www.alwasail.com/products/pivot-drip-irrigation-system/",
+  "docNotes": [
+   "WS-PDI مانيفولد تنقيط لا رشاش، وفئة PC dripline مختلفة عن الرشاشات؛ المنشور أقطار وND عند 0.40/0.25 بار فقط",
+   "تصرف البواعث ونطاق المعاوضة null؛ الحل منحنى Thabit PC من الوصيل أو قياس 20 باعثًا عند 0.5–2.5 بار، وحتى يتوثق لا يُصمَّم هنا"
+  ]
  },
  {
   "id": "senninger.xcel_wobbler_top",

@@ -215,7 +215,8 @@ const BASIS_AR = { 'cells': 'خلايا منشورة', 'range_per_deflector_at_h
   'range_at_h3.66m_only': 'مدى عند ارتفاع 3.66 م فقط',
   'cells_at_h4m_legacy_generation_only': 'خلايا عند ارتفاع 4 م لجيل قديم فقط',
   range_per_deflector_per_clearance_only: 'مدى لكل عاكس ولكل خلوص فقط',
-  deflector_height_table: 'جدول لكل ديفلكتور وارتفاع تركيب', radius_height_table: 'جدول نصف قطر عند ارتفاعي تركيب' };
+  deflector_height_table: 'جدول لكل ديفلكتور وارتفاع تركيب', radius_height_table: 'جدول نصف قطر عند ارتفاعي تركيب',
+  throw_radius_24deg_table: 'جدول نصف قطر رمية زاوية 24° (ومعامل 0.82 لنموذج 18° عند الطرف فقط)' };
 const statusAr = s => STATUS_AR[s] || s;
 /* قاعدة محمد: العائلة/المقاس غير الموثّق بمصدر رسمي أو قياس حاسم يختفي من
    الاختيار والعرض تمامًا، لا رمادي ولا موسوم، حتى يتوثق فيظهر قابلًا للتصميم.
@@ -755,13 +756,19 @@ function reportMeta(meta = {}) {
 function windAdvice(meanWindKmh) {
   const v = +meanWindKmh;
   if (!(v >= 0) || !isFinite(v)) return null;
-  if (v < 8) return { band: 'رياح هادئة', plate: 'رشاش دوّار أو طبق زاوية متوسطة', angle: 'زاوية متوسطة',
+  /* عائلة وديفلكتور/طبق محددان من الكتالوج الموثق الظاهر فقط؛ إن غابت
+     العائلة من الظاهر (توثيقها سقط) يرجع الاقتراح لفئة الطبق وحدها. */
+  const pick = (id, deflector) => {
+    const f = VISIBLE_FAMILIES.find(x => x.id === id);
+    return f ? { familyId: f.id, family: f.brand + ' ' + f.name, deflector } : { familyId: null, family: null, deflector };
+  };
+  if (v < 8) return { band: 'رياح هادئة', plate: 'رشاش دوّار أو طبق زاوية متوسطة', angle: 'زاوية متوسطة', ...pick('nelson.r3000', 'طبق Rotator الدوّار'),
     droplet: 'قطرة متوسطة', note: 'الانجراف منخفض نسبيًا، فيبقى الاختيار لاعتبارات التباعد والارتفاع والمحصول.' };
-  if (v < 15) return { band: 'رياح معتدلة', plate: 'طبق ثابت بزاوية منخفضة', angle: 'زاوية منخفضة',
+  if (v < 15) return { band: 'رياح معتدلة', plate: 'طبق ثابت بزاوية منخفضة', angle: 'زاوية منخفضة', ...pick('komet.kps', 'ديفلكتور KPS 360'),
     droplet: 'قطرة أكبر من المتوسطة', note: 'قلّل الارتفاع عن المحصول ما أمكن لتقليل الانجراف.' };
-  if (v < 25) return { band: 'رياح نشطة', plate: 'طبق مسطح بزاوية منخفضة جدًا أو تطبيق قريب من الأرض', angle: 'زاوية منخفضة جدًا',
+  if (v < 25) return { band: 'رياح نشطة', plate: 'طبق مسطح بزاوية منخفضة جدًا أو تطبيق قريب من الأرض', angle: 'زاوية منخفضة جدًا', ...pick('senninger.ldn_single', 'طبق LDN Single المسطح'),
     droplet: 'قطرة كبيرة', note: 'تجنّب الرش الناعم، وراجع قطر الابتلال المنشور قبل اعتماد التباعد.' };
-  return { band: 'رياح قوية', plate: 'طبق مسطح بزاوية منخفضة جدًا إن لزم التشغيل', angle: 'زاوية منخفضة جدًا',
+  return { band: 'رياح قوية', plate: 'طبق مسطح بزاوية منخفضة جدًا إن لزم التشغيل', angle: 'زاوية منخفضة جدًا', ...pick('senninger.ldn_bubbler', 'طبق LDN Bubbler Pad (LEPA) قريب من الأرض'),
     droplet: 'قطرة كبيرة', note: 'الأفضل تأجيل الري وقت ذروة الرياح إن سمح المحصول، فالانجراف وفقد التوزيع كبيران.' };
 }
 
@@ -1171,7 +1178,7 @@ if (typeof document !== 'undefined') {
   }
   const WARN_DECISIVE = {
     FAMILY_NOT_DESIGNABLE: 'جدول أداء منشور صالح من مصنّع العائلة نفسها',
-    END_OF_SYSTEM_DEVICE: 'جداول Rif. 597 قسم KPW لاختيار فوهة الطرف بالمليمتر',
+    END_OF_SYSTEM_DEVICE: 'جداول المصنّع المرتبطة لاختيار فوهة الطرف بالمليمتر (KPW في Rif. 597، وTwin Max في Rif. 622/623)',
     BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
     SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
@@ -1345,7 +1352,7 @@ if (typeof document !== 'undefined') {
     const a = windAdvice(meanKmh);
     if (!a) { box.textContent = 'أدخل متوسط سرعة رياح صالحًا (كم/ساعة) أو اجلبه من المكان.'; return; }
     box.innerHTML = '<b>اقتراح موسوم غير تلقائي</b> — متوسط الرياح ' + f2(meanKmh, 1) + ' كم/ساعة (' + esc(a.band) + '): ' +
-      esc(a.plate) + '، ' + esc(a.angle) + '، ' + esc(a.droplet) + '. ' + esc(a.note) +
+      (a.family ? 'العائلة المقترحة من الكتالوج الموثق: ' + esc(a.family) + ' — ' + esc(a.deflector) + '، ' : '') + esc(a.plate) + '، ' + esc(a.angle) + '، ' + esc(a.droplet) + '. ' + esc(a.note) +
       '<br>' + esc(sourceText) + ' لا يتغير اختيارك تلقائيًا؛ القرار لك بعد مراجعة مديات العائلة المنشورة.';
   }
   /* الإحداثيات من الكتابة (OpenStreetMap/Nominatim) أو الدبوس على خريطة OpenStreetMap،
