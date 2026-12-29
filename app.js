@@ -607,7 +607,7 @@ function materialsList(result, opts = {}) {
 }
 /* بروفايل نظام SVG: أطوال متناسبة أفقيًا، ارتفاع توضيحي. */
 function profileSVG(result) {
-  const W = 1000, H = 356, padL = 55, padR = 25, pipeY = 118, groundY = 232;
+  const W = 1000, padL = 55, padR = 25, pipeY = 118, groundY = 232;
   const scale = (W - padL - padR) / result.L;
   const X = r => padL + r * scale;
   let x = 0; const towers = [0]; const spans = result.spans.map((span, i) => {
@@ -616,6 +616,15 @@ function profileSVG(result) {
     const s = { i: i + 1, x0: x, x1: x + len, len, cnt,
       sprinklers: meta ? meta.sprinklers : cnt, plugs: meta ? meta.plugs : 0 };
     x += len; towers.push(x); return s; });
+  /* كتل بيانات البحور أسفل الرسم: شبكة ثابتة بعمودين أو ثلاثة وخط أصغر ونص
+     قصير، بدل توزيع أفقي على مواضع البحور كان يتراكب ويُقص عند الطرف.
+     كل كتلة بعرض ثابت داخل الإطار، وارتفاع الرسم يكبر بعدد صفوف الشبكة. */
+  const infoCols = spans.length <= 4 ? 2 : 3;
+  const infoRows = Math.ceil(spans.length / infoCols);
+  const infoGapX = 15, infoMarginX = 20;
+  const infoColW = (W - infoMarginX * 2 - infoGapX * (infoCols - 1)) / infoCols;
+  const infoY = groundY + 52, infoRowH = 24, infoGapY = 6;
+  const H = Math.max(356, infoY + infoRows * infoRowH + (infoRows - 1) * infoGapY + 12);
   const dropRows = result.rows.length <= 220 ? result.rows
     : result.rows.filter((_, i) => i % Math.ceil(result.rows.length / 220) === 0);
   const parts = [];
@@ -628,7 +637,6 @@ function profileSVG(result) {
   parts.push('<line x1="' + (X(0) - 22) + '" y1="' + ((pipeY + groundY) / 2) + '" x2="' + (X(0) + 22) + '" y2="' + ((pipeY + groundY) / 2) + '" stroke="#14532d"/>');
   parts.push('<text x="' + X(0) + '" y="' + (groundY + 40) + '" text-anchor="middle" font-size="13" fill="#14532d">المركز</text>');
   // أنبوب مقوس لكل بحر + أبراج
-  const labelRight = [0, 0, 0, 0]; // أقصى يمين مشغول في كل صف تعليق
   spans.forEach(s => {
     const mid = (X(s.x0) + X(s.x1)) / 2;
     parts.push('<path d="M' + X(s.x0) + ' ' + pipeY + ' Q' + mid + ' ' + (pipeY - 34) + ' ' + X(s.x1) + ' ' + pipeY + '" fill="none" stroke="#1e7a3c" stroke-width="3"/>');
@@ -640,22 +648,18 @@ function profileSVG(result) {
     const topX = Math.max(8 + topW / 2, Math.min(W - 8 - topW / 2, mid));
     const topY = pipeY - 46 - ((s.i % 2 === 0) ? 22 : 0);
     parts.push('<text data-span-label="' + s.i + '" x="' + topX.toFixed(1) + '" y="' + topY + '" text-anchor="middle" font-size="14" font-weight="bold" fill="#14532d">' + topLabel + '</text>');
-    /* تعليق كل بحر أسفل الرسم: نص قصير، ويُوزع على صفوف بلا تراكب —
-       يبدأ بالصف المتناوب، وإن ازدحم ينتقل للصف التالي أو يُزاح يمينًا/يسارًا
-       داخل الإطار، مع خط وصل من منتصف البحر. */
+    /* كتلة بيانات البحر في شبكة ثابتة أسفل الرسم: عمود وصف محددان برقم
+       البحر، فلا خطوط إشارة عابرة ولا تراكب ولا قص عند حد الصفحة. */
     const info = 'بحر ' + s.i + ': ' + s.len.toFixed(1) + ' م · ' + s.sprinklers + ' رشاش' + (s.plugs ? ' · ' + s.plugs + ' سدادة' : '');
-    const infoW = info.length * 8.6 + 16;
-    let row = (s.i % 2 === 0) ? 1 : 0, infoX = null;
-    for (let attempt = 0; attempt < 4 && infoX == null; attempt++) {
-      const r = (row + attempt) % 4;
-      const lo = Math.max(8 + infoW / 2, (labelRight[r] || 8) + 10 + infoW / 2);
-      const hi = W - 8 - infoW / 2;
-      if (lo <= hi) { row = r; infoX = Math.max(lo, Math.min(hi, mid)); }
-    }
-    if (infoX == null) { row = 3; infoX = Math.max(8 + infoW / 2, Math.min(W - 8 - infoW / 2, mid)); }
-    labelRight[row] = infoX + infoW / 2;
-    parts.push('<line x1="' + mid + '" y1="' + (groundY + 23) + '" x2="' + infoX.toFixed(1) + '" y2="' + (groundY + 50 + row * 19) + '" stroke="#c3d2c5"/>');
-    parts.push('<text data-label-row="' + row + '" x="' + infoX.toFixed(1) + '" y="' + (groundY + 64 + row * 19) + '" text-anchor="middle" font-size="12.5" fill="#1b2a1f">' + info + '</text>');
+    const infoCol = (s.i - 1) % infoCols, infoRow = Math.floor((s.i - 1) / infoCols);
+    const infoX = infoMarginX + infoCol * (infoColW + infoGapX);
+    const infoBoxY = infoY + infoRow * (infoRowH + infoGapY);
+    parts.push('<rect data-info-box="' + s.i + '" data-info-col="' + infoCol + '" data-info-row="' + infoRow +
+      '" x="' + infoX.toFixed(1) + '" y="' + infoBoxY + '" width="' + infoColW.toFixed(1) +
+      '" height="' + infoRowH + '" rx="4" fill="#F6F1E7" stroke="#C9BFA3"/>');
+    parts.push('<text data-span-info="' + s.i + '" data-info-col="' + infoCol + '" data-info-row="' + infoRow +
+      '" x="' + (infoX + infoColW / 2).toFixed(1) + '" y="' + (infoBoxY + 16) +
+      '" text-anchor="middle" font-size="11.5" fill="#1b2a1f">' + info + '</text>');
     // بعد البحر
     const dy = groundY + 18;
     parts.push('<line x1="' + X(s.x0) + '" y1="' + dy + '" x2="' + X(s.x1) + '" y2="' + dy + '" stroke="#5c6d60"/>');
@@ -874,7 +878,7 @@ function neoPrintHTML(result, opts = {}) {
     '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
   /* عنوان القسم داخل thead نفسه فيتكرر مع رأس الجدول في كل صفحة امتداد،
      لا يضيع عند كسر الصفحة */
-  const tbl = (heads, rows, title) => '<table class="neo-table"><thead>' +
+  const tbl = (heads, rows, title, cls) => '<table class="neo-table' + (cls ? ' ' + cls : '') + '"><thead>' +
     (title ? '<tr class="neo-table-title"><th colspan="' + heads.length + '">' + title + '</th></tr>' : '') +
     '<tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
     rows.join('') + '</tbody></table>';
@@ -975,7 +979,7 @@ function neoPrintHTML(result, opts = {}) {
   let sprinklerNo = 0;
   const page6 = '<section class="neo-page neo-outlets">' + head('تكوين الفواني لكل مخرج') +
     sr.map(x => {
-      const rows = result.rows.filter(r => r.span === x.span).map(r => {
+      const outletRows = result.rows.filter(r => r.span === x.span).map(r => {
         const plug = r.mark === 'plug';
         if (!plug) sprinklerNo += r.mark === 'dual' ? 2 : 1;
         return '<tr><td>' + r.i + '</td><td>' + (plug ? '—' : sprinklerNo) + '</td><td>' +
@@ -986,10 +990,17 @@ function neoPrintHTML(result, opts = {}) {
             ? press(result.regulator.setPsi) + (r.regOk ? '' : ' — جائع') : '—') +
           '</td><td>' + press(r.pPipe) + ' / ' + press(r.pNozActual) + '</td><td>' +
           flow(r.qReq) + ' / ' + flow(r.qActual) + '</td></tr>';
-      }).join('');
-      return tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
-          'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], [rows],
-        'بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + x.lengthM.toFixed(1) + ' م');
+      });
+      /* دفعات قصيرة لا تنكسر داخل الصفحة، وكل دفعة تحمل سطر تعريف البحر
+         في رأسها (و«تابع» بعد الأولى) فتقرأ كل ورقة مستمرة لوحدها حتى لو
+         لم يكرر المتصفح عنوان thead عند كسر الجدول الطويل. */
+      const chunks = [];
+      for (let k = 0; k < outletRows.length; k += 20) chunks.push(outletRows.slice(k, k + 20));
+      return chunks.map((chunk, ci) =>
+        tbl(['مخرج', 'رشاش', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
+            'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي'], chunk,
+          'بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + x.lengthM.toFixed(1) + ' م' +
+            (ci ? ' — تابع' : ''), 'neo-outlet-chunk')).join('');
     }).join('') +
     '<p class="neo-note">ترتيب التركيب مخرجًا بمخرج من المركز للخارج — طابِق رقم اللوحة عند كل مخرج.</p></section>';
   return page1 + page2 + page3 + page4 + page5 + page6;

@@ -263,7 +263,10 @@ details.more-details .cards{margin-top:12px}
   /* عنوان القسم داخل thead يتكرر في كل صفحة امتداد، والصفوف لا تنكسر أبدًا:
      الجدول يتقسم بين صفوف كاملة فقط */
   .neo-print thead{display:table-header-group}
+  .neo-print thead th{position:static}
   .neo-print tr,.neo-print td,.neo-print th{break-inside:avoid;page-break-inside:avoid}
+  /* دفعات مخارج قصيرة لا تنكسر، وكل دفعة برأسها سطر تعريف البحر */
+  table.neo-outlet-chunk{break-inside:avoid;page-break-inside:avoid;margin-bottom:3mm}
   tr.neo-table-title th{text-align:start;background:#E4D9BE;font-size:11pt;border-bottom:2.5px solid #17211D;padding:4px 5px}
   .neo-drawing{break-inside:avoid}
   .neo-drawing svg{min-width:0;width:94%;height:auto;display:block;margin:0 auto}
