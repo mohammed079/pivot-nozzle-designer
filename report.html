@@ -35,7 +35,7 @@
 </div></header>
 <div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
-<p class="note">التقرير من نفس حالة التصميم في الحاسبة — عدّل في <a href="sheet.html">الحاسبة</a> ثم ارجع هنا. الطباعة وCSV ونسخ الرابط من أزرار أسفل الصفحة.</p>
+<p class="note">عدّل في <a href="sheet.html">الحاسبة</a> ثم ارجع هنا.</p>
 <div class="print-choice" id="printChoice" hidden>
 <h2>طباعة إيه؟</h2>
 <p class="note" id="printBlockerMsg" hidden></p>
@@ -78,12 +78,11 @@
 <section class="panel" id="summary" aria-live="polite"></section><section class="panel profile-panel">
   <h2>بروفايل النظام — البحر مسافة البرج</h2>
   <div id="profile" class="drawing"></div>
-  <p class="note">كل بحر هو المسافة التي يحملها برجه، والرسم متناسب الأطوال أفقيًا وارتفاع الأبراج والدروبات توضيحي.</p>
+  <p class="note">الرسم متناسب الأطوال أفقيًا، والارتفاع توضيحي.</p>
 </section><section class="panel hydraulics">
   <h2>هيدروليكا ومعدل إضافة لكل بحر</h2>
   <div id="rateStrip" class="drawing"></div>
-  <p class="note">معدل الإضافة الموضعي = التصرف الفعلي ÷ مساحة حلقة المخرج (مم/ساعة)، وهو متوسط عمق لا شدة لحظية.
-  الشدة اللحظية تحتاج قطر ابتلال موثّقًا للعائلة والارتفاع ولا تُعرض بدونه.</p>
+  <p class="note">معدل الإضافة متوسط عمق، لا شدة لحظية.</p>
   <div id="spanTable" class="tablewrap"></div>
   <div id="spanCards" class="span-cards"></div>
 </section><section class="panel timing-panel">
@@ -92,14 +91,13 @@
   <p class="note">قيم نظرية على افتراضات الخطوة 5 المعلنة، بلا انزلاق عجلات ولا فقد رياح وتبخر.</p>
 </section><section class="panel sheetwrap">
   <h2>شيت التركيب — مخرجًا بمخرج</h2>
-  <p class="note">لون المقاس مقياس لوني توضيحي حسب قطر الفتحة، لا لون مصنّع — طابِق رقم المقاس المطبوع على الفوهة.
-  هامش المنظم هامشان موسومان: دخول (أنبوب + عمود نزول، وهو الحاكم) وأنبوب وحده للمقارنة.</p>
+  <p class="note">لون المقاس توضيحي لا لون مصنّع — طابِق رقم الفوهة. هامش الدخول هو الحاكم.</p>
   <div id="sheet"></div>
 </section><section class="panel materials-panel">
   <h2>قائمة المواد</h2>
   <div id="materials" class="tablewrap"></div>
 </section>
-<details class="panel assumptions" open><summary><h2>افتراضات وحدود</h2></summary>
+<details class="panel assumptions"><summary><h2>افتراضات وحدود</h2></summary>
 <p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p>
 <ul>
 <li>كفاءة تطبيق <b>100% نظرية</b> — لا فقد رياح ولا تبخر ولا جريان سطحي محسوب.</li>

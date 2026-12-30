@@ -37,7 +37,7 @@
 <main>
 <section class="panel saved-designs-panel" id="savedDesignsPanel">
   <h2>تصاميم محفوظة</h2>
-  <p class="note">احفظ تصميم الفواني الحالي كله باسم تكتبه، مثل «رشاش ٧». الحفظ على هذا الجهاز ويعمل دون إنترنت، ويدخل في تصدير JSON ونسخ رابط التصميم.</p>
+  <p class="note">احفظ التصميم الحالي باسم، مثل «رشاش ٧».</p>
   <div class="saved-design-save">
     <div class="field"><label for="savedDesignName">اسم التصميم</label><input id="savedDesignName" type="text" placeholder="مثال: رشاش ٧" autocomplete="off"></div>
     <button type="button" id="saveDesign">حفظ التصميم الحالي</button>
@@ -55,7 +55,7 @@
   </div>
   <div class="example-row">
     <button type="button" id="fillExample" class="ghost">املأ مثالاً جاهزاً</button>
-    <span class="note">مثال عام محايد كامل: 6 بحور × 50 م × 25 موضعًا، يملأ المدخلات الأساسية فقط ولا يحسب حتى تضغط «احسب».</span>
+    <span class="note">مثال جاهز: 6 بحور × 50 م × 25 موضعًا.</span>
   </div>
 
   <details class="meta-fold">
@@ -86,7 +86,7 @@
     <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
     <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
     <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
-    <div class="field"><label for="baseP" id="basePLabel">ضغط القاعدة عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>لو كتبته يبقى أساس الحساب كله: ضغط كل مخرج = القاعدة − احتكاكه التراكمي، وضغط النهاية يطلع محسوبًا ولا يُشترط إدخاله.</small><p class="err" id="err-baseP" hidden></p></div>
+    <div class="field"><label for="baseP" id="basePLabel">ضغط القاعدة عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
     <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
     <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
       <select id="endBasis">
@@ -96,9 +96,7 @@
   </div>
 
   <h2><span class="step">2</span> البحور — كل بحر مسافة برج</h2>
-  <p class="note">البحر هو المسافة التي يحملها البرج، فبحر 1 يحمله برج 1 وهكذا.
-  لكل بحر مربع بخاخات: الطول والعدد والمسافة بين البخاخات محسوبة تلقائيًا،
-  وزر «مسافات غير متساوية» لخانات يدوية، والسدادات تُحدد باللمس على أرقام المواضع.</p>
+  <p class="note">البحر هو المسافة التي يحملها البرج؛ والسدادات باللمس على أرقام المواضع.</p>
   <div id="spanRuler" class="span-ruler" role="group" aria-label="مسطرة البحور من المركز للطرف"></div>
   <div id="spanBoxes"></div>
   <p class="err" id="err-spans" hidden></p>
@@ -131,7 +129,7 @@
   <div class="field">
     <label for="marks">علامات مخارج خاصة للجهاز كله (اختياري)</label>
     <input id="marks" type="text" dir="ltr" placeholder="25:pc, 70-75:plug, 150:dual">
-    <small>برقم مخرج الجهاز كله، مفرد أو مدى: جزئي الدائرة pc، وسدادة plug، ومزدوج dual. علامات كل بحر بأرقامه الداخلية في مربع البحر نفسه.</small>
+    <small>مفرد أو مدى: pc جزئي، plug سدادة، dual مزدوج. علامات كل بحر بأرقامه الداخلية.</small>
     <p class="err" id="err-marks" hidden></p>
   </div>
   <div class="grid">
@@ -148,7 +146,7 @@
         <option value="komet_rapid_fit">Komet Rapid Fit — n/128</option>
       </select><small>تغيير الماركة يبدّل النوع لعائلة متوافقة ويعيد الحساب فورًا.</small></div>
     <div class="field field-wide"><label for="family">النوع / عائلة الرشاش</label><select id="family"></select>
-      <small>تغيير النوع يبدّل نظام المقاس معه ويعيد الحساب فورًا؛ أصغر مقاس يحوّل بما يكافئ قطر فتحته.</small></div>
+      <small>تغيير النوع يبدّل نظام المقاس ويعيد الحساب.</small></div>
     <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
       <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
     <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
@@ -156,15 +154,15 @@
       <select id="roundingMode">
         <option value="up97" selected>لأعلى بحد تصرف 97% (افتراضي)</option>
         <option value="nearest">أقرب مقاس</option>
-      </select><small>لأعلى: لا ينزل للمقاس الأصغر إلا إذا أعطى 97% على الأقل من التصرف المطلوب عند ضغط التحجيم.</small></div>
+      </select><small>لأعلى: الأصغر فقط لو أعطى 97% على الأقل.</small></div>
     <div class="field"><label class="check" for="allowHalfSizes"><input id="allowHalfSizes" type="checkbox"> أنصاف المقاسات</label>
-      <small>مطفأة افتراضيًا (مقاسات كاملة). تفعيلها يجعل الخطوة 0.5 مثل #7.5 و#8.5 حتى #20.5 لمطابقة جداول مهندس الري مثل SENNPAQ، وتدخل في العدد والطباعة والحفظ ورابط المشاركة.</small></div>
+      <small>مطفأة افتراضيًا؛ تفعيلها خطوة 0.5 مثل #7.5.</small></div>
     <div class="field"><label for="cap14">حد عدد القطع لكل مقاس</label><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14" min="1" step="1">
-      <small>افتراضي 14 وقابل للتغيير؛ الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، وتُعلَّم المخارج المنقولة. إفراغ الخانة يزيل الحد.</small><p class="err" id="err-cap14" hidden></p></div>
+      <small>افتراضي 14؛ إفراغ الخانة يزيل الحد.</small><p class="err" id="err-cap14" hidden></p></div>
     <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0" min="0" max="30" step="1">
       <small>نقص في البحور الأولى وزيادة في الأخيرة والمجموع ثابت.</small><p class="err" id="err-shape" hidden></p></div>
     <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 0.41" min="0" step="any">
-      <small>إدخاله يفعّل وضع المنظم لكل رشاش: تحجيم عند ضغط الضبط الثابت وفحص دخول كل مخرج.</small>
+      <small>إدخاله يفعّل وضع المنظم وفحص الدخول.</small>
       <p class="err" id="err-regSet" hidden></p></div>
     <div class="field"><label for="pipeH">ارتفاع الأنبوب عن الأرض (م، اختياري)</label><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 3.6" min="0" step="0.1">
       <small>لحساب أطوال الدروبات في قائمة المواد.</small><p class="err" id="err-pipeH" hidden></p></div>
@@ -269,14 +267,13 @@
 <section class="panel profile-panel" id="profileSection" data-view="hydraulics">
   <h2>بروفايل النظام — البحر مسافة البرج</h2>
   <div id="profile" class="drawing" data-result="profile"></div>
-  <p class="note">كل بحر هو المسافة التي يحملها برجه، والرسم متناسب الأطوال أفقيًا وارتفاع الأبراج والدروبات توضيحي.</p>
+  <p class="note">الرسم متناسب الأطوال أفقيًا، والارتفاع توضيحي.</p>
 </section>
 
 <section class="panel hydraulics" id="hydraulicsSection" data-view="hydraulics">
   <h2>هيدروليكا ومعدل إضافة لكل بحر</h2>
   <div id="rateStrip" class="drawing" data-result="rateStrip"></div>
-  <p class="note">معدل الإضافة الموضعي = التصرف الفعلي ÷ مساحة حلقة المخرج (مم/ساعة)، وهو متوسط عمق لا شدة لحظية.
-  الشدة اللحظية تحتاج قطر ابتلال موثّقًا للعائلة والارتفاع ولا تُعرض بدونه.</p>
+  <p class="note">معدل الإضافة متوسط عمق، لا شدة لحظية.</p>
   <div id="spanTable" class="tablewrap" data-result="spanTable"></div>
   <div id="spanCards" class="span-cards" data-result="spanTable"></div>
 </section>
@@ -289,14 +286,13 @@
 
 <section class="panel speed-panel" id="speedSummary" data-view="timing" data-result="speedSummary">
   <h2>حاسبة سرعة البيفوت</h2>
-  <p class="note">ملخص: نقطة معروفة واحدة (نسبة سرعة وزمن دورة) تطلع جدول كل السرعات وأزمنتها وكمية المياه وساعة الانتهاء. الحاسبة الكاملة في صفحتها المستقلة.</p>
+  <p class="note">نقطة معروفة واحدة تطلع جدول السرعات والمياه.</p>
   <p><a href="speed.html">افتح حاسبة السرعة ←</a></p>
 </section>
 
 <section class="panel sheetwrap" id="installSection" data-view="install">
   <h2>شيت التركيب — مخرجًا بمخرج</h2>
-  <p class="note">لون المقاس مقياس لوني توضيحي حسب قطر الفتحة، لا لون مصنّع — طابِق رقم المقاس المطبوع على الفوهة.
-  هامش المنظم هامشان موسومان: دخول (أنبوب + عمود نزول، وهو الحاكم) وأنبوب وحده للمقارنة.</p>
+  <p class="note">لون المقاس توضيحي لا لون مصنّع — طابِق رقم الفوهة. هامش الدخول هو الحاكم.</p>
   <div id="sheet" data-result="installSheet"></div>
 </section>
 
@@ -305,7 +301,7 @@
   <div id="materials" class="tablewrap" data-result="materialsList"></div>
 </section>
 
-<section class="panel assumptions-link"><h2>افتراضات وحدود</h2><p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p><p><a href="assumptions.html">اقرأ الافتراضات والحدود كاملة</a> — كفاءة 100% نظرية، ريح صفر، وغير الموثّق لا يظهر حتى يتوثق بمصدر رسمي أو قياس حاسم.</p></section>
+<section class="panel assumptions-link"><h2>افتراضات وحدود</h2><p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p><p><a href="assumptions.html">اقرأ الافتراضات والحدود كاملة</a> — كفاءة 100% نظرية، ريح صفر.</p></section>
 </main>
 <div class="print-foot">إعداد: م. محمد أحمد نوح — النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</div>
 <footer>
@@ -327,7 +323,7 @@
     <button type="button" class="ghost" role="menuitem" data-copy-results>نسخ النتائج</button>
     <button type="button" class="ghost" role="menuitem" data-whatsapp-results>مشاركة واتساب</button>
     <button id="refresh" type="button" class="ghost" role="menuitem">تحديث</button>
-    <p class="action-note">نسخ رابط: نفس التصميم والتصاميم المحفوظة بدون بيانات المشروع · رابط فني: شيت تركيب للقراءة بس بلا مدخلات · التقرير من «المزيد» ← طباعة</p>
+    <p class="action-note">نسخ رابط بلا بيانات مشروع · رابط فني للقراءة بس.</p>
   </div>
 </nav>
 <div class="mobile-bar" id="mobileBar"><span class="mobile-name">سَيل</span><span id="mobileBlockers">موانع: 0</span><button type="button" id="calcMobile">احسب</button></div>
