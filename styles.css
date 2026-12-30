@@ -202,6 +202,9 @@ details.assumptions summary h2{display:inline}
 #sheet table.sheet-table{min-width:0;width:100%;font-size:14px}
 #sheet table.sheet-table th{white-space:normal;line-height:1.35;vertical-align:bottom}
 #sheet table.sheet-table td{padding:5px 5px}
+#sheet tr.cap-adjusted td{background:#FFF3D6}
+.cap-mark{display:inline-block;margin-inline-start:4px;padding:0 5px;border:1px solid #B45A28;border-radius:999px;color:#7A3A12;background:#FFE8B8;font-size:11px;font-weight:700;white-space:nowrap}
+.neo-table tr.cap-adjusted td{background:#FFF3D6!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media (max-width:640px){
   .topnav{display:none}
   .tablewrap,#sheet,#speedTable,#areaResult{overflow-x:visible}
