@@ -1268,7 +1268,7 @@ const DEFAULT_VIEWS = ['summary', 'install'];
 /* مبدأ ملزم: كل نتيجة على حدة بعلامة اختيار، ويعرض اختياراته فقط */
 const RESULT_DEFS = [
   { id: 'sumLength', view: 'summary', label: 'طول الجهاز' },
-  { id: 'sumBase', view: 'summary', label: 'ضغط قاعدة لازم' },
+  { id: 'sumBase', view: 'summary', label: 'ضغط قاعدة محسوب (غير مدخل)' },
   { id: 'sumForward', view: 'summary', label: 'مجموع الباقة أمامي' },
   { id: 'sumEnd', view: 'summary', label: 'ضغط نهاية أنبوب فعلي' },
   { id: 'sumAvg', view: 'summary', label: 'متوسط مقاس كامل' },
@@ -1414,6 +1414,11 @@ function neoPrintHTML(result, opts = {}) {
     : '<p>لا تحذيرات خطر فعلي.</p>';
   const sizes = Object.entries(result.counts).sort((a, b) => a[0] - b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
+    (result.basePInput == null
+      ? '<p class="neo-warn calculated-base-warning"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
+        'فالمقاسات مبنية على قاعدة محسوبة (' + press(result.Pp) + ') من ضغط النهاية المدخل، ' +
+        'وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+      : '') +
     (meta.length ? kv(meta.map(x => [x.label, esc(x.value)])) : '') +
     kv([
       ['عدد الأبراج (البحور)', n(result.spans.length, 0)],
@@ -1421,7 +1426,7 @@ function neoPrintHTML(result, opts = {}) {
       ['زاوية الدوران', n(result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg, 0) + '°' +
         ((result.sectorAngleDeg == null || result.sectorAngleDeg === 360) ? ' (دائرة كاملة)' : ' (قطاع جزئي)')],
       ['المساحة المروية / الكلية / غير المروية', n(tm.irrigatedAreaHa, 2) + ' / ' + n(tm.totalAreaHa, 2) + ' / ' + n(tm.unirrigatedAreaHa, 2) + ' هكتار'],
-      [result.basePInput != null ? 'ضغط قاعدة البيفوت المدخل عند أول الخط' : 'ضغط قاعدة البيفوت اللازم', press(result.Pp)],
+      [result.basePInput != null ? 'ضغط قاعدة البيفوت المدخل عند أول الخط' : 'ضغط قاعدة البيفوت المحسوب (غير مدخل)', press(result.Pp)],
       ['ضغط نهاية الأنبوب الفعلي عند آخر مخرج', press(result.forward.pipeEnd)],
       ['ضغط فوهة آخر مخرج الفعلي بعد الدروب', press(result.forward.pNozEnd)],
       ['التصرف الثابت', flow(result.Q)],
@@ -2386,7 +2391,9 @@ if (typeof document !== 'undefined') {
     const f = r && r.family;
     return 'الأساس: ' + (input.baseP != null
       ? 'ضغط قاعدة مدخل عند أول الخط، وضغط النهاية ناتج محسوب'
-      : 'ضغط نهاية ' + (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج')) +
+      : 'تحذير: خانة ضغط القاعدة فارغة، فالمقاسات مبنية على قاعدة محسوبة من ضغط نهاية ' +
+        (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج') +
+        '، وليس على ضغط قاعدة مدخل حقيقي') +
       ' — نظام مقاس n/' + (r ? r.system.denominator : '') +
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
       (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
@@ -2406,7 +2413,11 @@ if (typeof document !== 'undefined') {
     const box = $('mandatoryWarnings');
     if (box) {
       const all = visibleWarnings(r.warnings);
-      box.innerHTML = (lastBlockers.length
+      box.innerHTML = (input.baseP == null
+        ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
+          'فالمقاسات مبنية على قاعدة محسوبة وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. ' +
+          'اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+        : '') + (lastBlockers.length
         ? '<h2 class="blocker-title">تحذيرات مانعة (' + lastBlockers.length + ')</h2>' : '') +
         (all.length ? '<ul class="warn">' + all.map(w => {
           const t = warningTarget(w, r), kind = warningKind(w);
@@ -2550,9 +2561,14 @@ if (typeof document !== 'undefined') {
       const press = psi => m ? f2(psi * PSI_TO_BAR) + ' بار' : f2(psi) + ' psi';
       /* 13) شبكة 3×2، رقم واحد لكل بطاقة، وسطر الوحدة الأخرى مسمى */
       $('summary').innerHTML = '<h2>ملخص التصميم</h2>' +
+        (input.baseP == null
+          ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
+            'فالمقاسات مبنية على قاعدة محسوبة (' + press(r.Pp) + ') من ضغط النهاية المدخل، ' +
+            'وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+          : '') +
         `<div class="cards">
           <div class="card" data-result="sumLength"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
-          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة لازم'}</span></div>
+          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة محسوب (غير مدخل)'}</span></div>
           <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
           <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية الأنبوب الفعلي عند آخر مخرج</span></div>
           <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}</span></div>
@@ -2579,7 +2595,7 @@ if (typeof document !== 'undefined') {
       if (window.SaylShare) SaylShare.setResults(() => [
         'سَيل — إجماليات تصميم الفواني',
         'طول الجهاز: ' + f2(ms.lengthM, 1) + ' م (' + input.spans.length + ' بحور/أبراج)',
-        (input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط: ' : 'ضغط قاعدة لازم: ') + press(r.Pp),
+        (input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط: ' : 'تحذير: ضغط قاعدة محسوب (غير مدخل): ') + press(r.Pp),
         'مجموع الباقة أمامي: ' + flow(r.forward.Q) + ' (' + f2(ms.forwardDiffPct) + '% من الثابت)',
         'ضغط نهاية الأنبوب الفعلي عند آخر مخرج: ' + press(r.forward.pipeEnd),
         'مساحة مروية: ' + f2(ms.irrigatedAreaHa) + ' ها من ' + f2(ms.totalAreaHa) + ' ها كلية' +
@@ -2661,7 +2677,6 @@ if (typeof document !== 'undefined') {
 
       const mat = materialsList(r, { systemId: input.systemId,
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
-        includeFrictionSegments: !!($('printFrictionSegments') && $('printFrictionSegments').checked),
         clearanceM: $('clearance').value === '' ? null : fieldValue('clearance') });
       $('materials').innerHTML = mat.purchaseBlocked
         ? '<p class="warn"><b>قائمة الشراء محجوبة</b> — ' + esc(mat.purchaseBlockReasons.join('؛ ')) +
@@ -2683,7 +2698,8 @@ if (typeof document !== 'undefined') {
         IDmm: input.IDmm, C: input.C, revHours100: fieldValue('revH100') || 12,
         lastTowerR: $('lastTowerR').value === '' ? null : fieldValue('lastTowerR'),
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
-        clearanceM: $('clearance').value === '' ? null : fieldValue('clearance') });
+        clearanceM: $('clearance').value === '' ? null : fieldValue('clearance'),
+        includeFrictionSegments: !!($('printFrictionSegments') && $('printFrictionSegments').checked) });
       saveState();
       renderGate(input, r); applyViews();
       if (scrollToSummary) {
@@ -2938,6 +2954,7 @@ if (typeof document !== 'undefined') {
         head.innerHTML = '<h2>سَيل — طباعة جزئية (المعروض فقط)</h2><p>' +
           esc($('basisLine') ? $('basisLine').textContent : '') +
           ' — ' + new Date().toLocaleDateString('ar-EG') + '</p>' +
+          (last.basePInput == null ? '<p><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، فالمقاسات مبنية على قاعدة محسوبة وليس على ضغط قاعدة مدخل حقيقي عند أول الخط.</p>' : '') +
           (visibleWarnings(last.warnings).length ? '<h3>التحذيرات</h3><ul>' +
             visibleWarnings(last.warnings)
               .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
