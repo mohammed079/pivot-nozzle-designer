@@ -152,11 +152,13 @@
     <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
       <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
     <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
-    <div class="field"><label for="roundingMode">تقريب المقاس الكامل</label>
+    <div class="field"><label for="roundingMode">تقريب المقاس</label>
       <select id="roundingMode">
         <option value="up97" selected>لأعلى بحد تصرف 97% (افتراضي)</option>
-        <option value="nearest">أقرب مقاس كامل</option>
+        <option value="nearest">أقرب مقاس</option>
       </select><small>لأعلى: لا ينزل للمقاس الأصغر إلا إذا أعطى 97% على الأقل من التصرف المطلوب عند ضغط التحجيم.</small></div>
+    <div class="field"><label class="check" for="allowHalfSizes"><input id="allowHalfSizes" type="checkbox"> أنصاف المقاسات</label>
+      <small>مطفأة افتراضيًا (مقاسات كاملة). تفعيلها يجعل الخطوة 0.5 مثل #7.5 و#8.5 حتى #20.5 لمطابقة جداول مهندس الري مثل SENNPAQ، وتدخل في العدد والطباعة والحفظ ورابط المشاركة.</small></div>
     <div class="field"><label for="cap14">حد عدد القطع لكل مقاس</label><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14" min="1" step="1">
       <small>افتراضي 14 وقابل للتغيير؛ الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، وتُعلَّم المخارج المنقولة. إفراغ الخانة يزيل الحد.</small><p class="err" id="err-cap14" hidden></p></div>
     <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0" min="0" max="30" step="1">
@@ -332,7 +334,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261230-count-order1"></script>
+<script src="app.js?v=20261230-half-sizes1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 </body>
 </html>

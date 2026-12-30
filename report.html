@@ -65,7 +65,7 @@
 <input id="marks">
 <select id="system"><option value="senninger_up3" selected>Senninger UP3 — n/64</option><option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option><option value="komet_rapid_fit">Komet Rapid Fit — n/128</option></select>
 <select id="family"></select><input id="autosys" type="checkbox" checked>
-<input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5"><select id="roundingMode"><option value="up97" selected>لأعلى 97%</option><option value="nearest">أقرب</option></select><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14"><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0">
+<input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5"><select id="roundingMode"><option value="up97" selected>لأعلى 97%</option><option value="nearest">أقرب</option></select><input id="allowHalfSizes" type="checkbox"><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14"><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0">
 <input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
 <input id="placeName"><input id="windManual" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12"><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="sectorAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="360"><input id="pcAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="180">
 <p id="err-Q" hidden></p><p id="err-IDmm" hidden></p><p id="err-C" hidden></p><p id="err-dropM" hidden></p>
@@ -111,7 +111,7 @@
 <li>الشدة اللحظية لا تُعرض تبعًا لقطر الابتلال، ومعدل الإضافة المعروض متوسط عمق على مساحة الحلقة.</li>
 <li>البحر هو المسافة التي يحملها البرج، وعدد كل بحر <b>مواضع أنبوب</b> والسدادات مواضع بلا رشاش. تباعد الرشاشات مسافة فعلية بين رشاشين متتاليين، وحدود حلقة كل رشاش من منتصفات المسافات، والبحر الفارغ أو المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية.</li>
 <li>المسافات غير المتساوية قطاعات مجموعها طول البحر، وموضع كل مخرج في منتصف قطاعه.</li>
-<li>المقاس الكامل افتراضيًا لأعلى بحد تصرف 97% (لا ينزل للأصغر إلا إذا أعطى 97% على الأقل من المطلوب)، مع خيار أقرب كامل؛ وبرتابة مشروطة بالطلب: لا نزول ما دام المطلوب لا يقل، فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
+<li>المقاس افتراضيًا كامل بلا أنصاف ولأعلى بحد تصرف 97% (لا ينزل للأصغر إلا إذا أعطى 97% على الأقل من المطلوب)، مع خيار أقرب، وخيار أنصاف مقاسات مطفأ افتراضيًا بخطوات 0.5 لمطابقة جداول مثل SENNPAQ؛ وبرتابة مشروطة بالطلب: لا نزول ما دام المطلوب لا يقل، فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
 <li>طول الجهاز المدخل هو نصف قطر الري، فالجزء الأخير غير المزروع لا يدخل في الطول.</li>
 <li>CUh بطريقة Heermann–Hein مرجح بالبعد عن المركز، وانحراف كل مخرج عن تصرفه المطلوب معروض منفصلًا.</li>
 <li>تحت الحد الأدنى لضغط العائلة التصرف تقدير موسوم.</li>
@@ -136,6 +136,6 @@
 </nav>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261230-count-order1"></script>
+<script src="app.js?v=20261230-half-sizes1"></script>
 </body>
 </html>

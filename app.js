@@ -1,7 +1,7 @@
 'use strict';
 /* سَيل — محرك عام بالمعادلات.
    الأساس: تصرف مطلوب بمساحة الحلقة، احتكاك Hazen-Williams قطعة قطعة،
-   q = k·n²·√P، مقاسات كاملة رتيبة. لا جداول مصنّع خلية بخلية،
+   q = k·n²·√P، مقاسات كاملة رتيبة افتراضيًا وأنصاف اختيارية مطفأة افتراضيًا. لا جداول مصنّع خلية بخلية،
    وغير الموثّق مخفي من الواجهة تمامًا حتى يتوثق بمصدر رسمي أو قياس حاسم. */
 const FAMILIES_DATA = (typeof FAMILIES !== 'undefined') ? FAMILIES
   : (typeof require !== 'undefined' ? require('./families.js') : []);
@@ -416,24 +416,33 @@ function validateInputs(v) {
     e.endP = 'ضغط نهاية الأنبوب سالب بعد خصم عمود الدروب، فارفع ضغط النهاية أو قصّر الدروب.';
   return e;
 }
-/* تقريب المقاس الكامل: الافتراضي لأعلى بحد تصرف 97% — لا ينزل للمقاس
-   الأصغر إلا إذا كان تصرفه عند ضغط التحجيم نفسه ≥97% من المطلوب؛
-   وخيار «أقرب» هو التقريب الحسابي المعتاد. */
-function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5) {
+/* تقريب المقاس: الافتراضي مقاسات كاملة لأعلى بحد تصرف 97% — لا ينزل
+   للمقاس الأصغر إلا إذا كان تصرفه عند ضغط التحجيم نفسه ≥97% من المطلوب؛
+   وخيار «أقرب» هو التقريب الحسابي المعتاد. أنصاف المقاسات اختيار مطفأ
+   افتراضيًا لمطابقة جداول مثل SENNPAQ: خطوة 0.5 في ترقيم النظام الحالي
+   (#7.5 و#8.5 …، أي n/128 عندما يكون النظام الأساسي UP3 ‏n/64). */
+function normalizeAllowHalfSizes(value) {
+  return value === true || value === 1 || value === '1' || value === 'true';
+}
+function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSizes = false) {
   if (!(nCont > 0)) return minSize;
+  const step = normalizeAllowHalfSizes(allowHalfSizes) ? 0.5 : 1;
+  const clean = n => Math.round(n / step) * step;
   let n;
-  if (roundingMode === 'nearest') n = Math.round(nCont);
+  if (roundingMode === 'nearest') n = clean(Math.round(nCont / step) * step);
   else {
-    const lo = Math.floor(nCont), hi = Math.ceil(nCont);
-    n = lo >= 1 && (lo / nCont) ** 2 >= 0.97 ? lo : hi;
+    const lo = clean(Math.floor(nCont / step) * step);
+    const hi = clean(Math.ceil(nCont / step) * step);
+    n = lo >= step && (lo / nCont) ** 2 >= 0.97 ? lo : hi;
   }
-  return Math.max(minSize, n);
+  return Math.max(minSize, clean(n));
 }
 function design(input) {
   const { spans, endBasis = 'pipe',
     systemId = 'senninger_up3', familyId = null, marks = {} } = input;
   let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
-    regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'up97', cap14 = 14 } = input;
+    regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'up97',
+    allowHalfSizes = false, cap14 = 14 } = input;
   const parsedDesign = {};
   [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','تشكيل التوزيع'],
@@ -467,6 +476,8 @@ function design(input) {
   } else regulatorSetPsi = null;
   if (!['pipe', 'nozzle'].includes(endBasis)) throw new Error('end_pressure_basis required: pipe|nozzle');
   if (!['up97', 'nearest'].includes(roundingMode)) throw new Error('طريقة تقريب المقاس غير معروفة: ' + roundingMode);
+  allowHalfSizes = normalizeAllowHalfSizes(allowHalfSizes);
+  const sizeStep = allowHalfSizes ? 0.5 : 1;
   /* حد عدد القطع لكل مقاس: افتراضي 14، قابل للتغيير، وإفراغ الخانة يزيله.
      التوزيع لفوق فقط: الزيادة تنقل للمقاس الأكبر المجاور، وبالتسلسل لو ممتلئ. */
   if (cap14 === '' || cap14 == null) cap14 = null;
@@ -588,7 +599,7 @@ function design(input) {
   let prevFull = null, prevQ = null;
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
-    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize);
+    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes);
     row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
     prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
@@ -605,10 +616,10 @@ function design(input) {
       return c;
     };
     const flowAt = (row, n) => sys.k * n * n * Math.sqrt(Math.max(row.pNoz, 0.01)) * pieces(row);
-    const moveCost = row => Math.abs(flowAt(row, row.nFull + 1) - row.qReq) -
+    const moveCost = row => Math.abs(flowAt(row, row.nFull + sizeStep) - row.qReq) -
       Math.abs(flowAt(row, row.nFull) - row.qReq);
     const canMoveUp = row => row.nFull != null &&
-      !(family && family.nozzle && row.nFull + 1 > family.nozzle[1]);
+      !(family && family.nozzle && row.nFull + sizeStep > family.nozzle[1]);
     for (let guard = 0; guard < 10000; guard++) {
       const countsNow = sizeCounts();
       const over = Object.entries(countsNow).map(([n, c]) => [+n, c]).filter(([, c]) => c > cap14);
@@ -624,7 +635,7 @@ function design(input) {
             !chain.some(m => m.row === row));
           if (!candidates.length) { feasible = false; break; }
           candidates.sort((a, b) => moveCost(a) - moveCost(b) || b.i - a.i);
-          chain.push({ row: candidates[0], from: size, to: size + 1 });
+          chain.push({ row: candidates[0], from: size, to: Math.round((size + sizeStep) / sizeStep) * sizeStep });
           const simulated = { ...countsNow };
           chain.forEach(m => {
             simulated[m.from] = (simulated[m.from] || 0) - pieces(m.row);
@@ -633,7 +644,7 @@ function design(input) {
           const createsOver = Object.entries(simulated).some(([n, c]) =>
             c > cap14 && c > (countsNow[n] || 0));
           if (!createsOver) break;
-          size++;
+          size = Math.round((size + sizeStep) / sizeStep) * sizeStep;
           if (step === 499) feasible = false;
         }
         if (!feasible || !chain.length) continue;
@@ -790,7 +801,7 @@ function design(input) {
     rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
-    roundingMode, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
+    roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
     capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments, cuhPct, requiredDeviation,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
@@ -1142,6 +1153,7 @@ function metricSummary(result) {
     cuhPct: result.cuhPct, requiredDeviation: result.requiredDeviation,
     irrigatedAreaHa: result.irrigatedAreaM2 / 10000, totalAreaHa: result.totalAreaM2 / 10000,
     unirrigatedAreaHa: result.unirrigatedAreaM2 / 10000, roundingMode: result.roundingMode,
+    allowHalfSizes: !!result.allowHalfSizes, sizeStep: result.sizeStep || 1,
     cap14: result.cap14, capAdjustedCount: result.capAdjustedCount, capAdjustedOutlets: result.capAdjustedOutlets,
     imperial: { basePsi: result.Pp, forwardGpm: result.forward.Q,
       endPipePsi: result.forward.pipeEnd, gpmPerAcre: result.gpmPerAcre } };
@@ -1271,7 +1283,7 @@ const RESULT_DEFS = [
   { id: 'sumBase', view: 'summary', label: 'ضغط قاعدة محسوب (غير مدخل)' },
   { id: 'sumForward', view: 'summary', label: 'مجموع الباقة أمامي' },
   { id: 'sumEnd', view: 'summary', label: 'ضغط نهاية أنبوب فعلي' },
-  { id: 'sumAvg', view: 'summary', label: 'متوسط مقاس كامل' },
+  { id: 'sumAvg', view: 'summary', label: 'متوسط المقاس المختار' },
   { id: 'sumDepth', view: 'summary', label: 'عمق إجمالي فعلي' },
   { id: 'sumArea', view: 'summary', label: 'مساحة مروية وغير مروية' },
   { id: 'sumCuh', view: 'summary', label: 'CUh Heermann–Hein' },
@@ -1323,7 +1335,7 @@ function warningTarget(w, result) {
     const f = result && result.family;
     outlet = f && f.nozzle ? first(r => r.nFull != null && (r.nFull < f.nozzle[0] || r.nFull > f.nozzle[1])) : null; }
   else if (w.code === 'COUNT_OVER_14') { view = 'install';
-    const m = /#(\d+)/.exec(w.text); outlet = m ? first(r => r.nFull === +m[1]) : null; }
+    const m = /#(\d+(?:\.\d+)?)/.exec(w.text); outlet = m ? first(r => r.nFull === +m[1]) : null; }
   else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
   else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
     const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
@@ -1435,7 +1447,8 @@ function neoPrintHTML(result, opts = {}) {
       ['معدل التطبيق على المساحة المروية (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
       ['CUh — انتظام Heermann–Hein', n(result.cuhPct, 1) + '% (مرجح بالبعد عن المركز)'],
       ['انحراف عن التصرف المطلوب', 'متوسط مطلق ' + n(result.requiredDeviation.meanAbsPct, 1) + '% مرجح بالمطلوب؛ أقصى بلا قيد أصغر مقاس ' + n(result.requiredDeviation.unforcedMaxAbsPct, 1) + '%'],
-      ['تقريب المقاس الكامل', result.roundingMode === 'nearest' ? 'أقرب مقاس كامل' : 'لأعلى بحد تصرف 97%'],
+      ['تقريب المقاس', (result.roundingMode === 'nearest' ? 'أقرب مقاس' : 'لأعلى بحد تصرف 97%') +
+        (result.allowHalfSizes ? ' — أنصاف مقاسات مفعّلة بخطوات 0.5 (#7.5، #8.5 …)' : ' — مقاسات كاملة بلا أنصاف') ],
       ['حد عدد القطع لكل مقاس', result.cap14 == null ? 'مزال — بلا حد' :
         n(result.cap14, 0) + ' قطعة — الزيادة لفوق فقط للمقاس الأكبر المجاور وبالتسلسل؛ مخارج منقولة معلَّمة: ' +
         (result.capAdjustedCount ? n(result.capAdjustedCount, 0) + ' (' + result.capAdjustedOutlets.join('، ') + ')' : 'لا شيء')],
@@ -1449,7 +1462,7 @@ function neoPrintHTML(result, opts = {}) {
       ['القطر الداخلي للأنبوب / معامل C',
         (opts.IDmm ? n(opts.IDmm, 1) + ' مم' : '—') + ' / ' + (opts.C ? n(opts.C, 0) : '—')],
       ['طول الدروب', n(result.dropM) + ' م'],
-      ['متوسط مقاس كامل / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
+      ['متوسط المقاس المختار / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
     ]) + warn +
     '<p class="neo-note">النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ. ' +
     'كفاءة 100% نظرية وريح صفر، وفقد خرطوم الدروب غير محسوب.</p></section>';
@@ -1495,7 +1508,7 @@ function neoPrintHTML(result, opts = {}) {
     })() : '') +
     '<p class="neo-note">جدول الأبراج أعلاه هو الافتراضي؛ جدول القطع التفصيلي (صف لكل مخرج) اختياري من خانة الطباعة. ' +
     'احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين. ' +
-    'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات الكاملة عند ضغط القاعدة؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب.</p></section>';
+    'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات المختارة عند ضغط القاعدة؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب.</p></section>';
   const page4 = '<section class="neo-page">' + head('معدل التطبيق لكل برج') +
     '<div class="neo-drawing">' + rateStripSVG(result) + '</div>' +
     tbl(['البحر (البرج)', 'مساحة مروية هكتار', 'معدل متوسط مم/ساعة', 'أقسام البحر 1–5 مم/ساعة'],
@@ -1683,6 +1696,11 @@ function sanitizeState(st) {
   });
   if (typeof st.family === 'string' && /^[a-z0-9_.-]+$/i.test(st.family)) out.family = st.family;
   if (typeof st.autosys === 'boolean') out.autosys = st.autosys;
+  if (typeof st.allowHalfSizes === 'boolean') out.allowHalfSizes = st.allowHalfSizes;
+  else if (st.allowHalfSizes === 1 || st.allowHalfSizes === '1' || st.allowHalfSizes === 'true')
+    out.allowHalfSizes = true;
+  else if (st.allowHalfSizes === 0 || st.allowHalfSizes === '0' || st.allowHalfSizes === 'false')
+    out.allowHalfSizes = false;
   if (typeof st.sumAreaOptOut === 'boolean') out.sumAreaOptOut = st.sumAreaOptOut;
   if (st.tech) out.tech = 1;
   const ver = numericValue(st.version, { integer: true });
@@ -2130,8 +2148,9 @@ if (typeof document !== 'undefined') {
     'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
-    const st = { units, spanBoxes, autosys: $('autosys').checked, views: selectedViews,
-      results: selectedResults, sumAreaOptOut };
+    const st = { units, spanBoxes, autosys: $('autosys').checked,
+      allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
+      views: selectedViews, results: selectedResults, sumAreaOptOut };
     FIELD_IDS.forEach(id => {
       if (!$(id)) return;
       const el = $(id);
@@ -2172,6 +2191,7 @@ if (typeof document !== 'undefined') {
     if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
     if (st.cap14 == null && $('cap14')) $('cap14').value = '14'; /* حالة أقدم من الخانة: الافتراضي 14 */
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
+    if ($('allowHalfSizes')) $('allowHalfSizes').checked = !!st.allowHalfSizes; /* غيابها في حالة أقدم = مطفأة */
     /* حالة محفوظة/منقولة: العائلة هي نوع الرشاش الصريح، فيتبعها النظام بلا تحويل أصغر مقاس */
     syncSprinklerSelection('family', false);
     if (Array.isArray(st.spanBoxes) && st.spanBoxes.length) {
@@ -2400,7 +2420,8 @@ if (typeof document !== 'undefined') {
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
       (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
         ? ' — افتراض معلن: قطر الابتلال غير منشور لهذه العائلة فلا يُحسب ولا تُعرض شدة لحظية' : '') +
-      ' — تقريب المقاس: ' + (r && r.roundingMode === 'nearest' ? 'أقرب مقاس كامل' : 'لأعلى بحد تصرف 97%') +
+      ' — تقريب المقاس: ' + (r && r.roundingMode === 'nearest' ? 'أقرب مقاس' : 'لأعلى بحد تصرف 97%') +
+      (r && r.allowHalfSizes ? ' — أنصاف مقاسات مفعّلة بخطوات 0.5' : ' — مقاسات كاملة بلا أنصاف') +
       (r ? (r.cap14 == null ? ' — حد عدد القطع لكل مقاس مزال' :
         ' — حد عدد القطع لكل مقاس ' + r.cap14 + '، الزيادة لفوق فقط وبالتسلسل، منقول ' + r.capAdjustedCount + ' مخرجًا معلَّمًا') : '') +
       (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية' : '') +
@@ -2548,6 +2569,7 @@ if (typeof document !== 'undefined') {
         systemId: sysSel.value, familyId: famSel.value, minSize: fieldValue('minSize'),
         shapePct: fieldValue('shape'), roundingMode: $('roundingMode') ? $('roundingMode').value : 'up97',
         cap14: $('cap14') ? $('cap14').value : '14',
+        allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
         marks, regulatorSetPsi: inputRegPsi(),
         sectorAngleDeg: $('sectorAngle') && $('sectorAngle').value !== '' ? fieldValue('sectorAngle') : 360,
         pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? fieldValue('pcAngle') : 180 };
@@ -2557,6 +2579,7 @@ if (typeof document !== 'undefined') {
         (input.baseP != null ? 'base=' + input.baseP.toFixed(2) + 'psi'
           : 'end=' + input.endP.toFixed(2) + 'psi(' + input.endBasis + ')') + ' system=' + input.systemId +
         ' family=' + input.familyId + ' shape=' + input.shapePct + '% rounding=' + input.roundingMode +
+        ' halfSizes=' + (input.allowHalfSizes ? 'on' : 'off') +
         ' cap=' + (r.cap14 == null ? 'none' : r.cap14) + ' capAdjusted=' + r.capAdjustedCount;
       const f = r.family, ms = metricSummary(r), m = units === 'metric';
       const flow = gpm => m ? f2(gpm * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(gpm, 1) + ' GPM';
@@ -2573,7 +2596,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة محسوب (غير مدخل)'}</span></div>
           <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
           <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية الأنبوب الفعلي عند آخر مخرج</span></div>
-          <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}</span></div>
+          <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط المقاس المختار — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}${r.allowHalfSizes ? ' · أنصاف مقاسات مفعّلة' : ' · مقاسات كاملة'}</span></div>
           <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي على المساحة المروية عند تشغيل 24 ساعة</span></div>
           <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
           <div class="card" data-result="sumCuh"><b>${f2(ms.cuhPct, 1)}%</b><span>CUh — انتظام Heermann–Hein مرجح بالبعد عن المركز</span></div>
@@ -2604,7 +2627,7 @@ if (typeof document !== 'undefined') {
           (ms.unirrigatedAreaHa > 0.005 ? ' (غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها)' : ''),
         'CUh Heermann–Hein: ' + f2(ms.cuhPct, 1) + '% — متوسط انحراف مطلق عن المطلوب: ' +
           f2(ms.requiredDeviation.meanAbsPct, 1) + '%',
-        'متوسط مقاس كامل: #' + f2(ms.avgFull),
+        'متوسط المقاس المختار: #' + f2(ms.avgFull) + (r.allowHalfSizes ? ' (أنصاف مقاسات مفعّلة)' : ' (مقاسات كاملة)'),
         r.cap14 == null ? 'حد عدد القطع لكل مقاس: مزال' :
           'حد عدد القطع لكل مقاس: ' + r.cap14 + ' — مخارج منقولة لفوق: ' +
           (r.capAdjustedCount ? r.capAdjustedOutlets.join('، ') : 'لا شيء'),
@@ -2832,6 +2855,7 @@ if (typeof document !== 'undefined') {
         clearance: '', revH100: '12', lastTowerR: '', sectorAngle: '360', pcAngle: '180' };
       Object.entries(vals).forEach(([id, v]) => { if ($(id)) $(id).value = v; });
       if ($('autosys')) $('autosys').checked = true;
+      if ($('allowHalfSizes')) $('allowHalfSizes').checked = false;
       spanBoxes = Array.from({ length: 6 }, () =>
         ({ len: 50, cnt: 25, plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '' }));
       openSpan = 0; touchBoxes();
@@ -3126,7 +3150,7 @@ if (typeof document !== 'undefined') {
     });
   });
 }
-if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, checkRegulator, verifyInstallation,
+if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
