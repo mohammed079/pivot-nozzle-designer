@@ -8,7 +8,13 @@
 <link rel="canonical" href="https://mohammed079.github.io/pivot-nozzle-designer/area.html">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#146C7E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="سَيل">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mohammed079.github.io/pivot-nozzle-designer/area.html"><meta property="og:locale" content="ar_EG">
 <meta property="og:title" content="سَيل — حاسبة المساحات وعدد الجرر">
@@ -60,8 +66,11 @@
 <p class="note" id="areaSaveStatus" aria-live="polite">تُحفظ الإعدادات تلقائيًا على هذا الجهاز.</p>
 <div class="error-banner" id="areaWarnings" role="alert" hidden></div>
 <h2>١ — أطوال الأبراج</h2>
-<details class="read-more area-advanced"><summary>إعدادات متقدمة — حجم الفدان والمساحة الاسمية وعرض الجرّة</summary>
+<details class="read-more area-advanced"><summary>إعدادات متقدمة — وحدة العرض وحجم الفدان والمساحة الاسمية وعرض الجرّة</summary>
 <div class="grid">
+<div class="field area-unit-mode"><label for="areaUnit">وحدة عرض المساحات</label>
+<select id="areaUnit"><option value="feddan" selected>فدان</option><option value="ha">هكتار</option></select>
+<small>يبدّل كل أرقام المساحة والكثافة.</small></div>
 <div class="field"><label for="feddanM2">حجم الفدان (م²)</label><input id="feddanM2" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="4200" min="0" step="any"><p class="err" id="err-feddanM2" hidden></p></div>
 <div class="field"><label for="nominalFeddan">المساحة الاسمية للبيفوت (فدان) — اختياري</label><input id="nominalFeddan" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="71.4" min="0" step="any" placeholder="مثال: 71.4"><p class="err" id="err-nominalFeddan" hidden></p></div>
 <div class="field"><label for="ridgeWidth">عرض الجرّة (م)</label><input id="ridgeWidth" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" min="0" step="any"><small>1.8 م للبطاطس.</small><p class="err" id="err-ridgeWidth" hidden></p></div>
@@ -126,9 +135,6 @@
 <div class="field area-circle-mode"><label for="areaCircleMode">عرض المساحة: نصف الدائرة أم العجلة الكاملة؟</label>
 <select id="areaCircleMode"><option value="half">نصف الدائرة فقط — مساحة الجهاز الفعلية</option><option value="full">العجلة الكاملة فقط — ضعف نصف الدائرة</option><option value="both">الاتنين معًا</option><option value="custom" selected>حسب علامات الاختيار تحت</option></select>
 <small>يظبط علامات النصف والعجلة تحت.</small></div>
-<div class="field area-unit-mode"><label for="areaUnit">وحدة عرض المساحات</label>
-<select id="areaUnit"><option value="feddan" selected>فدان</option><option value="ha">هكتار</option></select>
-<small>يبدّل كل أرقام المساحة والكثافة.</small></div>
 <h2>النتيجة</h2>
 <section class="area-detail-filter area-customize" id="areaDetailFilter" aria-labelledby="areaDetailFilterTitle" hidden>
 <h3 id="areaDetailFilterTitle">فلتر النتيجة — من أول النتيجة لتحت</h3>
@@ -222,5 +228,6 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="area.js?v=20261230-area-more1"></script>
+<script src="pwa.js"></script>
 </body>
 </html>
