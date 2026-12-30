@@ -380,6 +380,8 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 .view-group{display:flex;flex-direction:column;gap:6px}
 .view-group .result-box{margin-inline-start:14px}
 
+.area-more-toggle{margin:0 0 10px;padding:6px 14px;min-height:40px;font-size:15px}
+#areaMoreTop[hidden],#areaDetailFilter[hidden]{display:none!important}
 .area-tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 6px}
 .area-tools button{flex:1 1 150px}
 .planted-ok{color:#1E6B3A;font-weight:700;margin:0;font-size:15px}
@@ -435,6 +437,7 @@ body.dark .mobile-bar{background:#050807}
 @media print{
   body.area-page{background:#fff;color:#17211D}
   body.area-page .hero,body.area-page .topnav,body.area-page .bottomnav,body.area-page footer,
+  body.area-page .area-more-toggle,body.area-page #areaMoreTop,
   body.area-page .area-tools,body.area-page #areaSaveStatus,body.area-page .area-recipe,
   body.area-page .area-circle-mode,body.area-page .area-unit-mode,body.area-page .area-equation,body.area-page .result-choices,body.area-page .area-customize,body.area-page .area-detail-filter,body.area-page .area-advanced,body.area-page .area-tips,body.area-page .area-side-warning,
   body.area-page .area-total-top,body.area-page #areaWarnings,

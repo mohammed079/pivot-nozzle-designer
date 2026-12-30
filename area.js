@@ -1062,6 +1062,14 @@ if (typeof document !== 'undefined') {
       }
     }
     buildAreaCircle();
+    /* زر صغير واحد يكشف الشرح والأدوات والأمثلة والإدخال السريع وفلتر النتيجة */
+    const areaMoreToggle = $('areaMoreToggle');
+    if (areaMoreToggle) areaMoreToggle.addEventListener('click', () => {
+      const open = areaMoreToggle.getAttribute('aria-expanded') !== 'true';
+      ['areaMoreTop', 'areaDetailFilter'].forEach(id => { if ($(id)) $(id).hidden = !open; });
+      areaMoreToggle.setAttribute('aria-expanded', String(open));
+      areaMoreToggle.textContent = open ? 'إخفاء المزيد' : 'المزيد';
+    });
     /* رابط بالبيانات أولًا، ثم المحفوظ على الجهاز، ثم الافتراضي */
     const fromLink = areaStateFromHash(location.hash);
     let restored = false;
