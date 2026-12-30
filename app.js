@@ -394,7 +394,10 @@ function validateInputs(v) {
   num('IDmm', 'القطر الداخلي للأنبوب', 0, null, true);
   num('C', 'معامل الاحتكاك C', 80, 160);
   num('dropM', 'طول الدروب', 0);
-  num('endP', 'ضغط النهاية', 0, null, true);
+  const hasBaseP = v.baseP != null && v.baseP !== '';
+  if (hasBaseP) num('baseP', 'ضغط القاعدة', 0, null, true);
+  /* ضغط القاعدة المدخل هو أساس الحساب، فلا يُشترط ضغط نهاية مدخل معه */
+  if (!hasBaseP) num('endP', 'ضغط النهاية', 0, null, true);
   if (v.minSize != null && v.minSize !== '') num('minSize', 'أصغر مقاس بداية', 1, null, false, true);
   if (v.shapePct != null && v.shapePct !== '') num('shapePct', 'تشكيل التوزيع', 0, 30, false, true);
   if (v.regulatorSetPsi != null && v.regulatorSetPsi !== '') num('regulatorSetPsi', 'ضبط المنظم', 0, null, true);
@@ -406,28 +409,39 @@ function validateInputs(v) {
   if (v.lastTowerR != null && v.lastTowerR !== '') num('lastTowerR', 'مسافة البرج الأخير من المركز', 1, null, false, false, false);
   if (v.windManual != null && v.windManual !== '') num('windManual', 'متوسط سرعة الرياح يدويًا', 0, null, false, false, false);
   const endParsed = parseNumberInput(v.endP), dropParsed = parseNumberInput(v.dropM);
-  if (!e.endP && !e.dropM && v.endBasis === 'nozzle' &&
+  if (!hasBaseP && !e.endP && !e.dropM && v.endBasis === 'nozzle' &&
       endParsed.value - dropParsed.value * PSI_PER_M <= 0)
     e.endP = 'ضغط نهاية الأنبوب سالب بعد خصم عمود الدروب، فارفع ضغط النهاية أو قصّر الدروب.';
   return e;
 }
 function design(input) {
   const { spans, endBasis = 'pipe',
-    systemId = 'senninger_up3', familyId = null,
-    marks = {}, baseP = null } = input;
-  let { Q, endP = 15, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
+    systemId = 'senninger_up3', familyId = null, marks = {} } = input;
+  let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
     regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180 } = input;
   const parsedDesign = {};
-  [['Q','التصرف الثابت'],['endP','ضغط النهاية'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
+  [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','تشكيل التوزيع'],
    ['sectorAngleDeg','زاوية دوران الجهاز'],['pcAngleDeg','زاوية جزئي الدائرة']]
     .forEach(([key, label]) => {
-      const parsed = parseNumberInput({ Q, endP, dropM, C, IDmm, minSize, shapePct, sectorAngleDeg, pcAngleDeg }[key], { required: true, label,
+      const parsed = parseNumberInput({ Q, dropM, C, IDmm, minSize, shapePct, sectorAngleDeg, pcAngleDeg }[key], { required: true, label,
         integer: key === 'minSize' || key === 'shapePct' });
       if (parsed.error) throw new Error(parsed.message);
       parsedDesign[key] = parsed.value;
     });
-  Q = parsedDesign.Q; endP = parsedDesign.endP; dropM = parsedDesign.dropM;
+  Q = parsedDesign.Q; dropM = parsedDesign.dropM;
+  const hasBaseP = baseP != null && baseP !== '';
+  if (hasBaseP) {
+    const parsedBase = parseNumberInput(baseP, { required: true, label: 'ضغط القاعدة', min: 0, exclusiveMin: true });
+    if (parsedBase.error) throw new Error(parsedBase.message);
+    baseP = parsedBase.value;
+  } else baseP = null;
+  if (hasBaseP) endP = null; /* قيمة نهاية قديمة في الفورم لا تحكم ولا تعطل الحساب */
+  else if (endP != null && endP !== '') {
+    const parsedEnd = parseNumberInput(endP, { label: 'ضغط النهاية', min: 0, exclusiveMin: true });
+    if (parsedEnd.error) throw new Error(parsedEnd.message);
+    endP = parsedEnd.value;
+  } else endP = 15;
   C = parsedDesign.C; IDmm = parsedDesign.IDmm; minSize = parsedDesign.minSize;
   shapePct = parsedDesign.shapePct; sectorAngleDeg = parsedDesign.sectorAngleDeg;
   pcAngleDeg = parsedDesign.pcAngleDeg;
@@ -481,11 +495,17 @@ function design(input) {
   const cum = []; let t = hwPsi(Q, r[0], C, IDm); cum.push(t); let rem = Q - qReq[0];
   for (let i = 1; i < N; i++) { t += hwPsi(rem, r[i] - r[i - 1], C, IDm); cum.push(t); rem -= qReq[i]; }
   const fric = cum[N - 1];
-  const endPipe = endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M;
-  if (!(endPipe > 0)) throw new Error('ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
+  /* أساسا ضغط لا يجتمعان في الحكم: قاعدة مدخلة عند أول الخط تحسب كل مخرج
+     بطرح احتكاكه التراكمي منها، وضغط النهاية عندها ناتج لا مدخل حاكم.
+     وبلا قاعدة مدخلة يبقى ضغط النهاية هو الأساس وتُشتق القاعدة منه. */
+  const endPipe = baseP != null ? baseP - fric
+    : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M;
+  if (!(endPipe > 0)) throw new Error(baseP != null
+    ? 'ضغط القاعدة لا يكفي بعد فاقد الاحتكاك: ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط القاعدة.'
+    : 'ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
   const Pp = baseP != null ? baseP : endPipe + fric;
   if (Pp * 0.0689476 > 20) warnings.push({ code: 'BASE_PRESSURE_HIGH',
-    text: 'ضغط القاعدة اللازم ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي وضغط النهاية.' });
+    text: 'ضغط القاعدة ' + (baseP != null ? 'المدخل' : 'اللازم') + ' ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي والضغوط.' });
 
   /* وضع المنظم: عند إدخال ضبط يُحجَّم المقاس عند ضغط الضبط الثابت،
      ويُفحص حارس الدخول لكل مخرج: ضغط الأنبوب + رأس الدروب ≥ ضبط+5. */
@@ -611,7 +631,10 @@ function design(input) {
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
     plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta,
     maxSprinklerSpacingM: geo.maxSprinklerSpacingM,
-    L, fric, Pp, rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
+    L, fric, Pp, basePInput: baseP, pressureBasis: baseP != null ? 'base' : 'end',
+    endPInput: endP, endBasis, endPipeDesign: endPipe,
+    endNozzleDesign: endPipe + dropM * PSI_PER_M,
+    rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
     sectorAngleDeg, pcAngleDeg, areaM2,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
@@ -1204,8 +1227,9 @@ function neoPrintHTML(result, opts = {}) {
       ['زاوية الدوران', n(result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg, 0) + '°' +
         ((result.sectorAngleDeg == null || result.sectorAngleDeg === 360) ? ' (دائرة كاملة)' : ' (قطاع جزئي)')],
       ['المساحة المغطاة', n(tm.areaHa, 2) + ' هكتار'],
-      ['ضغط قاعدة البيفوت اللازم', press(result.Pp)],
+      [result.basePInput != null ? 'ضغط قاعدة البيفوت المدخل عند أول الخط' : 'ضغط قاعدة البيفوت اللازم', press(result.Pp)],
       ['ضغط نهاية الأنبوب الفعلي', press(result.forward.pipeEnd)],
+      ['ضغط فوهة آخر مخرج الفعلي', press(result.forward.pNozEnd)],
       ['التصرف الثابت', flow(result.Q)],
       ['مجموع الباقة الأمامي', flow(result.forward.Q) + ' (' + n(result.forwardDiffPct) + '% من الثابت)'],
       ['معدل التطبيق (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
@@ -1413,7 +1437,7 @@ function sanitizeState(st) {
   };
   const textFields = ['metaProject','metaClient','metaFarm','metaLocation','metaDevice','metaCrop','metaNotes','placeName','windPeriodDate','marks','recipe','transferredFrom'];
   textFields.forEach(id => { const v = str(st[id], id === 'recipe' ? 10000 : 500); if (v != null) out[id] = v; });
-  const numFields = ['Q','IDmm','C','dropM','endP','minSize','shape','regSet','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle'];
+  const numFields = ['Q','IDmm','C','dropM','baseP','endP','minSize','shape','regSet','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle'];
   numFields.forEach(id => {
     const v = numStr(st[id], { integer: id === 'minSize' || id === 'shape',
       allowNegative: id === 'windLat' || id === 'windLon',
@@ -1477,9 +1501,11 @@ if (typeof document !== 'undefined') {
   function applyUnitLabels() {
     const m = units === 'metric';
     $('QLabel').textContent = m ? 'التصرف الثابت (م³/ساعة)' : 'التصرف الثابت (GPM)';
+    if ($('basePLabel')) $('basePLabel').textContent = m ? 'ضغط القاعدة عند أول الخط (بار، اختياري)' : 'ضغط القاعدة عند أول الخط (psi، اختياري)';
     $('endPLabel').textContent = m ? 'ضغط النهاية (بار)' : 'ضغط النهاية (psi)';
     $('regSetLabel').textContent = m ? 'ضبط المنظم (بار، اختياري)' : 'ضبط المنظم (psi، اختياري)';
     $('regSet').placeholder = m ? 'مثال 0.41' : 'مثال 6';
+    if ($('baseP')) $('baseP').placeholder = m ? 'مثال: 2.41' : 'مثال: 35';
     if ($('endP')) $('endP').placeholder = m ? 'مثال: 1.03' : 'مثال: 15';
     $('unitMetric').classList.toggle('on', m);
     $('unitImperial').classList.toggle('on', !m);
@@ -1487,11 +1513,12 @@ if (typeof document !== 'undefined') {
   function convertUnitInputs(to) {
     if (to === units) return;
     const conv = (id, fn) => { const el = $(id), v = numericValue(el.value); if (v != null) el.value = (v * fn).toFixed(3); };
-    if (to === 'imperial') { conv('Q', 1 / GPM_TO_M3H); conv('endP', 1 / PSI_TO_BAR); conv('regSet', 1 / PSI_TO_BAR); }
-    else { conv('Q', GPM_TO_M3H); conv('endP', PSI_TO_BAR); conv('regSet', PSI_TO_BAR); }
+    if (to === 'imperial') { conv('Q', 1 / GPM_TO_M3H); conv('baseP', 1 / PSI_TO_BAR); conv('endP', 1 / PSI_TO_BAR); conv('regSet', 1 / PSI_TO_BAR); }
+    else { conv('Q', GPM_TO_M3H); conv('baseP', PSI_TO_BAR); conv('endP', PSI_TO_BAR); conv('regSet', PSI_TO_BAR); }
     units = to; applyUnitLabels();
   }
   const inputQgpm = () => { const v = fieldValue('Q'); return v == null ? null : units === 'metric' ? Q_GPM(v) : v; };
+  const inputBasePsi = () => { const v = $('baseP') ? fieldValue('baseP') : null; return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
   const inputEndPsi = () => { const v = fieldValue('endP'); return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
   const inputRegPsi = () => { const v = fieldValue('regSet');
     return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
@@ -1867,7 +1894,7 @@ if (typeof document !== 'undefined') {
     renderDeviceRecord();
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
-    'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
+    'baseP', 'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
@@ -1967,7 +1994,7 @@ if (typeof document !== 'undefined') {
     Object.entries(errors).forEach(([id, msg]) => {
       if (errorsVisibleFor(id)) visible[id] = msg;
     });
-    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'endP', 'minSize', 'shape', 'regSet',
+    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'baseP', 'endP', 'minSize', 'shape', 'regSet',
       'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR',
       'sectorAngle', 'pcAngle', 'marks', 'spans'];
     spanBoxes.forEach((b, i) => {
@@ -2126,7 +2153,9 @@ if (typeof document !== 'undefined') {
   }
   function basisLineText(input, r) {
     const f = r && r.family;
-    return 'الأساس: ضغط نهاية ' + (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج') +
+    return 'الأساس: ' + (input.baseP != null
+      ? 'ضغط قاعدة مدخل عند أول الخط، وضغط النهاية ناتج محسوب'
+      : 'ضغط نهاية ' + (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج')) +
       ' — نظام مقاس n/' + (r ? r.system.denominator : '') +
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
       (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
@@ -2170,10 +2199,13 @@ if (typeof document !== 'undefined') {
   function inputsSummaryLine(input, r) {
     const m = units === 'metric';
     const flow = m ? f2(input.Q * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(input.Q, 1) + ' GPM';
-    const press = m ? f2(input.endP * PSI_TO_BAR) + ' بار' : f2(input.endP) + ' psi';
+    const pressVal = psi => m ? f2(psi * PSI_TO_BAR) + ' بار' : f2(psi) + ' psi';
+    const press = input.baseP != null
+      ? 'ضغط قاعدة مدخل ' + pressVal(input.baseP) + ' عند أول الخط · ضغط نهاية أنبوب محسوب ' + pressVal(r.forward.pipeEnd)
+      : 'ضغط نهاية ' + pressVal(input.endP) + ' (' + (input.endBasis === 'pipe' ? 'أنبوب' : 'فوهة') + ')';
     return 'المدخلات: ' + flow + ' · ' + input.spans.length + ' بحور · ' + f2(r.L, 1) +
       ' م · قطر داخلي ' + input.IDmm + ' مم · C=' + input.C + ' · دروب ' + input.dropM +
-      ' م · ضغط نهاية ' + press + ' (' + (input.endBasis === 'pipe' ? 'أنبوب' : 'فوهة') + ')' +
+      ' م · ' + press +
       (editingInputs ? ' — غير محدثة: عدّلت المدخلات، اضغط احسب' : '');
   }
   function collapseInputs(input, r) {
@@ -2193,7 +2225,7 @@ if (typeof document !== 'undefined') {
   let last = null, lastMeta = '';
   function collectErrors() {
     const errors = validateInputs({ Q: inputQgpm(), IDmm: $('IDmm').value, C: $('C').value,
-      dropM: $('dropM').value, endP: inputEndPsi(), endBasis: $('endBasis').value,
+      dropM: $('dropM').value, baseP: inputBasePsi(), endP: inputEndPsi(), endBasis: $('endBasis').value,
       minSize: $('minSize').value, shapePct: $('shape').value,
       regulatorSetPsi: inputRegPsi(), revHours100: $('revH100').value,
       sectorAngleDeg: $('sectorAngle') ? $('sectorAngle').value : 360,
@@ -2208,7 +2240,8 @@ if (typeof document !== 'undefined') {
       ['IDmm', 'القطر الداخلي للأنبوب', { required: true, min: 0, exclusiveMin: true }],
       ['C', 'معامل الاحتكاك C', { required: true, min: 80, max: 160 }],
       ['dropM', 'طول الدروب', { required: true, min: 0 }],
-      ['endP', 'ضغط النهاية', { required: true, min: 0, exclusiveMin: true }],
+      ['baseP', 'ضغط القاعدة', { min: 0, exclusiveMin: true }],
+      ['endP', 'ضغط النهاية', { required: !($('baseP') && $('baseP').value.trim() !== ''), min: 0, exclusiveMin: true }],
       ['minSize', 'أصغر مقاس بداية', { required: true, integer: true, min: 1 }],
       ['shape', 'تشكيل التوزيع', { required: true, integer: true, min: 0, max: 30 }],
       ['regSet', 'ضبط المنظم', { min: 0, exclusiveMin: true }],
@@ -2222,8 +2255,9 @@ if (typeof document !== 'undefined') {
     fieldSpecs.forEach(([id, label, opts]) => {
       if (!$(id)) return;
       const parsed = readField(id, { ...opts, label });
-      if (parsed.error && (opts.required || parsed.error !== 'empty')) errors[id] = parsed.message;
-      else if (id !== 'endP' || !/سالب/.test(errors.endP || '')) delete errors[id];
+      if (id === 'endP' && $('baseP') && $('baseP').value.trim() !== '') delete errors.endP;
+      else if (parsed.error && (opts.required || parsed.error !== 'empty')) errors[id] = parsed.message;
+      else if (!['endP','baseP'].includes(id) || !/سالب|لا يكفي/.test(errors[id] || '')) delete errors[id];
     });
     delete errors.regulatorSetPsi; delete errors.shapePct; delete errors.revHours100;
     delete errors.sectorAngleDeg; delete errors.pcAngleDeg;
@@ -2261,15 +2295,16 @@ if (typeof document !== 'undefined') {
     if (!showErrors(errors, scrollToSummary, forceFresh)) { last = null; if (window.SaylShare) SaylShare.clearResults(); saveState(); return; }
     try {
       const input = { Q: inputQgpm(), spans, IDmm: fieldValue('IDmm'), C: fieldValue('C'),
-        dropM: fieldValue('dropM'), endBasis: $('endBasis').value, endP: inputEndPsi(),
+        dropM: fieldValue('dropM'), baseP: inputBasePsi(), endBasis: $('endBasis').value, endP: inputEndPsi(),
         systemId: sysSel.value, familyId: famSel.value, minSize: fieldValue('minSize'),
         shapePct: fieldValue('shape'), marks, regulatorSetPsi: inputRegPsi(),
         sectorAngleDeg: $('sectorAngle') && $('sectorAngle').value !== '' ? fieldValue('sectorAngle') : 360,
         pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? fieldValue('pcAngle') : 180 };
       const r = last = design(input);
       lastMeta = 'Q=' + input.Q.toFixed(1) + 'GPM spans=' + spansToRecipe(spans).replace(/\n/g, ' ') +
-        ' ID=' + input.IDmm + 'mm C=' + input.C + ' drop=' + input.dropM + 'm end=' +
-        input.endP.toFixed(2) + 'psi(' + input.endBasis + ') system=' + input.systemId +
+        ' ID=' + input.IDmm + 'mm C=' + input.C + ' drop=' + input.dropM + 'm ' +
+        (input.baseP != null ? 'base=' + input.baseP.toFixed(2) + 'psi'
+          : 'end=' + input.endP.toFixed(2) + 'psi(' + input.endBasis + ')') + ' system=' + input.systemId +
         ' family=' + input.familyId + ' shape=' + input.shapePct + '%';
       const f = r.family, ms = metricSummary(r), m = units === 'metric';
       const flow = gpm => m ? f2(gpm * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(gpm, 1) + ' GPM';
@@ -2278,7 +2313,7 @@ if (typeof document !== 'undefined') {
       $('summary').innerHTML = '<h2>ملخص التصميم</h2>' +
         `<div class="cards">
           <div class="card" data-result="sumLength"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
-          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>ضغط قاعدة لازم</span></div>
+          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة لازم'}</span></div>
           <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
           <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية أنبوب فعلي</span></div>
           <div class="card"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل</span></div>
@@ -2299,7 +2334,7 @@ if (typeof document !== 'undefined') {
       if (window.SaylShare) SaylShare.setResults(() => [
         'سَيل — إجماليات تصميم الفواني',
         'طول الجهاز: ' + f2(ms.lengthM, 1) + ' م (' + input.spans.length + ' بحور/أبراج)',
-        'ضغط قاعدة لازم: ' + press(r.Pp),
+        (input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط: ' : 'ضغط قاعدة لازم: ') + press(r.Pp),
         'مجموع الباقة أمامي: ' + flow(r.forward.Q) + ' (' + f2(ms.forwardDiffPct) + '% من الثابت)',
         'ضغط نهاية أنبوب فعلي: ' + press(r.forward.pipeEnd),
         'متوسط مقاس كامل: #' + f2(ms.avgFull),
@@ -2516,7 +2551,7 @@ if (typeof document !== 'undefined') {
     if ($('fillExample')) $('fillExample').addEventListener('click', () => {
       const m = units === 'metric';
       const vals = { Q: m ? '227.1247' : '1000', IDmm: '150', C: '150', dropM: '1.8',
-        endP: m ? '1.0342' : '15', endBasis: 'pipe', marks: '', system: 'senninger_up3',
+        baseP: '', endP: m ? '1.0342' : '15', endBasis: 'pipe', marks: '', system: 'senninger_up3',
         family: 'senninger.super_spray', minSize: '5', shape: '0', regSet: '', pipeH: '',
         clearance: '', revH100: '12', lastTowerR: '', sectorAngle: '360', pcAngle: '180' };
       Object.entries(vals).forEach(([id, v]) => { if ($(id)) $(id).value = v; });

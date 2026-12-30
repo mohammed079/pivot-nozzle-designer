@@ -40,9 +40,10 @@
 <input id="metaProject"><input id="metaClient"><input id="metaFarm"><input id="metaLocation"><input id="metaDevice"><input id="metaCrop"><input id="metaNotes">
 <input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="227.1247"><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150">
 <input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150"><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8">
+<input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="">
 <input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342">
 <select id="endBasis"><option value="pipe" selected>أنبوب</option><option value="nozzle">فوهة</option></select>
-<span id="QLabel"></span><span id="endPLabel"></span><span id="regSetLabel"></span>
+<span id="QLabel"></span><span id="basePLabel"></span><span id="endPLabel"></span><span id="regSetLabel"></span>
 <button id="unitMetric" type="button"></button><button id="unitImperial" type="button"></button>
 <div id="spanRuler"></div><div id="spanBoxes"></div><p id="err-spans" hidden></p>
 <button id="addSpan" type="button"></button><button id="removeSpan" type="button"></button>
@@ -60,7 +61,7 @@
 <input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
 <input id="placeName"><input id="windManual" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12"><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="sectorAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="360"><input id="pcAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="180">
 <p id="err-Q" hidden></p><p id="err-IDmm" hidden></p><p id="err-C" hidden></p><p id="err-dropM" hidden></p>
-<p id="err-endP" hidden></p><p id="err-minSize" hidden></p><p id="err-shape" hidden></p>
+<p id="err-baseP" hidden></p><p id="err-endP" hidden></p><p id="err-minSize" hidden></p><p id="err-shape" hidden></p>
 <p id="err-regSet" hidden></p><p id="err-pipeH" hidden></p><p id="err-clearance" hidden></p><p id="err-windManual" hidden></p><p id="err-lastTowerR" hidden></p><p id="err-revH100" hidden></p><p id="err-marks" hidden></p><p id="err-sectorAngle" hidden></p><p id="err-pcAngle" hidden></p>
 <button id="calc" type="button"></button><button id="refresh" type="button"></button>
 </div><section id="neoPrint" class="neo-print" aria-hidden="true"></section>
@@ -126,6 +127,6 @@
 </nav>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261230-saved-designs1"></script>
+<script src="app.js?v=20261230-base-pressure1"></script>
 </body>
 </html>
