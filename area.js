@@ -151,10 +151,10 @@ function areaStripGeometry(r, mode = 'half', displayWidthPx = 640, selectedTower
       yFrom: centerY + x.fromM * scale, yTo: centerY + x.toM * scale,
       yMid: centerY + (x.fromM + x.toM) / 2 * scale,
       /* رقم البرج ومساحة البرج بالفدان بس؛ فوق 10 أبراج: 1 وكل خامس والأخير.
-         البعد بالمتر في البطاقة والجدول. labelX سايب 45 وحدة من الحافة اليمين
-         (نحو 16px على شاشة 360px) عشان النص الأطول ما يتقصش على الموبايل. */
+         البعد بالمتر في البطاقة والجدول. labelX سايب 100 وحدة من الحافة اليمين
+         (نحو 36px على شاشة 360px) فالتسمية مش لازقة في الحافة ولا تتقص. */
       labelVisible: n <= 10 || x.tower === 1 || x.tower % 5 === 0 || x.tower === n,
-      labelX: 955,
+      labelX: 900,
       labelText: x.tower + ' · ' + (unit === 'ha' ? x.areaHa : x.areaFeddan).toFixed(2) +
         (unit === 'ha' ? ' هكتار' : ' فدان'), row: x };
   });
@@ -526,10 +526,12 @@ if (typeof document !== 'undefined') {
     if (diameterEl) { diameterEl.setAttribute('y1', centerY); diameterEl.setAttribute('y2', centerY); }
     const centerLabel = $('areaCircleCenterLabel');
     if (centerLabel) {
+      /* «السنتر» بحجم مقروء على الموبايل (~16px) لا 26 وحدة ثابتة تصغر مع الشاشة */
+      const centerFont = Math.max(34, 16 * 1000 / displayW);
       centerLabel.setAttribute('x', 620);
-      centerLabel.setAttribute('y', centerY + 8);
+      centerLabel.setAttribute('y', (centerY + centerFont * 0.35).toFixed(2));
       centerLabel.setAttribute('text-anchor', 'start');
-      centerLabel.setAttribute('font-size', 26);
+      centerLabel.setAttribute('font-size', centerFont.toFixed(2));
     }
     const sideAr = r && r.plantedSide === 'tip' ? 'ناحية الطرف' : 'ناحية السنتر';
     const directionEl = $('areaPlantingDirection');

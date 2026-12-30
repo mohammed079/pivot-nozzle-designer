@@ -871,7 +871,7 @@ function toCSV(result, meta) {
     x.nCont == null ? '' : x.nCont.toFixed(2), x.nFull == null ? 'PLUG' : x.nFull,
     x.nFullBeforeCap == null ? '' : x.nFullBeforeCap, x.capAdjusted ? 'yes' : ''].join(',')));
   lines.push('', 'size,count');
-  Object.entries(result.counts).sort((a, b) => a[0] - b[0]).forEach(([n, c]) => lines.push(n + ',' + c));
+  Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]).forEach(([n, c]) => lines.push(n + ',' + c));
   if (meta) lines.unshift('# ' + meta);
   return lines.join('\n');
 }
@@ -977,7 +977,7 @@ function materialsList(result, opts = {}) {
   }
   const pipeHeightM = opts.pipeHeightM == null || opts.pipeHeightM === '' ? null : numericValue(opts.pipeHeightM);
   const clearanceM = opts.clearanceM == null || opts.clearanceM === '' ? null : numericValue(opts.clearanceM);
-  const nozzles = Object.entries(result.counts).sort((a, b) => a[0] - b[0]).map(([n, c]) => ({
+  const nozzles = Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]).map(([n, c]) => ({
     size: +n, count: c, color: sizeColor(result.system === undefined ? 'senninger_up3' : opts.systemId || 'senninger_up3', +n) }));
   const sprinklers = result.rows.reduce((a, r) => a + (r.mark === 'plug' ? 0 : r.mark === 'dual' ? 2 : 1), 0);
   const plugs = result.rows.filter(r => r.mark === 'plug').length;
@@ -1399,20 +1399,21 @@ function neoPrintHTML(result, opts = {}) {
     (title ? '<tr class="neo-table-title"><th colspan="' + heads.length + '">' + title + '</th></tr>' : '') +
     '<tr>' + heads.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
     rows.join('') + '</tbody></table>';
-  /* جدول مقاسات بعمودين متوازيين: نصف الارتفاع فلا يترك صفحة شبه فاضية */
-  const sizesTbl = (list, title) => {
-    const half = Math.ceil(list.length / 2), left = list.slice(0, half), right = list.slice(half);
-    const cell = x => x ? '<td>#' + x[0] + '</td><td>' + n(x[1]) + '</td><td><b>' + x[2] + '</b></td>'
-      : '<td></td><td></td><td></td>';
-    return tbl(['المقاس', 'قطر الفتحة مم', 'العدد', 'المقاس', 'قطر الفتحة مم', 'العدد'],
-      left.map((x, i) => '<tr>' + cell(x) + cell(right[i]) + '</tr>'), title);
+  /* جدول عدد بالمقاس تصاعديًا رقميًا في قائمة واحدة متسلسلة (#7 ثم #8 …)
+     لا عمودين متوازيين يقرآن بلا ترتيب، والسدادات آخر صف دائمًا. */
+  const sizesTbl = (list, title, plugs = 0) => {
+    const sorted = [...list].sort((a, b) => +a[0] - +b[0]);
+    const rows = sorted.map(x => '<tr><td>#' + x[0] + '</td><td>' + n(x[1]) +
+      '</td><td><b>' + x[2] + '</b></td></tr>');
+    if (plugs) rows.push('<tr><td>سدادات</td><td>—</td><td><b>' + plugs + '</b></td></tr>');
+    return tbl(['المقاس', 'قطر الفتحة مم', 'العدد'], rows, title);
   };
   const warnList = visibleWarnings(result.warnings);
   const warn = warnList.length
     ? '<h3>تحذيرات الحراس</h3><ul class="neo-warn">' +
       warnList.map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>'
     : '<p>لا تحذيرات خطر فعلي.</p>';
-  const sizes = Object.entries(result.counts).sort((a, b) => a[0] - b[0]);
+  const sizes = Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
     (result.basePInput == null
       ? '<p class="neo-warn calculated-base-warning"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
@@ -1464,7 +1465,8 @@ function neoPrintHTML(result, opts = {}) {
       ? '<p class="neo-warn"><b>قائمة الشراء محجوبة</b> — لا جدول مقاسات ولا أعداد للشراء: ' +
         esc(mat.purchaseBlockReasons.join('؛ ')) + '</p>'
       : sizesTbl(sizes.map(([sz, c]) =>
-          [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]), 'عدد الفواني بالمقاس')) +
+          [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]),
+          'عدد الفواني بالمقاس', mat.plugs)) +
     '</section>';
   const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
     tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف عن المطلوب %', 'احتكاك البحر', 'احتكاك تراكمي حتى آخر مخرج البحر', 'ضغط أنبوب أول/آخر مخرج فعلي'],
@@ -1521,7 +1523,7 @@ function neoPrintHTML(result, opts = {}) {
           ['السدادات', n(mat.plugs, 0)],
         ]) +
         sizesTbl(mat.nozzles.map(nz => [nz.size, nz.color.diameterMm, nz.count]),
-          'الفواني بالمقاس')) +
+          'الفواني بالمقاس', mat.plugs)) +
     '<p class="neo-note">أعداد للمراجعة بعد قياسات الميدان ومعيار المطابقة — لا شراء من مثال افتراضي. ' +
     'لون المقاس على الشاشة مقياس توضيحي بقطر الفتحة لا لون مصنّع، وطابِق رقم المقاس المطبوع.</p></section>';
   const page6 = '<section class="neo-page neo-outlets">' + head('تكوين الفواني لكل مخرج') +
@@ -2685,9 +2687,9 @@ if (typeof document !== 'undefined') {
         mat.nozzles.map(nz => `<tr><td data-label="بند">فوهة</td><td data-label="مواصفة"><span class="chip" style="background:${nz.color.css}"></span>#${nz.size} — قطر ${f2(nz.color.diameterMm)} مم (لون توضيحي)</td><td data-label="عدد"><b>${nz.count}</b></td></tr>`).join('') +
         `<tr><td data-label="بند">رشاشات</td><td data-label="مواصفة">${f ? esc(f.brand) + ' ' + esc(f.name) : 'عائلة غير محددة'}${mat.partCircle ? ' — منها جزئي الدائرة: ' + mat.partCircle : ''}${mat.dual ? ' — مخارج مزدوجة: ' + mat.dual : ''}</td><td data-label="عدد"><b>${mat.sprinklers}</b></td></tr>` +
         `<tr><td data-label="بند">منظمات</td><td data-label="مواصفة">${mat.regulators.setPsi != null ? 'ضبط ' + press(mat.regulators.setPsi) + ' — ' : ''}${esc(mat.regulators.basis)}</td><td data-label="عدد"><b>${mat.regulators.count}</b></td></tr>` +
-        (mat.plugs ? `<tr><td data-label="بند">سدادات</td><td data-label="مواصفة">مخارج مسدودة</td><td data-label="عدد"><b>${mat.plugs}</b></td></tr>` : '') +
         mat.drops.groups.map(g => `<tr><td data-label="بند">دروبات</td><td data-label="مواصفة">طول ${f2(g.lengthM)} م — ${esc(mat.drops.basis)}</td><td data-label="عدد"><b>${g.count}</b></td></tr>`).join('') +
         `<tr><td data-label="بند">إجمالي طول الدروبات</td><td data-label="مواصفة">تقريبي</td><td data-label="عدد"><b>${f2(mat.drops.totalM, 1)} م</b></td></tr>` +
+        (mat.plugs ? `<tr><td data-label="بند">سدادات</td><td data-label="مواصفة">مخارج مسدودة</td><td data-label="عدد"><b>${mat.plugs}</b></td></tr>` : '') +
         '</tbody></table><p class="note">قائمة أعداد للمراجعة بعد قياسات الميدان ومعيار المطابقة — لا شراء من المثال الافتراضي.</p>';
       const neo = $('neoPrint');
       if (neo) neo.innerHTML = neoPrintHTML(r, { units, meta: {
