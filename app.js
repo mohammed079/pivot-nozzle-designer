@@ -23,44 +23,99 @@ const SYSTEMS = {
     kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #6–25 من جدول SENNPAQ II (جالون/psi)، والأنصاف باستيفاء K/n² بين الجارين، وخارج #6–25 ‏K=0.0071·n²',
     source: 'https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0' },
   nelson_3tn_3nv: { label: 'Nelson 3TN/3NV — المقاس n/128 بوصة', denominator: 128, k: 0.00174,
-    kBasis: 'k=0.00174 موثّق ضد جدول Nelson 3TN/3NV الرسمي طبعة 6/23 بانحراف متوسط 0.3%؛ وRainTek RVN إعادة تسمية تُنمذج بنفس k لا مصدر مستقل',
+    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #9–50 مشتقًا بملاءمة q/√P من جدول Nelson 3TN/3NV الرسمي طبعة 6/23، والأنصاف باستيفاء K/n² بين الجارين، وخارج #9–50 تقريبي K=0.00174·n²',
     source: 'https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf' },
   komet_rapid_fit: { label: 'Komet Rapid Fit — المقاس n/128 بوصة', denominator: 128, k: 0.00178,
-    kBasis: 'k=0.00178 مطابق لجدول Komet الرسمي الحي وكتالوج Rif. 597 بانحراف متوسط ~2.2% و#24 محسوم؛ النشران يختلفان في #8–#13 وحارس المقاسات 10–52 يستبعد النطاق المتنازع',
+    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #8–52 مشتقًا بملاءمة q/√P من جدول Komet Rapid Fit الرسمي الحي (بلا رقم طبعة)، والأنصاف باستيفاء K/n² بين الجارين، وخارج #8–52 تقريبي K=0.00178·n²؛ Rif. 597 يختلف في #8–#13 فتلك المقاسات موسومة متعارضة المصدر',
     source: 'https://www.kometirrigation.com/en/products/rapid-fit-nozzles' },
 };
 
-/* معاملات مقاسات UP3 الصحيحة #6–25 من جدول SENNPAQ II كما حددها محمد:
-   q = K(n)·√P بالجالون/دقيقة وpsi. الأنصاف داخل المدى باستيفاء خطي
-   لمعامل K/n² بين المقاسين الصحيحين المجاورين ثم K=c·n²، وخارج #6–25
-   يبقى K=0.0071·n². الأنظمة الأخرى تبقى K=k·n² بمعامل نظامها. */
+/* جداول تصرف كل شركة/عائلة على حدة — ممنوع خلط معامل شركة بأخرى.
+   Senninger أولًا بمعاملات SENNPAQ II كما حددها محمد. Nelson وKomet:
+   K(n) ملاءمة أقل مربعات لصيغة q=K(n)·√P على خلايا جدول المصنّع الرسمي
+   (Nelson طبعة 6/23 عند 6–50 psi؛ Komet الصفحة الحية عند 6/10/15/20 psi).
+   RainTek RVN من عمود 15 psi الموثق في كتالوج RainTek 2024 ص17 وحده،
+   لا من جدول Nelson. الأنصاف داخل مدى الجدول باستيفاء K/n² بين الجارين،
+   وخارج المدى معادلة النظام الحالية موسومة تقريبية في النتيجة والتقرير. */
 const UP3_SIZE_K = { 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
   11: 0.8596, 12: 1.0243, 13: 1.2033, 14: 1.398, 15: 1.6051, 16: 1.8277,
   17: 2.0641, 18: 2.3145, 19: 2.5774, 20: 2.8534, 21: 3.1412, 22: 3.4409,
   23: 3.7532, 24: 4.0729, 25: 4.4102 };
-function nozzleCoeff(systemId, n) {
+const NELSON_SIZE_K = { 9: 0.1379, 10: 0.1698, 11: 0.2046, 12: 0.2485, 13: 0.2911, 14: 0.3338, 15: 0.3901, 16: 0.4423, 17: 0.4994, 18: 0.5534, 19: 0.6233, 20: 0.6936, 21: 0.7521, 22: 0.8334, 23: 0.9048, 24: 0.9980, 25: 1.0768, 26: 1.1703, 27: 1.2546, 28: 1.3661, 29: 1.4607, 30: 1.5636, 31: 1.6558, 32: 1.7801, 33: 1.8977, 34: 2.0156, 35: 2.1246, 36: 2.2326, 37: 2.3846, 38: 2.5218, 39: 2.6625, 40: 2.7984, 41: 2.9641, 42: 3.1014, 43: 3.2503, 44: 3.3997, 45: 3.5624, 46: 3.7212, 47: 3.9102, 48: 4.0670, 49: 4.2088, 50: 4.3982 };
+const KOMET_SIZE_K = { 8: 0.0991, 9: 0.1399, 10: 0.1757, 11: 0.2102, 12: 0.2506, 13: 0.2927, 14: 0.3460, 15: 0.3923, 16: 0.4513, 17: 0.5082, 18: 0.5755, 19: 0.6437, 20: 0.7144, 21: 0.7871, 22: 0.8679, 23: 0.9486, 24: 1.0356, 25: 1.1114, 26: 1.2060, 27: 1.2932, 28: 1.4044, 29: 1.4962, 30: 1.6110, 31: 1.7133, 32: 1.8173, 33: 1.8764, 34: 2.0079, 35: 2.1426, 36: 2.2743, 37: 2.3987, 38: 2.5366, 39: 2.6737, 40: 2.8134, 41: 2.9532, 42: 3.0974, 43: 3.2735, 44: 3.4368, 45: 3.5624, 46: 3.7516, 47: 3.8917, 48: 4.0661, 49: 4.2377, 50: 4.4121, 51: 4.5610, 52: 4.7510 };
+const RAINTEK_RVN_SIZE_K = { 9: 0.1368, 10: 0.1704, 11: 0.2040, 12: 0.2479, 13: 0.2918, 14: 0.3331, 15: 0.3899, 16: 0.4415, 17: 0.4983, 18: 0.5525, 19: 0.6223, 20: 0.6946, 21: 0.7514, 22: 0.8340, 23: 0.9037, 24: 0.9966, 25: 1.0767, 26: 1.1696, 27: 1.2548, 28: 1.3659, 29: 1.4614, 30: 1.5647, 31: 1.6551, 32: 1.7790, 33: 1.8978, 34: 2.0165, 35: 2.1250, 36: 2.2334, 37: 2.3858, 38: 2.5226, 39: 2.6620, 40: 2.7989, 41: 2.9641, 42: 3.1010, 43: 3.2507, 44: 3.4005, 45: 3.5631, 46: 3.7206, 47: 3.9091, 48: 4.0666, 49: 4.2086, 50: 4.3971 };
+const FLOW_TABLES = {
+  senninger_up3: { id: 'senninger_up3', brand: 'Senninger', table: 'SENNPAQ II — UP3',
+    edition: 'جدول SENNPAQ II كما حدده محمد', range: [6, 25], coefficients: UP3_SIZE_K,
+    fallbackK: 0.0071, source: SYSTEMS.senninger_up3.source,
+    text: SYSTEMS.senninger_up3.kBasis + ' — تقريبي خارج #6–25' },
+  nelson_3tn_3nv: { id: 'nelson_3tn_3nv', brand: 'Nelson', table: '3TN/3NV Nozzle Chart',
+    edition: 'طبعة 6/23', range: [9, 50], coefficients: NELSON_SIZE_K,
+    fallbackK: 0.00174, source: SYSTEMS.nelson_3tn_3nv.source,
+    text: SYSTEMS.nelson_3tn_3nv.kBasis },
+  komet_rapid_fit: { id: 'komet_rapid_fit', brand: 'Komet', table: 'Rapid Fit Nozzles',
+    edition: 'صفحة المصنّع الحية بلا رقم طبعة؛ Rif. 597 يختلف في #8–#13',
+    range: [8, 52], coefficients: KOMET_SIZE_K, fallbackK: 0.00178,
+    disputed: [8, 13], source: SYSTEMS.komet_rapid_fit.source,
+    text: SYSTEMS.komet_rapid_fit.kBasis },
+  raintek_rvn: { id: 'raintek_rvn', brand: 'RainTek', table: 'RVN Nozzle Chart',
+    edition: 'كتالوج RainTek Pivot Sprinkler 2024، ص17',
+    range: [9, 50], coefficients: RAINTEK_RVN_SIZE_K, fallbackK: 0.00173,
+    source: 'https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf',
+    text: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #9–50 من عمود 15 psi في جدول RainTek RVN بكتالوج 2024 ص17، والأنصاف باستيفاء K/n² بين الجارين، وخارج #9–50 تقريبي بمعادلة فتحة عامة K=0.00173·n²؛ جدولها إعادة تسمية موثقة فلا يُستخدم معامل Nelson باسمها' },
+};
+/* العائلة تحدد جدولها: عائلات UP3 على جدول Senninger، و3TN/3NV على Nelson،
+   وRapid Fit على Komet، وRVN على جدول RainTek. أجهزة الطرف بالمليمتر
+   (KPW/Twin Max) لها جداول رسمية بالمليمتر لا تُحجَّم هنا كباقة، فتوسم تقريبية
+   ولا تأخذ معامل Rapid Fit. العائلات بلا جدول رسمي وجدته الدراسة تبقى
+   بالمعادلة الحالية موسومة تقريبية، ولا تستعير جدول شركة أخرى. */
+function flowBasisFor(systemId, familyId = null) {
+  const family = familyId ? FAMILIES_DATA.find(f => f.id === familyId) : null;
+  if (family && family.flowBasis) {
+    const fb = family.flowBasis;
+    if (fb.kind === 'table' && FLOW_TABLES[fb.tableId]) return FLOW_TABLES[fb.tableId];
+    return { id: null, brand: family.brand, table: fb.table || null,
+      edition: fb.edition || null, range: fb.range || null, coefficients: null,
+      fallbackK: SYSTEMS[systemId] ? 29.84 * 0.95 / (SYSTEMS[systemId].denominator ** 2) : null,
+      source: fb.source || family.source || null, approximate: true,
+      text: fb.text };
+  }
+  return FLOW_TABLES[systemId] || { id: null, brand: null, table: null, edition: null,
+    range: null, coefficients: null, fallbackK: SYSTEMS[systemId] ? 29.84 * 0.95 / (SYSTEMS[systemId].denominator ** 2) : null,
+    source: SYSTEMS[systemId] ? SYSTEMS[systemId].source : null, approximate: true,
+    text: 'لا جدول تصرف رسمي لهذا النظام في الموقع؛ المعادلة الحالية تقريبية موسومة' };
+}
+function nozzleCoeff(systemId, n, familyId = null) {
   if (!(n > 0)) return 0;
-  if (systemId === 'senninger_up3' && n >= 6 && n <= 25) {
-    if (Number.isInteger(n)) return UP3_SIZE_K[n];
+  const table = flowBasisFor(systemId, familyId);
+  if (table.coefficients && n >= table.range[0] && n <= table.range[1]) {
+    if (Number.isInteger(n)) return table.coefficients[n];
     const lo = Math.floor(n), hi = Math.ceil(n);
-    const cLo = UP3_SIZE_K[lo] / (lo * lo), cHi = UP3_SIZE_K[hi] / (hi * hi);
+    const cLo = table.coefficients[lo] / (lo * lo),
+      cHi = table.coefficients[hi] / (hi * hi);
     return (cLo + (cHi - cLo) * (n - lo)) * n * n;
   }
-  return SYSTEMS[systemId].k * n * n;
+  return table.fallbackK * n * n;
 }
-/* عكس q=K(n)·√P للمقاس المستمر: داخل #6–25 يُعكس K(n) نفسه (استيفاء K/n²
-   بين الصحيحين) بتنصيف على القطعة، وخارج المدى بالمعامل العام. */
-function continuousNozzleSize(systemId, q, pPsi) {
+function flowCoeffApproximate(systemId, n, familyId = null) {
+  const table = flowBasisFor(systemId, familyId);
+  return !table.coefficients || n < table.range[0] || n > table.range[1];
+}
+/* عكس q=K(n)·√P للمقاس المستمر بجدول العائلة نفسه داخل مداه،
+   وخارج المدى بالمعامل التقريبي الموسوم. */
+function continuousNozzleSize(systemId, q, pPsi, familyId = null) {
   const target = q / Math.sqrt(Math.max(pPsi, 0.01));
-  if (systemId === 'senninger_up3' && target >= UP3_SIZE_K[6] && target <= UP3_SIZE_K[25]) {
-    let lo = 6, hi = 25;
+  const table = flowBasisFor(systemId, familyId);
+  if (table.coefficients && target >= table.coefficients[table.range[0]] &&
+      target <= table.coefficients[table.range[1]]) {
+    let lo = table.range[0], hi = table.range[1];
     for (let it = 0; it < 80; it++) {
       const mid = (lo + hi) / 2;
-      if (nozzleCoeff(systemId, mid) < target) lo = mid; else hi = mid;
+      if (nozzleCoeff(systemId, mid, familyId) < target) lo = mid; else hi = mid;
     }
     return (lo + hi) / 2;
   }
-  return Math.sqrt(target / SYSTEMS[systemId].k);
+  return Math.sqrt(target / table.fallbackK);
 }
 function hwPsi(Qgpm, Lm, C, IDm) {
   if (Qgpm <= 0 || Lm <= 0) return 0;
@@ -456,7 +511,7 @@ function validateInputs(v) {
 function normalizeAllowHalfSizes(value) {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
-function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSizes = false, systemId = null) {
+function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSizes = false, systemId = null, familyId = null) {
   if (!(nCont > 0)) return minSize;
   const step = normalizeAllowHalfSizes(allowHalfSizes) ? 0.5 : 1;
   const clean = n => Math.round(n / step) * step;
@@ -467,7 +522,7 @@ function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSiz
     const hi = clean(Math.ceil(nCont / step) * step);
     /* حد 97% على التصرف الفعلي بمعامل المقاس نفسه، لا على مربع النسبة وحده */
     const flowRatio = systemId && SYSTEMS[systemId]
-      ? nozzleCoeff(systemId, lo) / nozzleCoeff(systemId, nCont) : (lo / nCont) ** 2;
+      ? nozzleCoeff(systemId, lo, familyId) / nozzleCoeff(systemId, nCont, familyId) : (lo / nCont) ** 2;
     n = lo >= step && flowRatio >= 0.97 ? lo : hi;
   }
   return Math.max(minSize, clean(n));
@@ -611,7 +666,7 @@ function design(input) {
     const mark = effectiveMarks[i] || null;
     const qSide = mark === 'dual' ? qReq[i] / 2 : qReq[i];
     const pSize = regSet != null ? regSet : pInlet; // ضغط التحجيم: الضبط الثابت أو ضغط الفوهة المتغير
-    const nCont = mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize);
+    const nCont = mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize, familyId);
     const reg = regSet != null && mark !== 'plug'
       ? checkRegulator({ setPsi: regSet, inletPsi: pInlet, q: qSide }) : null;
     return { i: i + 1, span: spanOf[i], spanOutlet: localOutlet[i], localOutlet: localOutlet[i],
@@ -634,7 +689,7 @@ function design(input) {
   let prevFull = null, prevQ = null;
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
-    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes, systemId);
+    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes, systemId, familyId);
     row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
     prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
@@ -650,7 +705,7 @@ function design(input) {
       rows.forEach(row => { if (row.nFull != null) c[row.nFull] = (c[row.nFull] || 0) + pieces(row); });
       return c;
     };
-    const flowAt = (row, n) => nozzleCoeff(systemId, n) * Math.sqrt(Math.max(row.pNoz, 0.01)) * pieces(row);
+    const flowAt = (row, n) => nozzleCoeff(systemId, n, familyId) * Math.sqrt(Math.max(row.pNoz, 0.01)) * pieces(row);
     const moveCost = row => Math.abs(flowAt(row, row.nFull + sizeStep) - row.qReq) -
       Math.abs(flowAt(row, row.nFull) - row.qReq);
     const canMoveUp = row => row.nFull != null &&
@@ -707,8 +762,9 @@ function design(input) {
   }
   const capAdjustedRows = rows.filter(row => row.capAdjusted);
   // أمامي بالمقاسات الكاملة عند ضغط القاعدة
-  const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, regulatorSetPsi: regSet });
-  rows.forEach((row, i) => { row.nozzleK = row.nFull == null ? null : nozzleCoeff(systemId, row.nFull); row.qActual = fwd.q[i];
+  const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId, regulatorSetPsi: regSet });
+  rows.forEach((row, i) => { row.nozzleK = row.nFull == null ? null : nozzleCoeff(systemId, row.nFull, familyId);
+    row.flowCoeffApproximate = row.nFull == null ? false : flowCoeffApproximate(systemId, row.nFull, familyId); row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
     row.pNozActual = fwd.pNoz[i]; row.pRegInletActual = regSet != null ? fwd.pInlet[i] : null;
     row.pPipeActual = fwd.pInlet[i] - dropM * PSI_PER_M; });
@@ -745,6 +801,20 @@ function design(input) {
 
   const counts = {};
   rows.forEach(row => { if (row.nFull != null) counts[row.nFull] = (counts[row.nFull] || 0) + (row.mark === 'dual' ? 2 : 1); });
+  const flowBasis = flowBasisFor(systemId, familyId);
+  const approxRows = rows.filter(x => x.nFull != null && x.flowCoeffApproximate);
+  if (approxRows.length) warnings.push({ code: 'FLOW_COEFF_APPROXIMATE',
+    text: approxRows.length + ' مخرجًا بمعامل تصرف تقريبي موسوم: ' +
+      (flowBasis.coefficients ? 'مقاسات خارج مدى جدول ' + flowBasis.brand + ' ' + flowBasis.table +
+        ' #' + flowBasis.range.join('–#') + ' (' + flowBasis.edition + ')'
+        : flowBasis.text) + '؛ لا يُستخدم معامل شركة أخرى بدلًا منه.' });
+  if (flowBasis.disputed) {
+    const disputedRows = rows.filter(x => x.nFull != null &&
+      x.nFull >= flowBasis.disputed[0] && x.nFull <= flowBasis.disputed[1]);
+    if (disputedRows.length) warnings.push({ code: 'FLOW_TABLE_SOURCE_CONFLICT',
+      text: disputedRows.length + ' مخرجًا بمقاسات #' + flowBasis.disputed.join('–#') +
+        ' المتعارضة بين جدول Komet الحي وRif. 597؛ المعامل هنا من الجدول الحي المختار وموسوم بالتعارض.' });
+  }
   const maxSpacing = geo.maxSprinklerSpacingM;
   if (maxSpacing != null && maxSpacing > 3.048) warnings.push({ code: 'SPACING_OVER_3M',
     text: 'أقصى تباعد رشاشات فعلي ' + maxSpacing.toFixed(2) + ' م فوق حد المصنع 3.0 م، فراجع نمط السدادات وعدد المواضع.' });
@@ -833,7 +903,9 @@ function design(input) {
     L, fric, Pp, basePInput: baseP, pressureBasis: baseP != null ? 'base' : 'end',
     endPInput: endP, endBasis, endPipeDesign: endPipe,
     endNozzleDesign: endPipe + dropM * PSI_PER_M,
-    rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
+    rows, counts, warnings, family, flowBasis,
+    system: { ...sys, kBasis: flowBasis.text, source: flowBasis.source || sys.source },
+    regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
@@ -851,7 +923,7 @@ function design(input) {
       lastOutletQChangePct: qBase[N - 1] ? (qReq[N - 1] / qBase[N - 1] - 1) * 100 : 0 } };
 }
 
-function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, regulatorSetPsi = null }) {
+function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId = null, regulatorSetPsi = null }) {
   const { r } = positions(spans), N = r.length, IDm = IDmm / 1000; // مواضع أنبوب؛ السدادات تصرفها صفر من rows
   const regSet = regulatorSetPsi != null && regulatorSetPsi > 0 ? regulatorSetPsi : null;
   /* pInlet: ضغط عند مدخل المنظم/الفوهة (أنبوب + رأس دروب).
@@ -863,7 +935,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, regulato
     : pInlet[i] >= regSet + 5 ? regSet : Math.max(0.01, pInlet[i] - 5);
   const flow = i => {
     const row = rows[i]; if (row.mark === 'plug' || row.nFull == null) return 0;
-    const coeff = systemId && SYSTEMS[systemId] ? nozzleCoeff(systemId, row.nFull)
+    const coeff = systemId && SYSTEMS[systemId] ? nozzleCoeff(systemId, row.nFull, familyId)
       : k * row.nFull * row.nFull;
     const one = coeff * Math.sqrt(Math.max(pSprinkler(i), 0.01));
     return row.mark === 'dual' ? 2 * one : one;
@@ -2652,7 +2724,7 @@ if (typeof document !== 'undefined') {
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
         ${r.regulator ? `<p class="note">وضع منظم ${press(r.regulator.setPsi)} مفعّل: التحجيم عند ضغط الضبط الثابت، وحارس دخول كل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b> — ${esc(r.regulator.marginLabel)}. هامش الأنبوب وحده للمقارنة فقط ولا يحكم الحارس.${r.regulator.ok ? ' كل المخارج سليمة.' : ' ' + r.regulator.starvedCount + ' مخرجًا جائعًا تصرفه تقدير عند الضغط المتاح.'}</p>` : ''}
-        ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${f.source}" target="_blank" rel="noopener">مصدر المصنّع</a> — ${esc(r.system.kBasis)}.</p>` : ''}
+        ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${r.flowBasis.source || f.source}" target="_blank" rel="noopener">جدول تصرف ${esc(r.flowBasis.brand || f.brand)}${r.flowBasis.edition ? ' — ' + esc(r.flowBasis.edition) : ''}</a> — ${esc(r.system.kBasis)}.</p>` : ''}
         ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
 
       if (window.SaylShare) SaylShare.setResults(() => [
@@ -3188,7 +3260,7 @@ if (typeof document !== 'undefined') {
     });
   });
 }
-if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, nozzleCoeff, continuousNozzleSize, UP3_SIZE_K, checkRegulator, verifyInstallation,
+if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,

@@ -9,6 +9,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Super Spray UP3",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    40
@@ -52,6 +53,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Single UP3",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -72,6 +74,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Double 66-groove",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -92,6 +95,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Triple 99-groove",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -112,6 +116,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 UP3",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -129,6 +134,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 Part-Circle",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -149,6 +155,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Part-Circle",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -169,6 +176,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "R3000 Rotator",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    10,
    50
@@ -186,6 +194,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "D3000/D3030 Sprayhead",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    40
@@ -203,6 +212,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "S3000 Spinner",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    10,
    20
@@ -220,6 +230,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "A3000 Accelerator",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -240,6 +251,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "O3000 Orbitor",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -257,6 +269,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "Orbitor FX (3030 only)",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    10
@@ -274,6 +287,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "N3000 Nutator (legacy)",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -291,6 +305,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "PC-Rotator 3030",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": null,
   "nozzle": null,
   "spacingMaxM": 3.4,
@@ -305,6 +320,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "PC-Spinner 3030",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    10,
    20
@@ -325,6 +341,7 @@ const FAMILIES = [
   "brand": "Nelson",
   "name": "PC-Sprayhead 3030",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "nelson_3tn_3nv", "table": "3TN/3NV Nozzle Chart", "edition": "طبعة 6/23", "source": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf", "range": [9, 50], "text": "جدول Nelson 3TN/3NV نفسه؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -345,6 +362,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "KPT",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "table", "tableId": "komet_rapid_fit", "table": "Rapid Fit Nozzles", "edition": "صفحة المصنّع الحية بلا رقم طبعة؛ Rif. 597 يختلف في #8–#13", "source": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles", "range": [8, 52], "text": "جدول Komet Rapid Fit نفسه؛ #8–#13 متعارضة مع Rif. 597 وخارج #8–52 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -380,8 +398,8 @@ const FAMILIES = [
    }
   ],
   "docNotes": [
-   "k=0.00178 مطابق للجدولين بانحراف متوسط ~2.2%، و#24 محسوم (3.24 مقابل 3.23/3.27)",
-   "النشران يختلفان في #8–#13 فقط (عند 10 psi مقاس #8: 0.37 مقابل 0.31 GPM)؛ حارس المقاسات 10–52 يستبعد النطاق المتنازع حتى قياس بنك",
+   "معامل كل مقاس K(n) من جدول Komet Rapid Fit الرسمي الحي؛ #24 عند 15 psi = 4.01 GPM",
+   "النشران يختلفان في #8–#13 فقط (عند 10 psi مقاس #8: 0.37 مقابل 0.31 GPM)؛ المعامل من الجدول الحي ومقاسات #8–#13 موسومة متعارضة المصدر، وحارس العائلة 10–52",
    "قطر الابتلال لمقاسات #10، #16، #23، #29، #34، #40، #45، #52 موسوم «نموذج الشركة المصنعة»"
   ]
  },
@@ -390,6 +408,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "KPT Peak (up-top)",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "table", "tableId": "komet_rapid_fit", "table": "Rapid Fit Nozzles", "edition": "صفحة المصنّع الحية بلا رقم طبعة؛ Rif. 597 يختلف في #8–#13", "source": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles", "range": [8, 52], "text": "جدول Komet Rapid Fit نفسه؛ #8–#13 متعارضة مع Rif. 597 وخارج #8–52 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -410,6 +429,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "KPS 360 (Precision Spray)",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "table", "tableId": "komet_rapid_fit", "table": "Rapid Fit Nozzles", "edition": "صفحة المصنّع الحية بلا رقم طبعة؛ Rif. 597 يختلف في #8–#13", "source": "https://www.kometirrigation.com/en/products/rapid-fit-nozzles", "range": [8, 52], "text": "جدول Komet Rapid Fit نفسه؛ #8–#13 متعارضة مع Rif. 597 وخارج #8–52 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -439,7 +459,7 @@ const FAMILIES = [
    }
   ],
   "docNotes": [
-   "تصرف KPS لكل مقاس هو جدول Rapid Fit نفسه (منصوص في صفحة المنتج وRif. 597 ص2)؛ جدول واحد يخدم KPT وKPS وKPT Peak، وحارس المقاسات 10–52 يستبعد #8–#13 المتنازع كما في KPT",
+   "تصرف KPS لكل مقاس هو جدول Rapid Fit نفسه (منصوص في صفحة المنتج وRif. 597 ص2)؛ جدول واحد يخدم KPT وKPS وKPT Peak، ومقاسات #8–#13 موسومة متعارضة المصدر كما في KPT",
    "KPS 360 مقيّم حتى 2.1 بار لكن جداول قطر الرمية/ارتفاع الساق (D/S) تقف عند 1.38 بار؛ تصاميم KPS هنا مقفولة عند 1.38 بار (20 psi) حيث تنتهي الجداول المنشورة، وما فوقها لا يُستقرأ إلا بنموذج حاسبة Komet الرسمية موسومًا «نموذج الشركة»",
    "جداول LESA في Rif. 512 وLEPA في Rif. 510 (لا روابط منفصلة موثقة هنا؛ موديلاتهما في قسم KPS من Rif. 597)"
   ]
@@ -449,6 +469,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "KPW (Precision Wave) — نهاية نظام",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "official_mm", "table": "KPW — Rif. 597", "edition": "Rif. 597", "source": "https://a.storyblok.com/f/290953902895530/c392a7c986/catalog-komet-pivot-products-en_es-a4-rif-597.pdf", "range": null, "text": "جدول KPW الرسمي بالمليمتر 10–18 مم في Rif. 597 لا يُحجَّم هنا كباقة مخارج؛ أي تحجيم باقة بهذه العائلة تقريبي موسوم ولا يأخذ معامل Rapid Fit"},
   "psi": [
    14.5,
    58
@@ -479,6 +500,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "Twin Max — مدفع نهاية نظام",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "official_mm", "table": "Twin Max — Rif. 622/623", "edition": "Rif. 622/623، ED. Z25/09", "source": "https://a.storyblok.com/f/290953902895530/2537c41209/brochure-komet-twin-max-a4-rif-622.pdf", "range": null, "text": "جدول Twin Max الرسمي بالمليمتر 10–24 مم في Rif. 622/623 لا يُحجَّم هنا كباقة مخارج؛ أي تحجيم باقة بهذه العائلة تقريبي موسوم ولا يأخذ معامل Rapid Fit"},
   "psi": [
    29,
    94
@@ -517,6 +539,7 @@ const FAMILIES = [
   "brand": "Komet",
   "name": "KPT PC180",
   "system": "komet_rapid_fit",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    6,
    20
@@ -534,6 +557,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "RVN Nozzle",
   "system": "nelson_3tn_3nv",
+  "flowBasis": {"kind": "table", "tableId": "raintek_rvn", "table": "RVN Nozzle Chart", "edition": "كتالوج RainTek 2024، ص17", "source": "https://www.raintekglobal.com/uploads/202501/PIVOT-SPRINKLER-CATALOG_1735887041_WNo.pdf", "range": [9, 50], "text": "جدول RainTek RVN نفسه (كتالوج 2024 ص17)؛ خارج #9–50 تقريبي موسوم"},
   "psi": [
    6,
    50
@@ -559,12 +583,12 @@ const FAMILIES = [
     "label": "جدول Nelson 3TN/3NV الرسمي",
     "url": "https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf",
     "edition": "طبعة 6/23",
-    "covers": "أساس موديل RVN هنا: k=0.00174 من جدول Nelson، وNelson 3TN/3NV موثقة ضد جدولها الرسمي بانحراف متوسط 0.3%"
+    "covers": "مرجع المقارنة فقط: Nelson 3TN/3NV طبعة 6/23؛ لا يُستخدم معامل Nelson في حساب RVN"
    }
   ],
   "docNotes": [
-   "RVN تُنمذج من جدول Nelson k=0.00174 بوسم «إعادة تسمية»؛ جدولها في كتالوج RainTek 2024 ص17 نسخة Nelson 3TN قيمة بقيمة عند 15 psi، فلا تُحسب مصدرًا مستقلًا ثانيًا ولا تُصمَّم من نسختها",
-   "Nelson 3TN/3NV نفسها موثقة ضد جدولها الرسمي طبعة 6/23 بانحراف متوسط 0.3%، فالموديل سليم بلا إجراء"
+   "RVN بمعامل كل مقاس من عمود 15 psi في جدول RainTek نفسه بكتالوج 2024 ص17؛ الجدول نسخة Nelson 3TN قيمة بقيمة عند 15 psi بوسم «إعادة تسمية»، فلا يُستخدم معامل Nelson باسم RainTek ولا تُحسب مصدرًا مستقلًا ثانيًا",
+   "Nelson 3TN/3NV نفسها بمعامل كل مقاس من جدولها الرسمي طبعة 6/23"
   ]
  },
  {
@@ -572,6 +596,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "D3000 (RTSP-NE-DB/DG/DBG3000)",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    6,
    40
@@ -592,6 +617,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "I-Wob RTSP-SE-IWOB",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    6,
    15
@@ -612,6 +638,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "LDN single/double/triple RTSP-SE-LDNS/LDND/LDNT",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
   "spacingMaxM": null,
@@ -626,6 +653,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "Super Spray RTSP-SE-SS",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
   "spacingMaxM": null,
@@ -640,6 +668,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "R3000 RTSP-R3BR/WT/OR/GN",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": [
    14,
@@ -657,6 +686,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "Xcel Wobbler",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    10,
    25
@@ -677,6 +707,7 @@ const FAMILIES = [
   "brand": "RainTek",
   "name": "RT7025RD-1",
   "system": "raintek_3tn_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
   "spacingMaxM": null,
@@ -691,6 +722,7 @@ const FAMILIES = [
   "brand": "Alwasail",
   "name": "Super Spray WS-2000",
   "system": "alwasail_nozzle",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": [
    4,
@@ -708,6 +740,7 @@ const FAMILIES = [
   "brand": "Alwasail",
   "name": "Center Pivot Spray WS-CPS-05",
   "system": "alwasail_nozzle",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": [
    5,
@@ -728,6 +761,7 @@ const FAMILIES = [
   "brand": "Alwasail",
   "name": "WS-PDI — مانيفولد تنقيط",
   "system": "alwasail_nozzle",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
   "spacingMaxM": null,
@@ -746,6 +780,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xcel-Wobbler TOP UP3 (2024)",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    10
@@ -766,6 +801,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xcel-Wobbler pivot pre-UP3 (2007)",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    10,
    10
@@ -786,6 +822,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xi-Wob UP3",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -806,6 +843,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Mini Pad UP3",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -826,6 +864,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Bubbler Pad UP3 (LEPA)",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -846,6 +885,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Dynamic Drive (5 models)",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    50
@@ -866,6 +906,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Wide Spray Bubbler/Bubble UP3 (LEPA, plate variant)",
   "system": "senninger_up3",
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    10
