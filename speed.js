@@ -9,8 +9,16 @@ if (typeof M3_TO_GALLONS === 'undefined' && typeof require !== 'undefined') {
   const u = require('./units.js');
   global.GALLON_LITERS = u.GALLON_LITERS; global.GPM_TO_M3H = u.GPM_TO_M3H;
   global.M3_TO_GALLONS = u.M3_TO_GALLONS;
+  global.normalizeDigits = u.normalizeDigits;
+  global.normalizeNumberText = u.normalizeNumberText;
+  global.parseNumberInput = u.parseNumberInput;
+  global.numericValue = u.numericValue;
+  global.NUMBER_UNREADABLE = u.NUMBER_UNREADABLE;
 }
-function flowToM3h(value, unit) {
+function flowToM3h(rawValue, unit) {
+  const parsed = parseNumberInput(rawValue, { required: true, label: 'تصرف البير', min: 0, exclusiveMin: true });
+  if (parsed.error) throw new Error(parsed.message);
+  const value = parsed.value;
   if (unit === 'm3h') return value;
   if (unit === 'gpm') return value * GPM_TO_M3H;
   throw new Error('وحدة التصرف م³/ساعة أو GPM');
@@ -24,7 +32,7 @@ function m3ToGallons(m3) { return m3 * M3_TO_GALLONS; }
 function gallonsToM3(gal) { return gal / M3_TO_GALLONS; }
 function parseStartTime(v) {
   if (v == null || v === '') return null;
-  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v).trim());
+  const m = /^(\d{1,2}):(\d{2})$/.exec(normalizeDigits(v).trim());
   if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('ساعة البدء بصيغة ساعة:دقيقة (مثال 6:00 ص)');
   return +m[1] * 60 + +m[2];
 }
@@ -46,7 +54,20 @@ function clockText(totalMinutes) {
   const mins = Math.round(totalMinutes - day * 1440);
   return { clock: formatClock12(mins), dayOffset: day + Math.floor(mins / 1440) };
 }
-function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, flow = null, flowUnit = 'm3h', startTime = null, areaHa = null }) {
+function speedTable({ knownPct: rawKnownPct, knownHours: rawKnownHours,
+  customPct: rawCustomPct = null, flowM3h: rawFlowM3h = null, flow = null,
+  flowUnit = 'm3h', startTime = null, areaHa: rawAreaHa = null }) {
+  const parseSpeedArg = (v, label, opts = {}) => {
+    if ((v == null || v === '') && !opts.required) return null;
+    const parsed = parseNumberInput(v, { ...opts, label });
+    if (parsed.error) throw new Error(parsed.message);
+    return parsed.value;
+  };
+  const knownPct = parseSpeedArg(rawKnownPct, 'النسبة المعروفة', { required: true });
+  const knownHours = parseSpeedArg(rawKnownHours, 'زمن اللفة المعروف', { required: true });
+  const customPct = parseSpeedArg(rawCustomPct, 'نسبة السرعة اللي شغال عليها');
+  let flowM3h = parseSpeedArg(rawFlowM3h, 'تصرف البير');
+  const areaHa = parseSpeedArg(rawAreaHa, 'مساحة الجهاز');
   if (flow != null) flowM3h = flowToM3h(flow, flowUnit);
   if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
   if (!(knownHours > 0)) throw new Error('زمن الدورة المعروف أكبر من صفر');
@@ -90,11 +111,11 @@ const SPEED_DEVICES_KEY = 'sayl-speed-devices-v1';
 function sanitizeSpeedDevice(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   const name = typeof d.name === 'string' ? d.name.trim().slice(0, 80) : '';
-  const numOrNull = v => (v == null || v === '' ? null : +v);
-  const knownPct = +d.knownPct, knownHours = +d.knownHours;
+  const numOrNull = v => numericValue(v);
+  const knownPct = numericValue(d.knownPct), knownHours = numericValue(d.knownHours);
   const customPct = numOrNull(d.customPct), flow = numOrNull(d.flow), areaHa = numOrNull(d.areaHa);
   const flowUnit = d.flowUnit === 'gpm' ? 'gpm' : d.flowUnit === 'm3h' ? 'm3h' : null;
-  const startTime = d.startTime == null || d.startTime === '' ? null : String(d.startTime);
+  const startTime = d.startTime == null || d.startTime === '' ? null : normalizeDigits(d.startTime).trim();
   if (!name || !(knownPct > 0 && knownPct <= 100) || !(knownHours > 0)) return null;
   if (customPct != null && !(customPct > 0 && customPct <= 100)) return null;
   if (flow != null && !(flow > 0 && flowUnit)) return null;
@@ -102,7 +123,7 @@ function sanitizeSpeedDevice(d) {
   try { parseStartTime(startTime); } catch (e) { return null; }
   return { id: typeof d.id === 'string' && d.id ? d.id.slice(0, 64) : name,
     name, knownPct, knownHours, customPct, flow, flowUnit: flowUnit || 'm3h',
-    areaHa, startTime, updatedAt: +d.updatedAt || 0 };
+    areaHa, startTime, updatedAt: numericValue(d.updatedAt) || 0 };
 }
 function sanitizeSpeedDevices(list) {
   if (!Array.isArray(list)) return [];
@@ -129,6 +150,8 @@ if (typeof document !== 'undefined') {
     if (e) { e.textContent = msg || ''; e.hidden = !msg; }
     if (el) el.classList.toggle('bad', !!msg);
   }
+  const readSpeedField = (id, label, opts = {}) =>
+    parseNumberInput($(id).value, { ...opts, label });
   let flowUnit = 'm3h';
   /* القيمة الأصلية كما أدخلها المستخدم ووحدتها. التبديل يعرض تحويلًا
      مقرّبًا لأربع خانات، فالتحويل منه عند العودة يراكم انحراف تدوير
@@ -139,8 +162,9 @@ if (typeof document !== 'undefined') {
   function captureFlowOriginal() {
     const el = $('speedFlow');
     if (!el || el.value.trim() === '') { flowOriginal = null; return; }
-    const v = +el.value;
-    flowOriginal = isFinite(v) ? { value: v, unit: flowUnit, text: el.value.trim() } : null;
+    const parsed = parseNumberInput(el.value, { label: 'تصرف البير', min: 0, exclusiveMin: true });
+    flowOriginal = parsed.error ? null
+      : { value: parsed.value, unit: flowUnit, text: parsed.normalized };
   }
   function flowDisplayValue(unit) {
     if (!flowOriginal) return null;
@@ -238,14 +262,20 @@ if (typeof document !== 'undefined') {
     const nameEl = $('speedDeviceName');
     const name = nameEl ? nameEl.value.trim() : '';
     if (!name) { fieldError('speedDeviceName', 'اكتب اسم الجهاز الأول.'); if (nameEl) nameEl.focus(); return; }
-    const cv = $('speedCustomPct').value.trim(), fv = $('speedFlow').value.trim(),
-      av = $('speedAreaHa') ? $('speedAreaHa').value.trim() : '';
+    const parsedSave = [
+      readSpeedField('speedKnownPct', 'النسبة المعروفة', { required: true, min: 1, max: 100 }),
+      readSpeedField('speedKnownHours', 'زمن اللفة المعروف', { required: true, min: 0, exclusiveMin: true }),
+      $('speedCustomPct').value.trim() === '' ? null : readSpeedField('speedCustomPct', 'نسبة السرعة اللي شغال عليها', { min: 1, max: 100 }),
+      $('speedFlow').value.trim() === '' ? null : readSpeedField('speedFlow', 'تصرف البير', { min: 0, exclusiveMin: true }),
+      !$('speedAreaHa') || $('speedAreaHa').value.trim() === '' ? null : readSpeedField('speedAreaHa', 'مساحة الجهاز', { min: 0, exclusiveMin: true })];
+    const saveError = parsedSave.find(x => x && x.error);
+    if (saveError) { deviceStatus('مش هيتحفظ: ' + saveError.message); renderSpeed(); return; }
     const candidate = { id: 'dev-' + Date.now().toString(36), name,
-      knownPct: +$('speedKnownPct').value, knownHours: +$('speedKnownHours').value,
-      customPct: cv === '' ? null : +cv,
-      flow: flowOriginal ? flowOriginal.value : fv === '' ? null : +fv,
+      knownPct: parsedSave[0].value, knownHours: parsedSave[1].value,
+      customPct: parsedSave[2] ? parsedSave[2].value : null,
+      flow: flowOriginal ? flowOriginal.value : parsedSave[3] ? parsedSave[3].value : null,
       flowUnit: flowOriginal ? flowOriginal.unit : flowUnit,
-      areaHa: av === '' ? null : +av,
+      areaHa: parsedSave[4] ? parsedSave[4].value : null,
       startTime: $('speedStart') && $('speedStart').value ? $('speedStart').value : null,
       updatedAt: Date.now() };
     let result;
@@ -280,22 +310,34 @@ if (typeof document !== 'undefined') {
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
-    const kp = +$('speedKnownPct').value, kh = +$('speedKnownHours').value;
-    const cv = $('speedCustomPct').value.trim(), cp = cv === '' ? null : +cv;
-    const fv = $('speedFlow').value.trim(), entered = fv === '' ? null : +fv;
+    const kpParsed = readSpeedField('speedKnownPct', 'النسبة المعروفة', { required: true, min: 1, max: 100 });
+    const khParsed = readSpeedField('speedKnownHours', 'زمن اللفة المعروف', { required: true, min: 0, exclusiveMin: true });
+    const cpParsed = $('speedCustomPct').value.trim() === '' ? null
+      : readSpeedField('speedCustomPct', 'نسبة السرعة اللي شغال عليها', { min: 1, max: 100 });
+    const flowParsed = $('speedFlow').value.trim() === '' ? null
+      : readSpeedField('speedFlow', 'تصرف البير', { min: 0, exclusiveMin: true });
+    const areaParsed = !$('speedAreaHa') || $('speedAreaHa').value.trim() === '' ? null
+      : readSpeedField('speedAreaHa', 'مساحة الجهاز', { min: 0, exclusiveMin: true });
+    const kp = kpParsed.error ? null : kpParsed.value;
+    const kh = khParsed.error ? null : khParsed.value;
+    const cp = cpParsed && !cpParsed.error ? cpParsed.value : null;
+    const entered = flowParsed && !flowParsed.error ? flowParsed.value : null;
     /* الحساب من القيمة الأصلية بدقتها الكاملة، لا من المعروض المقرّب بعد تبديل */
     const flowM3h = flowOriginal ? flowToM3h(flowOriginal.value, flowOriginal.unit)
       : entered == null ? null : flowToM3h(entered, flowUnit);
     const flow = flowM3h == null ? null : m3hToFlow(flowM3h, flowUnit);
-    const start = $('speedStart').value.trim() || null;
-    const av = $('speedAreaHa') ? $('speedAreaHa').value.trim() : '', areaHa = av === '' ? null : +av;
-    fieldError('speedKnownPct', kp > 0 && kp <= 100 ? '' : 'النسبة بين 1 و100%.');
-    fieldError('speedKnownHours', kh > 0 ? '' : 'زمن الدورة أكبر من صفر.');
-    fieldError('speedCustomPct', cp == null || (cp > 0 && cp <= 100) ? '' : 'النسبة بين 1 و100%.');
-    fieldError('speedFlow', flow == null || flow > 0 ? '' : 'تصرف البير أكبر من صفر.');
+    const start = normalizeDigits($('speedStart').value).trim() || null;
+    const areaHa = areaParsed && !areaParsed.error ? areaParsed.value : null;
+    fieldError('speedKnownPct', kpParsed.error ? kpParsed.message : '');
+    fieldError('speedKnownHours', khParsed.error ? khParsed.message : '');
+    fieldError('speedCustomPct', cpParsed && cpParsed.error ? cpParsed.message : '');
+    fieldError('speedFlow', flowParsed && flowParsed.error ? flowParsed.message : '');
     fieldError('speedStart', '');
-    fieldError('speedAreaHa', areaHa == null || areaHa > 0 ? '' : 'مساحة الجهاز أكبر من صفر.');
+    fieldError('speedAreaHa', areaParsed && areaParsed.error ? areaParsed.message : '');
+    const firstSpeedError = [kpParsed, khParsed, cpParsed, flowParsed, areaParsed]
+      .find(x => x && x.error);
     try {
+      if (firstSpeedError) throw new Error(firstSpeedError.message);
       const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flowM3h, flowUnit, startTime: start, areaHa });
       if ($('speedStartDisplay')) $('speedStartDisplay').textContent = st.startClock ? 'المعروض: ' + st.startClock : '';
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';

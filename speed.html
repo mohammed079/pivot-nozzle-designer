@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261230-arabic-numbers1">
 </head>
 <body>
 <header class="hero"><div class="hero-inner">
@@ -49,12 +49,12 @@
     <p class="note speed-device-status" id="speedDeviceStatus" aria-live="polite"></p>
   </div>
   <div class="grid">
-    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
-    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
-    <div class="field"><label for="speedCustomPct">نسبة السرعة اللي شغال عليها (%)</label><input id="speedCustomPct" type="number" value="65" placeholder="مثال: 65" min="1" max="100" step="any"><small>نتايجها في الكارت البارز تحت على طول، من غير ما تدور في الجدول.</small><p class="err" id="err-speedCustomPct" hidden></p></div>
-    <div class="field"><label for="speedFlow" id="speedFlowLabel">تصرف البير (م³/ساعة، اختياري)</label><div class="seg" role="group" aria-label="وحدة تصرف البير"><button type="button" id="speedFlowUnitM3h" class="seg-btn on" aria-pressed="true">م³/ساعة</button><button type="button" id="speedFlowUnitGpm" class="seg-btn" aria-pressed="false">GPM</button></div><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
+    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
+    <div class="field"><label for="speedCustomPct">نسبة السرعة اللي شغال عليها (%)</label><input id="speedCustomPct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="65" placeholder="مثال: 65" min="1" max="100" step="any"><small>نتايجها في الكارت البارز تحت على طول، من غير ما تدور في الجدول.</small><p class="err" id="err-speedCustomPct" hidden></p></div>
+    <div class="field"><label for="speedFlow" id="speedFlowLabel">تصرف البير (م³/ساعة، اختياري)</label><div class="seg" role="group" aria-label="وحدة تصرف البير"><button type="button" id="speedFlowUnitM3h" class="seg-btn on" aria-pressed="true">م³/ساعة</button><button type="button" id="speedFlowUnitGpm" class="seg-btn" aria-pressed="false">GPM</button></div><input id="speedFlow" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
     <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time" lang="ar-EG"><small id="speedStartDisplay" aria-live="polite"></small><p class="err" id="err-speedStart" hidden></p></div>
-    <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="number" placeholder="مثال: 30" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
+    <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال: 30" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
   </div>
   <div id="speedOperatingCard" aria-live="polite"></div>
   <button type="button" id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">إظهار المزيد</button>
@@ -73,7 +73,7 @@
 </footer>
 <nav class="bottomnav" aria-label="تنقل سريع"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html" aria-current="page">السرعة</a><a href="area.html">المساحات</a></nav>
 <script src="share.js"></script>
-<script src="units.js"></script>
-<script src="speed.js?v=20261230-clock12"></script>
+<script src="units.js?v=20261230-arabic-numbers1"></script>
+<script src="speed.js?v=20261230-arabic-numbers1"></script>
 </body>
 </html>

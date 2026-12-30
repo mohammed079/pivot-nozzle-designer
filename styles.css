@@ -99,7 +99,7 @@ ul.warn li{border-inline-start:8px solid var(--warn);background:#FFFDF6;padding:
 .counts{font-size:1.15rem;font-weight:700}
 .num,bdi{direction:ltr;unicode-bidi:isolate}
 td,.card b,.counts{unicode-bidi:isolate}
-input[type=number]{direction:ltr}
+input[data-number]{direction:ltr;text-align:left}
 .drawing text{unicode-bidi:isolate}
 .drawing{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
 .drawing svg{min-width:640px;width:100%;height:auto;display:block}

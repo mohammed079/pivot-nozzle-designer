@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=20261230-arabic-numbers1">
 </head>
 <body class="sheet-page not-calculated">
 <header class="hero"><div class="hero-inner">
@@ -72,11 +72,11 @@
 
   <h2><span class="step">1</span> مدخلات النظام</h2>
   <div class="grid">
-    <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="number" value="227.1247" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
-    <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="number" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
-    <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="number" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
-    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="number" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
-    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="number" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
+    <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="227.1247" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
+    <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
+    <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
+    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
+    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
     <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
       <select id="endBasis">
         <option value="pipe" selected>أنبوب عند آخر مخرج</option>
@@ -118,14 +118,14 @@
     </div>
   </details>
   <div class="field">
-    <label for="marks">علامات مخارج خاصة (اختياري)</label>
-    <input id="marks" type="text" dir="ltr" placeholder="25:pc, 75:plug, 150:dual">
-    <small>جزئي الدائرة pc، وسدادة plug، ومزدوج dual برقم المخرج.</small>
+    <label for="marks">علامات مخارج خاصة للجهاز كله (اختياري)</label>
+    <input id="marks" type="text" dir="ltr" placeholder="25:pc, 70-75:plug, 150:dual">
+    <small>برقم مخرج الجهاز كله، مفرد أو مدى: جزئي الدائرة pc، وسدادة plug، ومزدوج dual. علامات كل بحر بأرقامه الداخلية في مربع البحر نفسه.</small>
     <p class="err" id="err-marks" hidden></p>
   </div>
   <div class="grid">
-    <div class="field"><label for="sectorAngle">زاوية دوران الجهاز (°)</label><input id="sectorAngle" type="number" value="360" min="1" max="360" step="any"><small>360 دائرة كاملة؛ أقل منها قطاع جزئي يدخل في المساحة والعمق.</small><p class="err" id="err-sectorAngle" hidden></p></div>
-    <div class="field"><label for="pcAngle">زاوية جزئي الدائرة pc (°)</label><input id="pcAngle" type="number" value="180" min="1" max="360" step="any"><small>تصرف مخرج pc المطلوب بنسبة زاويته من الدائرة الكاملة.</small><p class="err" id="err-pcAngle" hidden></p></div>
+    <div class="field"><label for="sectorAngle">زاوية دوران الجهاز (°)</label><input id="sectorAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="360" min="1" max="360" step="any"><small>360 دائرة كاملة؛ أقل منها قطاع جزئي يدخل في المساحة والعمق.</small><p class="err" id="err-sectorAngle" hidden></p></div>
+    <div class="field"><label for="pcAngle">زاوية جزئي الدائرة pc (°)</label><input id="pcAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="180" min="1" max="360" step="any"><small>تصرف مخرج pc المطلوب بنسبة زاويته من الدائرة الكاملة.</small><p class="err" id="err-pcAngle" hidden></p></div>
   </div>
 
   <h2><span class="step">3</span> الرشاش والمنظم</h2>
@@ -140,15 +140,15 @@
       <small>تغيير النوع يبدّل نظام المقاس معه ويعيد الحساب فورًا؛ أصغر مقاس يحوّل بما يكافئ قطر فتحته.</small></div>
     <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
       <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
-    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="number" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
-    <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="number" value="0" min="0" max="30" step="1">
+    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
+    <div class="field"><label for="shape">تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0" min="0" max="30" step="1">
       <small>نقص في البحور الأولى وزيادة في الأخيرة والمجموع ثابت.</small><p class="err" id="err-shape" hidden></p></div>
-    <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="number" placeholder="مثال 0.41" min="0" step="any">
+    <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 0.41" min="0" step="any">
       <small>إدخاله يفعّل وضع المنظم لكل رشاش: تحجيم عند ضغط الضبط الثابت وفحص دخول كل مخرج.</small>
       <p class="err" id="err-regSet" hidden></p></div>
-    <div class="field"><label for="pipeH">ارتفاع الأنبوب عن الأرض (م، اختياري)</label><input id="pipeH" type="number" placeholder="مثال 3.6" min="0" step="0.1">
-      <small>لحساب أطوال الدروبات في قائمة المواد.</small></div>
-    <div class="field"><label for="clearance">خلوص الفوهة فوق الأرض (م، اختياري)</label><input id="clearance" type="number" placeholder="مثال 1.8" min="0" step="0.1"></div>
+    <div class="field"><label for="pipeH">ارتفاع الأنبوب عن الأرض (م، اختياري)</label><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 3.6" min="0" step="0.1">
+      <small>لحساب أطوال الدروبات في قائمة المواد.</small><p class="err" id="err-pipeH" hidden></p></div>
+    <div class="field"><label for="clearance">خلوص الفوهة فوق الأرض (م، اختياري)</label><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 1.8" min="0" step="0.1"><p class="err" id="err-clearance" hidden></p></div>
   </div>
 
   <details class="wind-fold" id="windFold">
@@ -178,8 +178,8 @@
     <div class="field"><label for="windSeasonEnd">نهاية الموسم</label><select id="windSeasonEnd"><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8" selected>أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select>
       <small>يُستخدم الموسم الكامل الأخير بهذه الشهور.</small></div>
     <div class="field"><label for="windManual">متوسط سرعة الرياح يدويًا (كم/ساعة، اختياري)</label>
-      <input id="windManual" type="number" min="0" step="any" placeholder="مثال 12">
-      <small>بديل لو تعذر الجلب، ويُوسم «مدخل من المستخدم» لا مصدر. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small></div>
+      <input id="windManual" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" step="any" placeholder="مثال 12">
+      <small>بديل لو تعذر الجلب، ويُوسم «مدخل من المستخدم» لا مصدر. الاقتراح لا يغيّر اختيار العائلة أو النظام تلقائيًا.</small><p class="err" id="err-windManual" hidden></p></div>
     <div class="field"><label for="windPeriodType">فترة المتوسط اليدوي</label>
       <select id="windPeriodType">
         <option value="">غير محددة</option>
@@ -196,8 +196,8 @@
 
   <h2><span class="step">5</span> التوقيت (افتراضات نظرية قابلة للتعديل)</h2>
   <div class="grid">
-    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="number" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
-    <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="number" placeholder="فارغ = طول الجهاز" min="1" step="any"></div>
+    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
+    <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الجهاز" min="1" step="any"><p class="err" id="err-lastTowerR" hidden></p></div>
   </div>
 
   <p class="note">المثال الافتراضي عام محايد للتجربة فقط — أدخل فعليات جهازك (بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة) قبل أي شراء.
@@ -311,9 +311,9 @@
 </nav>
 <div class="mobile-bar" id="mobileBar"><span class="mobile-name">سَيل</span><span id="mobileBlockers">موانع: 0</span><button type="button" id="calcMobile">احسب</button></div>
 <script src="share.js"></script>
-<script src="units.js"></script>
+<script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261229-sprinkler1"></script>
-<script src="speed.js"></script>
+<script src="app.js?v=20261230-arabic-numbers1-marks1"></script>
+<script src="speed.js?v=20261230-arabic-numbers1"></script>
 </body>
 </html>

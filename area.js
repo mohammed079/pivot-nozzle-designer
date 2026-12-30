@@ -3,14 +3,36 @@
    أطوال الأبراج من فوق لتحت: برج 1 ناحية السنتر وآخر برج عند الطرف.
    مساحة البرج شريحة الدائرة بين بعدَي بدايته ونهايته عن السنتر على نصف الدائرة:
    ∫[a..b] 2√(R²−x²)dx — فبرج الطرف أقل مساحة ولو تساوى الطول. */
+if (typeof parseNumberInput === 'undefined' && typeof require !== 'undefined') {
+  const u = require('./units.js');
+  global.normalizeDigits = u.normalizeDigits;
+  global.normalizeNumberText = u.normalizeNumberText;
+  global.parseNumberInput = u.parseNumberInput;
+  global.numericValue = u.numericValue;
+  global.NUMBER_UNREADABLE = u.NUMBER_UNREADABLE;
+}
 const AREA_MAX_TOWER_M = 2000; /* حد معلن: طول البرج الواحد لا يتجاوز 2000 م */
 function sliceAreaM2(R, a, b) {
   const F = x => x * Math.sqrt(Math.max(0, R * R - x * x)) + R * R * Math.asin(Math.min(1, x / R));
   return F(b) - F(a);
 }
-function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan = null,
-  planted = [], plantedSide = 'center' }) {
-  const lens = (lengths || []).filter(v => v != null && v !== '');
+function areaCalc({ lengths, ridgeWidthM: rawRidgeWidthM = 1.8, feddanM2: rawFeddanM2 = 4200,
+  nominalFeddan: rawNominalFeddan = null, planted = [], plantedSide = 'center' }) {
+  const ridgeParsed = parseNumberInput(rawRidgeWidthM, { required: true, label: 'عرض الجرّة', min: 0, exclusiveMin: true });
+  const feddanParsed = parseNumberInput(rawFeddanM2, { required: true, label: 'حجم الفدان', min: 0, exclusiveMin: true });
+  const nominalParsed = rawNominalFeddan == null || rawNominalFeddan === '' ? null
+    : parseNumberInput(rawNominalFeddan, { label: 'المساحة الاسمية', min: 0, exclusiveMin: true });
+  if (ridgeParsed.error) throw new Error(ridgeParsed.message);
+  if (feddanParsed.error) throw new Error(feddanParsed.message);
+  if (nominalParsed && nominalParsed.error) throw new Error(nominalParsed.message);
+  const ridgeWidthM = ridgeParsed.value, feddanM2 = feddanParsed.value,
+    nominalFeddan = nominalParsed ? nominalParsed.value : null;
+  const lens = (lengths || []).filter(v => v != null && v !== '').map((v, i) => {
+    const parsed = parseNumberInput(v, { required: true, label: 'طول برج ' + (i + 1),
+      min: 0, exclusiveMin: true, max: AREA_MAX_TOWER_M });
+    if (parsed.error) throw new Error(parsed.message);
+    return parsed.value;
+  });
   if (!lens.length) throw new Error('أدخل طول برج واحد على الأقل');
   if (lens.length > 20) throw new Error('أطوال الأبراج حتى 20 برجًا');
   if (lens.some(v => !(v > 0))) throw new Error('طول كل برج أكبر من صفر، واترك غير الموجود فارغًا');
@@ -33,7 +55,11 @@ function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan =
   const rows = lens.map((L, i) => {
     const a = cum; cum += L; const b = cum; cumRidges += counts[i];
     const areaM2 = sliceAreaM2(R, a, b); cumArea += areaM2;
-    const plantedInput = planted[i] == null || planted[i] === '' ? null : planted[i];
+    const plantedParsed = planted[i] == null || planted[i] === '' ? null
+      : parseNumberInput(planted[i], { label: 'الجرر المزروعة في برج ' + (i + 1),
+          integer: true, min: 0 });
+    if (plantedParsed && plantedParsed.error) throw new Error(plantedParsed.message);
+    const plantedInput = plantedParsed ? plantedParsed.value : null;
     const p = plantedInput == null ? 0 : plantedInput;
     if (!Number.isInteger(p) || p < 0)
       throw new Error('الجرر المزروعة في برج ' + (i + 1) + ' عدد صحيح لا يقل عن صفر');
@@ -210,12 +236,14 @@ const AREA_DEFAULTS = { towerCount: 6, ridgeWidth: '1.8', feddanM2: '4200', nomi
   results: ['circleChart'] };
 function sanitizeAreaState(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const numStr = v => {
-    const t = String(v == null ? '' : v).trim();
-    return /^-?\d+(\.\d+)?$/.test(t) ? t : '';
+  const numStr = (v, opts = {}) => {
+    if (v == null || v === '') return '';
+    const parsed = parseNumberInput(v, opts);
+    return parsed.error ? '' : parsed.normalized;
   };
-  const arr20 = v => Array.from({ length: 20 }, (_, i) => numStr(Array.isArray(v) ? v[i] : ''));
-  const tc = Math.round(+raw.towerCount);
+  const arr20 = (v, opts = {}) => Array.from({ length: 20 },
+    (_, i) => numStr(Array.isArray(v) ? v[i] : '', opts));
+  const tc = numericValue(raw.towerCount, { integer: true });
   /* إصدار 5: فلتر من أول النتيجة لتحت كله. اختيارات إصدار 4 تُحفظ كما هي
      (والإجمالي والتنبيه الجديدان غير مختارين)، وأي حالة أقدم تتصفّر للرسم فقط. */
   const rawResults = (raw.resultsVersion === 4 || raw.resultsVersion === 5) && Array.isArray(raw.results)
@@ -223,13 +251,13 @@ function sanitizeAreaState(raw) {
   const results = rawResults
     ? [...new Set(rawResults.filter(x => AREA_RESULT_IDS.includes(x)))]
     : AREA_DEFAULTS.results.slice();
-  return { towerCount: isFinite(tc) ? Math.min(20, Math.max(1, tc)) : 6,
+  return { towerCount: tc != null ? Math.min(20, Math.max(1, tc)) : 6,
     ridgeWidth: numStr(raw.ridgeWidth), feddanM2: numStr(raw.feddanM2),
     nominalFeddan: numStr(raw.nominalFeddan),
     plantedSide: raw.plantedSide === 'tip' ? 'tip' : 'center',
     circleMode: AREA_CIRCLE_MODES.includes(raw.circleMode) ? raw.circleMode : 'custom',
     areaUnit: AREA_UNITS.includes(raw.areaUnit) ? raw.areaUnit : 'feddan',
-    lengths: arr20(raw.lengths), planted: arr20(raw.planted),
+    lengths: arr20(raw.lengths), planted: arr20(raw.planted, { integer: true, min: 0 }),
     resultsVersion: 5, results };
 }
 function areaStateToHash(state) {
@@ -325,7 +353,7 @@ function areaExcelText(r, unit) {
    ويُعلن للمستخدم أن يراجعه على فعليات جهازه قبل الحساب/الشراء */
 function areaToSheetState(rawState, record) {
   const st = sanitizeAreaState(rawState);
-  const rawLens = (st ? st.lengths : []).slice(0, st ? st.towerCount : 0).map(Number);
+  const rawLens = (st ? st.lengths : []).slice(0, st ? st.towerCount : 0).map(v => numericValue(v));
   const overT = rawLens.findIndex(v => isFinite(v) && v > AREA_MAX_TOWER_M);
   if (overT >= 0) throw new Error('طول برج ' + (overT + 1) + ' (' + rawLens[overT] +
     ' م) فوق الحد الأقصى لطول البرج الواحد ' + AREA_MAX_TOWER_M + ' م — قلله قبل نقل الأطوال لتصميم الفواني.');
@@ -370,12 +398,14 @@ if (typeof document !== 'undefined') {
   let towerCountError = '', lastAreaResult = null;
   function towerCount() {
     const el = $('towerCount'), raw = el ? String(el.value).trim() : '';
-    const v = +raw;
-    towerCountError = raw === '' ? 'ادخل عدد الأبراج (من 1 لـ20).'
-      : (!Number.isInteger(v) || v < 1 || v > 20)
+    const parsed = parseNumberInput(raw, { required: true, label: 'عدد الأبراج', integer: true });
+    const v = parsed.value;
+    towerCountError = parsed.error === 'empty' ? 'عدد الأبراج مطلوب (من 1 لـ20).'
+      : parsed.error ? parsed.message
+      : (v < 1 || v > 20)
         ? 'عدد الأبراج عدد صحيح بين 1 و20 — المدخل «' + raw + '» بره الحد، فاتعرضت خانات أقرب حد.'
         : '';
-    return isFinite(v) ? Math.min(20, Math.max(1, Math.round(v))) : 6;
+    return v != null ? Math.min(20, Math.max(1, v)) : 6;
   }
   function applyTowerCount() {
     const n = towerCount();
@@ -681,49 +711,63 @@ if (typeof document !== 'undefined') {
     const nTowers = applyTowerCount();
     if (towerCountError) warnings.push(towerCountError);
     const lengths = [], planted = [], fieldIdx = [], rawLen = {}, rawPlanted = {};
+    const parsedLen = {}, parsedPlanted = {};
+    let hasBlockingInputError = !!towerCountError &&
+      parseNumberInput($('towerCount').value, { integer: true }).error;
     for (let i = 1; i <= nTowers; i++) {
       rawLen[i] = $('len' + i).value.trim(); rawPlanted[i] = $('planted' + i).value.trim();
+      parsedLen[i] = rawLen[i] === '' ? null : parseNumberInput(rawLen[i],
+        { label: 'طول برج ' + i, min: 0, exclusiveMin: true });
+      parsedPlanted[i] = rawPlanted[i] === '' ? null : parseNumberInput(rawPlanted[i],
+        { label: 'الجرر المزروعة في برج ' + i, integer: true, min: 0 });
     }
     const lastFilled = Math.max(0, ...Object.keys(rawLen).filter(i => rawLen[i] !== '').map(Number));
     for (let i = 1; i <= nTowers; i++) {
       const lv = rawLen[i], pv = rawPlanted[i];
-      let lenErr = lv === '' || (isFinite(+lv) && +lv > 0 && +lv <= AREA_MAX_TOWER_M) ? ''
-        : (isFinite(+lv) && +lv > AREA_MAX_TOWER_M)
-          ? 'طول برج ' + i + ' (' + lv + ' م) فوق الحد الأقصى لطول البرج الواحد ' +
-            AREA_MAX_TOWER_M + ' م — قلله أو راجع الرقم، ومش هيتحسب لحد ما يتصلح.'
-          : 'طول برج ' + i + ' لازم أكبر من صفر (المدخل «' + lv + '») أو يفضل فارغ.';
+      let lenErr = '';
+      if (parsedLen[i] && parsedLen[i].error) lenErr = parsedLen[i].message;
+      else if (parsedLen[i] && parsedLen[i].value > AREA_MAX_TOWER_M)
+        lenErr = 'طول برج ' + i + ' (' + parsedLen[i].normalized + ' م) فوق الحد الأقصى لطول البرج الواحد ' +
+          AREA_MAX_TOWER_M + ' م — قلله أو راجع الرقم، ومش هيتحسب لحد ما يتصلح.';
       if (lv === '' && i < lastFilled) {
         lenErr = 'برج ' + i + ' فارغ وبعده أطوال مدخلة — اتحسبت الأطوال المدخلة بس واترقمت من فوق، راجع الترتيب.';
         warnings.push(lenErr);
-      }
-      if (lenErr && lv !== '') warnings.push(lenErr);
+      } else if (lenErr) { warnings.push(lenErr); hasBlockingInputError = true; }
       fieldError('len' + i, lenErr);
-      let pErr = pv === '' || (Number.isInteger(+pv) && +pv >= 0) ? ''
-        : 'الجرر المزروعة في برج ' + i + ' عدد صحيح لا يقل عن صفر.';
-      if (pv !== '' && lv === '') {
+      let pErr = parsedPlanted[i] && parsedPlanted[i].error ? parsedPlanted[i].message : '';
+      if (pv !== '' && lv === '' && !pErr) {
         pErr = 'في جرر مزروعة لبرج ' + i + ' من غير طول برج — مش هتتحسب لحد ما تدخل طوله.';
         warnings.push(pErr);
-      } else if (pErr) warnings.push(pErr);
+      } else if (pErr) { warnings.push(pErr); hasBlockingInputError = true; }
       fieldError('planted' + i, pErr);
-      if (lv !== '' && isFinite(+lv) && +lv > 0 && +lv <= AREA_MAX_TOWER_M) {
-        lengths.push(+lv); planted.push(pv === '' ? null : +pv); fieldIdx.push(i);
+      if (parsedLen[i] && !parsedLen[i].error && parsedLen[i].value <= AREA_MAX_TOWER_M) {
+        lengths.push(parsedLen[i].value);
+        planted.push(parsedPlanted[i] && !parsedPlanted[i].error ? parsedPlanted[i].value : null);
+        fieldIdx.push(i);
       }
     }
-    const rw = +$('ridgeWidth').value, fd = +$('feddanM2').value;
+    const rwParsed = parseNumberInput($('ridgeWidth').value,
+      { required: true, label: 'عرض الجرّة', min: 0, exclusiveMin: true });
+    const fdParsed = parseNumberInput($('feddanM2').value,
+      { required: true, label: 'حجم الفدان', min: 0, exclusiveMin: true });
+    const nominalParsed = $('nominalFeddan').value.trim() === '' ? null
+      : parseNumberInput($('nominalFeddan').value,
+        { label: 'المساحة الاسمية', min: 0, exclusiveMin: true });
+    const rw = rwParsed.value, fd = fdParsed.value;
     renderLenInfo(lengths, fieldIdx, rw, fd);
-    const nv = $('nominalFeddan').value.trim(), nominal = nv === '' ? null : +nv;
-    const rwErr = isFinite(rw) && rw > 0 ? '' : 'عرض الجرّة أكبر من صفر.';
-    const fdErr = isFinite(fd) && fd > 0 ? '' : 'حجم الفدان أكبر من صفر.';
-    const nomErr = nominal == null || (isFinite(nominal) && nominal > 0) ? '' : 'المساحة الاسمية أكبر من صفر.';
+    const nominal = nominalParsed ? nominalParsed.value : null;
+    const rwErr = rwParsed.error ? rwParsed.message : '';
+    const fdErr = fdParsed.error ? fdParsed.message : '';
+    const nomErr = nominalParsed && nominalParsed.error ? nominalParsed.message : '';
     fieldError('ridgeWidth', rwErr); fieldError('feddanM2', fdErr);
     fieldError('nominalFeddan', nomErr);
-    [rwErr, fdErr, nomErr].forEach(e => { if (e) warnings.push(e); });
+    [rwErr, fdErr, nomErr].forEach(e => { if (e) { warnings.push(e); hasBlockingInputError = true; } });
     for (let i = 1; i <= nTowers; i++) {
-      const pv = rawPlanted[i], lv = rawLen[i];
-      if (pv !== '' && lv !== '' && isFinite(rw) && rw > 0 &&
-          Number.isInteger(+pv) && +pv * rw > +lv + 1e-9) {
+      const pv = parsedPlanted[i] && !parsedPlanted[i].error ? parsedPlanted[i].value : null;
+      const lv = parsedLen[i] && !parsedLen[i].error ? parsedLen[i].value : null;
+      if (pv != null && lv != null && rw != null && pv * rw > lv + 1e-9) {
         const msg = 'الجرر المزروعة في برج ' + i + ' (' + pv + ' × ' + rw + ' = ' +
-          +(+pv * rw).toFixed(3) + ' م) أكبر من طول البرج (' + lv +
+          +(pv * rw).toFixed(3) + ' م) أكبر من طول البرج (' + lv +
           ' م) — قلل عدد الجرر المزروعة، والنتيجة غير معتمدة لحد ما تتصلح.';
         fieldError('planted' + i, msg); warnings.push(msg);
       }
@@ -735,16 +779,18 @@ if (typeof document !== 'undefined') {
         .rows.forEach((x, k) => { ridgesByField[fieldIdx[k]] = x.ridges; });
     } catch (e) {}
     for (let i = 1; i <= 20; i++) {
-      const ok = $('plantedOk' + i), el = $('planted' + i), pv = rawPlanted[i] || '';
+      const ok = $('plantedOk' + i), el = $('planted' + i);
+      const pv = parsedPlanted[i] && !parsedPlanted[i].error ? parsedPlanted[i].value : null;
+      const lv = parsedLen[i] && !parsedLen[i].error ? parsedLen[i].value : null;
       if (!ok || !el) continue;
-      const over = pv !== '' && ridgesByField[i] != null && Number.isInteger(+pv) && +pv > ridgesByField[i];
+      const over = pv != null && ridgesByField[i] != null && pv > ridgesByField[i];
       if (over) {
         const msg = 'الجرر المزروعة في برج ' + i + ' (' + pv + ') أكتر من جرر البرج كلها (' +
           ridgesByField[i] + ') — قللها.';
         fieldError('planted' + i, msg); warnings.push(msg);
       }
-      const recorded = pv !== '' && rawLen[i] && +rawLen[i] > 0 && +rawLen[i] <= AREA_MAX_TOWER_M &&
-        Number.isInteger(+pv) && +pv >= 0 && !over && !(isFinite(rw) && +pv * rw > +rawLen[i] + 1e-9);
+      const recorded = pv != null && lv != null && lv <= AREA_MAX_TOWER_M &&
+        !over && !(rw != null && pv * rw > lv + 1e-9);
       ok.hidden = !recorded;
       ok.textContent = recorded ? '✓ اتسجلت: ' + pv + ' جرّة مزروعة في برج ' + i +
         (ridgesByField[i] != null ? ' من ' + ridgesByField[i] : '') : '';
@@ -756,6 +802,9 @@ if (typeof document !== 'undefined') {
       warnBox.textContent = warnings.length ? 'تنبيهات: ' + warnings.join(' · ') : '';
     }
     try {
+      if (hasBlockingInputError) throw new Error(warnings.find(w =>
+        w === NUMBER_UNREADABLE || /مطلوب|يجب أن يكون|لا يقل|لا يزيد|عدد صحيح/.test(w)) ||
+        'راجع خانات الأرقام الموسومة.');
       const r = areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd, nominalFeddan: nominal,
         planted, plantedSide: $('plantedSide').value });
       const sideAr = r.plantedSide === 'center' ? 'ناحية السنتر' : 'ناحية الطرف';
