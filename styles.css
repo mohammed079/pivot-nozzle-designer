@@ -479,6 +479,8 @@ footer .disclaimer{font-weight:700;color:var(--water)}
 .area-circle-card dt{color:var(--muted);font-weight:600}
 .area-circle-card dd{margin:3px 0 0;font-weight:800;font-size:18px}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* الجداول تتجاهل width:1px فتمدّ الصفحة أفقيًا على الموبايل؛ الإخفاء على غلاف div لا على الجدول */
+.area-circle-alt-wrap{max-width:1px}
 body.dark .area-circle-chart,body.dark .area-circle-card,body.dark .area-circle-card dl>div,body.dark .area-zoom-strip{background:#18211E;color:var(--ink)}
 body.dark .area-planting-direction{color:#35C48D}
 @media (max-width:899px){.area-nominal-compare{display:none}}
@@ -507,7 +509,8 @@ body.dark .area-planting-direction{color:#35C48D}
   body.area-page #areaCircleSvg .area-strip-start{opacity:1!important}
   body.area-page .area-strip-hatch{display:block}
   body.area-page .area-circle-legend{justify-content:center}
-  /* الجدول التفصيلي يطبع دائمًا ولو مخفي بصريًا على الشاشة */
+  /* الجدول التفصيلي يطبع دائمًا ولو مخفي بصريًا على الشاشة: فكّ غلاف sr-only أولًا */
+  body.area-page .area-circle-alt-wrap{position:static!important;width:auto;max-width:none;height:auto;margin:0;overflow:visible;clip:auto;white-space:normal}
   body.area-page #areaCircleAltTable{position:static!important;width:100%;height:auto;margin:4mm 0 0;overflow:visible;clip:auto;white-space:normal;border-collapse:collapse;font-size:9.5pt}
   body.area-page #areaCircleAltTable caption{font-weight:800;text-align:start;padding:2mm 0}
   body.area-page #areaCircleAltTable th,body.area-page #areaCircleAltTable td{border-bottom:1px solid #C9BFA3;padding:3px 4px;text-align:center}
