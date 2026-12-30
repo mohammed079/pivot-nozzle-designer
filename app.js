@@ -220,6 +220,7 @@ function positions(spans, marks = {}) {
       firstSprinklerOffsetM: sprIdx.length ? r[sprIdx[0]] - x : null, distances: distances || null,
       sprinklerSpacingMeanM: within.length ? within.reduce((a, c) => a + c, 0) / within.length : null,
       sprinklerSpacingMaxM: within.length ? Math.max(...within) : null,
+      dry: sprIdx.length === 0, unirrigated: sprIdx.length === 0,
       startM: x, endM: x + len });
     x += len;
   });
@@ -414,11 +415,24 @@ function validateInputs(v) {
     e.endP = 'ضغط نهاية الأنبوب سالب بعد خصم عمود الدروب، فارفع ضغط النهاية أو قصّر الدروب.';
   return e;
 }
+/* تقريب المقاس الكامل: الافتراضي لأعلى بحد تصرف 97% — لا ينزل للمقاس
+   الأصغر إلا إذا كان تصرفه عند ضغط التحجيم نفسه ≥97% من المطلوب؛
+   وخيار «أقرب» هو التقريب الحسابي المعتاد. */
+function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5) {
+  if (!(nCont > 0)) return minSize;
+  let n;
+  if (roundingMode === 'nearest') n = Math.round(nCont);
+  else {
+    const lo = Math.floor(nCont), hi = Math.ceil(nCont);
+    n = lo >= 1 && (lo / nCont) ** 2 >= 0.97 ? lo : hi;
+  }
+  return Math.max(minSize, n);
+}
 function design(input) {
   const { spans, endBasis = 'pipe',
     systemId = 'senninger_up3', familyId = null, marks = {} } = input;
   let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
-    regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180 } = input;
+    regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'up97' } = input;
   const parsedDesign = {};
   [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','تشكيل التوزيع'],
@@ -451,6 +465,7 @@ function design(input) {
     regulatorSetPsi = parsedReg.value;
   } else regulatorSetPsi = null;
   if (!['pipe', 'nozzle'].includes(endBasis)) throw new Error('end_pressure_basis required: pipe|nozzle');
+  if (!['up97', 'nearest'].includes(roundingMode)) throw new Error('طريقة تقريب المقاس غير معروفة: ' + roundingMode);
   if (!(Q > 0) || !spans.length) throw new Error('تصرف وبحور لازمة');
   if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   if (!(pcAngleDeg > 0 && pcAngleDeg <= 360)) throw new Error('زاوية جزئي الدائرة يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
@@ -470,14 +485,28 @@ function design(input) {
   const sprIdx = r.map((_, i) => i).filter(i => !isPlug(i));
   if (!sprIdx.length) throw new Error('لا رشاشات شغالة في الجهاز كله — كل المواضع مسدودة');
   const bounds = Array(N).fill(null);
-  /* بحور أولى بلا بخاخات لا تأخذ توزيعًا: حلقة أول رشاش تبدأ من نهاية آخر بحر صفر قبله */
-  let firstBound = 0;
-  for (const m of geo.spanMeta) {
-    if (m.pipeOutlets === 0 && m.startM === firstBound) firstBound = m.endM; else break;
-  }
+  /* البحر الفارغ أو المسدد كليًا غير مروي كالبحر صفر: لا تدخل مساحته في
+     توزيع أي رشاش مجاور، سواء كان في أول الجهاز أو وسطه أو آخره. */
+  const drySpans = geo.spanMeta.filter(m => m.dry);
+  const dryBetween = (a, b) => drySpans.filter(m => m.startM >= r[a] && m.endM <= r[b]);
   sprIdx.forEach((idx, k) => {
-    bounds[idx] = [k === 0 ? firstBound : (r[sprIdx[k - 1]] + r[idx]) / 2,
-      k === sprIdx.length - 1 ? L : (r[idx] + r[sprIdx[k + 1]]) / 2];
+    let b0 = k === 0 ? 0 : (r[sprIdx[k - 1]] + r[idx]) / 2;
+    let b1 = k === sprIdx.length - 1 ? L : (r[idx] + r[sprIdx[k + 1]]) / 2;
+    if (k === 0) {
+      const leading = drySpans.filter(m => m.endM <= r[idx]);
+      if (leading.length) b0 = Math.max(...leading.map(m => m.endM));
+    } else {
+      const dry = dryBetween(sprIdx[k - 1], idx);
+      if (dry.length) b0 = Math.max(...dry.map(m => m.endM));
+    }
+    if (k === sprIdx.length - 1) {
+      const trailing = drySpans.filter(m => m.startM >= r[idx]);
+      if (trailing.length) b1 = Math.min(...trailing.map(m => m.startM));
+    } else {
+      const dry = dryBetween(idx, sprIdx[k + 1]);
+      if (dry.length) b1 = Math.min(...dry.map(m => m.startM));
+    }
+    bounds[idx] = [b0, b1];
   });
   // تشكيل معلن: عامل خطي من (1−s) عند المركز إلى (1+s) عند الطرف، والمجموع ثابت بإعادة التطبيع
   const s = shapePct / 100;
@@ -492,8 +521,19 @@ function design(input) {
   })();
 
   const IDm = IDmm / 1000;
-  const cum = []; let t = hwPsi(Q, r[0], C, IDm); cum.push(t); let rem = Q - qReq[0];
-  for (let i = 1; i < N; i++) { t += hwPsi(rem, r[i] - r[i - 1], C, IDm); cum.push(t); rem -= qReq[i]; }
+  const cum = [], frictionSegments = [];
+  let t = hwPsi(Q, r[0], C, IDm); cum.push(t); let rem = Q - qReq[0];
+  frictionSegments.push({ fromM: 0, toM: r[0], lengthM: r[0], flowGpm: Q,
+    lossPsi: t, cumLossPsi: t, fromOutlet: 0, toOutlet: 1,
+    label: 'المركز ← مخرج 1' });
+  for (let i = 1; i < N; i++) {
+    const loss = hwPsi(rem, r[i] - r[i - 1], C, IDm);
+    t += loss; cum.push(t);
+    frictionSegments.push({ fromM: r[i - 1], toM: r[i], lengthM: r[i] - r[i - 1],
+      flowGpm: rem, lossPsi: loss, cumLossPsi: t, fromOutlet: i, toOutlet: i + 1,
+      label: 'مخرج ' + i + ' ← مخرج ' + (i + 1) });
+    rem -= qReq[i];
+  }
   const fric = cum[N - 1];
   /* أساسا ضغط لا يجتمعان في الحكم: قاعدة مدخلة عند أول الخط تحسب كل مخرج
      بطرح احتكاكه التراكمي منها، وضغط النهاية عندها ناتج لا مدخل حاكم.
@@ -539,7 +579,7 @@ function design(input) {
   let prevFull = null, prevQ = null;
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
-    const rounded = Math.max(minSize, Math.round(row.nCont));
+    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize);
     row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
     prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
@@ -547,7 +587,38 @@ function design(input) {
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, regulatorSetPsi: regSet });
   rows.forEach((row, i) => { row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
-    row.pNozActual = fwd.pNoz[i]; row.pRegInletActual = regSet != null ? fwd.pInlet[i] : null; });
+    row.pNozActual = fwd.pNoz[i]; row.pRegInletActual = regSet != null ? fwd.pInlet[i] : null;
+    row.pPipeActual = fwd.pInlet[i] - dropM * PSI_PER_M; });
+  frictionSegments.forEach(seg => {
+    seg.endPipePsi = Pp - seg.cumLossPsi;
+    seg.actualCumLossPsi = fwd.cumFrictionPsi ? fwd.cumFrictionPsi[seg.toOutlet - 1] : null;
+    seg.actualLossPsi = fwd.segmentLossPsi ? fwd.segmentLossPsi[seg.toOutlet - 1] : null;
+    seg.actualEndPipePsi = seg.actualCumLossPsi == null ? null : Pp - seg.actualCumLossPsi;
+  });
+  /* CUh بطريقة Heermann–Hein: عمق/معدل كل رشاش مرجح ببعده عن المركز.
+     وانحراف المطلوب منفصل: فعلي مقابل مطلوب لكل مخرج، مرجح بتصرفه المطلوب. */
+  const liveRows = rows.filter(x => x.mark !== 'plug' && x.b0 != null && x.b1 > x.b0);
+  const rateOf = (x, q) => q / ((x.b1 ** 2 - x.b0 ** 2) *
+    (x.mark === 'pc' ? pcFrac : 1));
+  const cuhMean = liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0) /
+    liveRows.reduce((a, x) => a + x.r, 0);
+  const cuhPct = 100 * (1 - liveRows.reduce((a, x) =>
+      a + x.r * Math.abs(rateOf(x, x.qActual) - cuhMean), 0) /
+    liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0));
+  const reqWeights = liveRows.map(x => x.qReq);
+  const reqWeightSum = reqWeights.reduce((a, c) => a + c, 0);
+  const requiredDeviation = {
+    meanAbsPct: liveRows.reduce((a, x, i) =>
+      a + reqWeights[i] * Math.abs(x.deviationPct || 0), 0) / reqWeightSum,
+    rmsPct: Math.sqrt(liveRows.reduce((a, x, i) =>
+      a + reqWeights[i] * (x.deviationPct || 0) ** 2, 0) / reqWeightSum),
+    maxAbsPct: Math.max(...liveRows.map(x => Math.abs(x.deviationPct || 0))),
+    meanPct: liveRows.reduce((a, x, i) =>
+      a + reqWeights[i] * (x.deviationPct || 0), 0) / reqWeightSum,
+    forcedMinCount: liveRows.filter(x => x.nCont < minSize).length,
+    unforcedMaxAbsPct: Math.max(0, ...liveRows.filter(x => x.nCont >= minSize)
+      .map(x => Math.abs(x.deviationPct || 0))),
+    basis: 'انحراف تصرف فعلي عن مطلوب لكل مخرج شغال، مرجح بالتصرف المطلوب' };
 
   const counts = {};
   rows.forEach(row => { if (row.nFull != null) counts[row.nFull] = (counts[row.nFull] || 0) + (row.mark === 'dual' ? 2 : 1); });
@@ -626,7 +697,12 @@ function design(input) {
   if (purchase.blocked) warnings.push({ code: 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED',
     text: 'قائمة الشراء محجوبة: ' + purchaseBlockReasons.join('؛ ') +
       '؛ يلزم إثبات بنية البحر من الملف/الميدان قبل أي شراء' });
-  const areaM2 = Math.PI * L * L * sectorFrac; /* مساحة القطاع الفعلية لا الدائرة الكاملة */
+  const totalAreaM2 = Math.PI * L * L * sectorFrac;
+  const annulusAreaM2 = Math.PI * liveRows.reduce((a, x) =>
+    a + (x.b1 ** 2 - x.b0 ** 2), 0);
+  const irrigatedAreaM2 = Math.PI * sectorFrac * liveRows.reduce((a, x) =>
+    a + (x.b1 ** 2 - x.b0 ** 2) * (x.mark === 'pc' ? pcFrac : 1), 0);
+  const areaM2 = irrigatedAreaM2; /* العمق ومعدل المساحة على المروي فقط */
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
     plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta,
@@ -635,7 +711,9 @@ function design(input) {
     endPInput: endP, endBasis, endPipeDesign: endPipe,
     endNozzleDesign: endPipe + dropM * PSI_PER_M,
     rows, counts, warnings, family, system: sys, regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
-    sectorAngleDeg, pcAngleDeg, areaM2,
+    sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
+    unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
+    roundingMode, frictionSegments, cuhPct, requiredDeviation,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
     forward: fwd, forwardDiffPct: (fwd.Q - Q) / Q * 100,
@@ -674,7 +752,11 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, regulatorSetPsi = null })
   }
   q = rows.map((_, i) => flow(i));
   const pNoz = pInlet.map((_, i) => pSprinkler(i));
-  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet,
+  const cumFrictionPsi = pInlet.map(p => Pp + dropM * PSI_PER_M - p);
+  const segmentLossPsi = cumFrictionPsi.map((c, i) =>
+    c - (i ? cumFrictionPsi[i - 1] : 0));
+  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet, cumFrictionPsi, segmentLossPsi,
+    frictionPsi: cumFrictionPsi[N - 1],
     pipeEnd: pInlet[N - 1] - dropM * PSI_PER_M, pNozEnd: pNoz[N - 1], pNoz };
 }
 /* مطابقة التثبيت مخرجًا بمخرج: CU العالي وحده لا يكشف خطأ موضع مفرد أو انعكاس ترتيب. */
@@ -695,13 +777,15 @@ function toCSV(result, meta) {
     return ['# PURCHASE BLOCKED - قائمة الشراء محجوبة، لا مقاسات ولا أعداد للشراء',
       '# ' + result.purchase.reasons.join('؛ ')].join('\n');
   }
-  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','pipe_psi','regulator_inlet_pipe_plus_drop_head_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full'];
+  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','regulator_inlet_pipe_plus_drop_head_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full'];
   const lines = [head.join(',')];
   result.rows.forEach(x => lines.push([x.i, x.span, x.spanOutlet == null ? '' : x.spanOutlet,
     x.sprinklerNo == null ? '' : x.sprinklerNo, x.r.toFixed(2), x.outletStep.toFixed(3),
     x.sprinklerSpacing == null ? '' : x.sprinklerSpacing.toFixed(3),
     x.mark === 'plug' ? 'PLUG' : x.mark === 'pc' ? 'part-circle' : x.mark === 'dual' ? 'dual' : '',
-    x.qReq.toFixed(3), x.qActual == null ? '' : x.qActual.toFixed(3), x.pPipe.toFixed(2),
+    x.qReq.toFixed(3), x.qActual == null ? '' : x.qActual.toFixed(3),
+    x.deviationPct == null ? '' : x.deviationPct.toFixed(2),
+    x.b0 == null ? '' : x.b0.toFixed(2), x.b1 == null ? '' : x.b1.toFixed(2), x.pPipe.toFixed(2),
     x.pRegInlet == null ? '' : x.pRegInlet.toFixed(2),
     x.regMarginInletPsi == null ? '' : x.regMarginInletPsi.toFixed(2),
     x.regMarginPipePsi == null ? '' : x.regMarginPipePsi.toFixed(2),
@@ -732,16 +816,18 @@ function spanReport(result) {
     const meta = result.spanMeta ? result.spanMeta[si] : null;
     const x1 = x0 + len;
     const inSpan = rows.filter(r => r.span === si + 1);
-    const areaM2 = Math.PI * (x1 * x1 - x0 * x0) * sectorFrac;
+    const totalAreaM2 = Math.PI * (x1 * x1 - x0 * x0) * sectorFrac;
+    const dry = meta ? !!meta.dry : !inSpan.some(r => r.mark !== 'plug');
+    const areaM2 = dry ? 0 : totalAreaM2;
     const qReq = inSpan.reduce((a, r) => a + r.qReq, 0);
     const qAct = inSpan.reduce((a, r) => a + r.qActual, 0);
-    const rate = q => q * 0.227125 / areaM2 * 1000; // gpm→م³/ساعة ÷ م² ×1000 = مم/ساعة
+    const rate = q => areaM2 > 0 ? q * 0.227125 / areaM2 * 1000 : null;
     const sections = [0, 1, 2, 3, 4].map(k => {
       const a = x0 + len * k / 5, b = x0 + len * (k + 1) / 5;
       const secRows = inSpan.filter(r => r.r >= a && (k === 4 ? r.r <= b : r.r < b));
       const secArea = Math.PI * (b * b - a * a) * sectorFrac;
       const secQ = secRows.reduce((s, r) => s + r.qActual, 0);
-      return secArea > 0 && secRows.some(r => r.mark !== 'plug') ? secQ * 0.227125 / secArea * 1000 : null;
+      return !dry && secArea > 0 && secRows.some(r => r.mark !== 'plug') ? secQ * 0.227125 / secArea * 1000 : null;
     });
     const out = { span: si + 1, lengthM: len, outlets: cnt, pipeOutlets: cnt,
       plugs: inSpan.filter(r => r.mark === 'plug').length,
@@ -752,7 +838,13 @@ function spanReport(result) {
       sprinklerSpacingM: meta ? meta.sprinklerSpacingMeanM : null,
       sprinklerSpacingMaxM: meta ? meta.sprinklerSpacingMaxM : null,
       firstSprinklerOffsetM: meta ? meta.firstSprinklerOffsetM : null,
-      spacingM: meta ? meta.sprinklerSpacingMeanM : (cnt > 0 ? len / cnt : null), startM: x0, endM: x1, areaM2, areaHa: areaM2 / 10000,
+      spacingM: meta ? meta.sprinklerSpacingMeanM : (cnt > 0 ? len / cnt : null), startM: x0, endM: x1,
+      dry, unirrigated: dry, totalAreaM2, totalAreaHa: totalAreaM2 / 10000,
+      areaM2, areaHa: areaM2 / 10000, irrigatedAreaM2: areaM2, irrigatedAreaHa: areaM2 / 10000,
+      firstPipePsi: inSpan.length ? inSpan[0].pPipe : null,
+      lastPipePsi: inSpan.length ? inSpan[inSpan.length - 1].pPipe : null,
+      firstPipeActualPsi: inSpan.length ? inSpan[0].pPipeActual : null,
+      lastPipeActualPsi: inSpan.length ? inSpan[inSpan.length - 1].pPipeActual : null,
       qRequiredGpm: qReq, qActualGpm: qAct,
       deviationPct: qReq > 0 ? (qAct / qReq - 1) * 100 : null,
       cumFrictionPsi: meta && meta.cumFrictionPsi != null ? meta.cumFrictionPsi
@@ -763,14 +855,16 @@ function spanReport(result) {
   });
 }
 /* جدول ماء وتوقيت نظري: زمن لفة 100% وموضع برج أخير افتراضان معلنان قابلان للتعديل. */
-function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: rawLast = null, sectorAngleDeg: rawSector = 360 }) {
+function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: rawLast = null, sectorAngleDeg: rawSector = 360, irrigatedAreaM2: rawIrrigatedArea = null }) {
   const Q = numericValue(rawQ), L = numericValue(rawL), revHours100 = numericValue(rawRev),
     lastTowerR = rawLast == null || rawLast === '' ? null : numericValue(rawLast),
     sectorAngleDeg = numericValue(rawSector);
   if (!(Q > 0) || !(L > 0) || !(revHours100 > 0)) throw new Error('تصرف وطول وزمن لفة لازمة');
   if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   const R = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
-  const areaM2 = Math.PI * L * L * sectorAngleDeg / 360;
+  const totalAreaM2 = Math.PI * L * L * sectorAngleDeg / 360;
+  const areaM2 = rawIrrigatedArea != null && numericValue(rawIrrigatedArea) > 0
+    ? numericValue(rawIrrigatedArea) : totalAreaM2;
   const flowM3h = Q * GPM_TO_M3H;
   const depth100 = flowM3h * revHours100 / areaM2 * 1000; // مم في لفة عند 100%
   const speed100 = 2 * Math.PI * R / (revHours100 * 60); // م/دقيقة برج أخير عند 100%
@@ -785,7 +879,10 @@ function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: r
       revHours: possible ? revHours100 * d / depth100 : null,
       lastTowerSpeedMMin: possible ? speed100 * depth100 / d : null };
   });
-  return { areaHa: areaM2 / 10000, areaM2, sectorAngleDeg, flowM3h, depth100Mm: depth100,
+  return { areaHa: areaM2 / 10000, areaM2, irrigatedAreaHa: areaM2 / 10000,
+    totalAreaHa: totalAreaM2 / 10000, totalAreaM2,
+    unirrigatedAreaHa: Math.max(0, totalAreaM2 - areaM2) / 10000,
+    sectorAngleDeg, flowM3h, depth100Mm: depth100,
     depthPerDayMm: flowM3h * 24 / areaM2 * 1000, revHours100, lastTowerR: R,
     speed100MMin: speed100, rows, targets,
     basis: 'نظري: زمن لفة 100% وموضع البرج الأخير افتراضان معلنان؛ بلا انزلاق ولا فقد رياح/تبخر' };
@@ -914,7 +1011,7 @@ function rateStripSVG(result) {
     return area > 0 ? r.qActual * GPM_TO_M3H / area * 1000 : 0;
   });
   const liveRates = rates.filter(v => v != null);
-  const target = result.Q * GPM_TO_M3H / (Math.PI * result.L * result.L) * 1000; // مم/ساعة منتظم
+  const target = result.Q * GPM_TO_M3H / (result.annulusAreaM2 || Math.PI * result.L * result.L) * 1000; // على الحلقات المروية فقط
   const lo = target * 0.7, hi = target * 1.3;
   const actualLo = Math.min(...liveRates), actualHi = Math.max(...liveRates);
   const color = v => { const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
@@ -922,7 +1019,7 @@ function rateStripSVG(result) {
   const parts = ['<svg direction="ltr" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="شريط معدل الإضافة على طول الجهاز" xmlns="http://www.w3.org/2000/svg">'];
   parts.push('<text x="' + padL + '" y="20" font-size="15" font-weight="bold" fill="#14532d">معدل الإضافة الموضعي (مم/ساعة) على طول الجهاز</text>');
   parts.push('<text data-legend="rate" x="' + padL + '" y="40" font-size="12.5" fill="#5c6d60">وسيلة الإيضاح: المستهدف المنتظم ' + target.toFixed(3) +
-    ' مم/ساعة، ومقياس اللون ±30% حوله، والفعلي ' + actualLo.toFixed(3) + '–' + actualHi.toFixed(3) + ' مم/ساعة، والسهم قيمة خارج المقياس</text>');
+    ' مم/ساعة على المساحة المروية، ومقياس اللون ±30% حوله، والفعلي ' + actualLo.toFixed(3) + '–' + actualHi.toFixed(3) + ' مم/ساعة، والسهم قيمة خارج المقياس</text>');
   result.rows.forEach((r, i) => {
     if (rates[i] == null) return; // موضع مسدود: حلقته ضمن حلقة الرشاش المجاور
     const x0 = X(r.b0), x1 = X(r.b1);
@@ -963,6 +1060,9 @@ function metricSummary(result) {
     forwardM3h: result.forward.Q * GPM_TO_M3H, forwardDiffPct: result.forwardDiffPct,
     endPipeBar: result.forward.pipeEnd * PSI_TO_BAR, endNozzleBar: result.forward.pNozEnd * PSI_TO_BAR,
     avgFull: result.avgFull, avgCont: result.avgCont, depthMmDay: result.grossDepthMmDay,
+    cuhPct: result.cuhPct, requiredDeviation: result.requiredDeviation,
+    irrigatedAreaHa: result.irrigatedAreaM2 / 10000, totalAreaHa: result.totalAreaM2 / 10000,
+    unirrigatedAreaHa: result.unirrigatedAreaM2 / 10000, roundingMode: result.roundingMode,
     imperial: { basePsi: result.Pp, forwardGpm: result.forward.Q,
       endPipePsi: result.forward.pipeEnd, gpmPerAcre: result.gpmPerAcre } };
 }
@@ -1093,6 +1193,9 @@ const RESULT_DEFS = [
   { id: 'sumEnd', view: 'summary', label: 'ضغط نهاية أنبوب فعلي' },
   { id: 'sumAvg', view: 'summary', label: 'متوسط مقاس كامل' },
   { id: 'sumDepth', view: 'summary', label: 'عمق إجمالي فعلي' },
+  { id: 'sumArea', view: 'summary', label: 'مساحة مروية وغير مروية' },
+  { id: 'sumCuh', view: 'summary', label: 'CUh Heermann–Hein' },
+  { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
   { id: 'rateStrip', view: 'hydraulics', label: 'شريط معدل الإضافة' },
@@ -1175,6 +1278,7 @@ function neoPrintHTML(result, opts = {}) {
   const press = psi => m ? n(psi * PSI_TO_BAR) + ' بار' : n(psi) + ' psi';
   const sr = spanReport(result);
   const tm = timingTable({ Q: result.Q, L: result.L, sectorAngleDeg: result.sectorAngleDeg,
+    irrigatedAreaM2: result.irrigatedAreaM2,
     revHours100: opts.revHours100 || 12, lastTowerR: opts.lastTowerR || null });
   const mat = materialsList(result, { systemId: opts.systemId,
     pipeHeightM: opts.pipeHeightM == null ? null : opts.pipeHeightM,
@@ -1226,13 +1330,16 @@ function neoPrintHTML(result, opts = {}) {
       ['طول الجهاز', n(result.L, 1) + ' م'],
       ['زاوية الدوران', n(result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg, 0) + '°' +
         ((result.sectorAngleDeg == null || result.sectorAngleDeg === 360) ? ' (دائرة كاملة)' : ' (قطاع جزئي)')],
-      ['المساحة المغطاة', n(tm.areaHa, 2) + ' هكتار'],
+      ['المساحة المروية / الكلية / غير المروية', n(tm.irrigatedAreaHa, 2) + ' / ' + n(tm.totalAreaHa, 2) + ' / ' + n(tm.unirrigatedAreaHa, 2) + ' هكتار'],
       [result.basePInput != null ? 'ضغط قاعدة البيفوت المدخل عند أول الخط' : 'ضغط قاعدة البيفوت اللازم', press(result.Pp)],
-      ['ضغط نهاية الأنبوب الفعلي', press(result.forward.pipeEnd)],
-      ['ضغط فوهة آخر مخرج الفعلي', press(result.forward.pNozEnd)],
+      ['ضغط نهاية الأنبوب الفعلي عند آخر مخرج', press(result.forward.pipeEnd)],
+      ['ضغط فوهة آخر مخرج الفعلي بعد الدروب', press(result.forward.pNozEnd)],
       ['التصرف الثابت', flow(result.Q)],
       ['مجموع الباقة الأمامي', flow(result.forward.Q) + ' (' + n(result.forwardDiffPct) + '% من الثابت)'],
-      ['معدل التطبيق (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
+      ['معدل التطبيق على المساحة المروية (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
+      ['CUh — انتظام Heermann–Hein', n(result.cuhPct, 1) + '% (مرجح بالبعد عن المركز)'],
+      ['انحراف عن التصرف المطلوب', 'متوسط مطلق ' + n(result.requiredDeviation.meanAbsPct, 1) + '% مرجح بالمطلوب؛ أقصى بلا قيد أصغر مقاس ' + n(result.requiredDeviation.unforcedMaxAbsPct, 1) + '%'],
+      ['تقريب المقاس الكامل', result.roundingMode === 'nearest' ? 'أقرب مقاس كامل' : 'لأعلى بحد تصرف 97%'],
       ['عمق لفة عند مؤقت 100%', n(tm.depth100Mm) + ' مم في ' + n(tm.revHours100, 1) + ' ساعة (نظري)'],
       ['عدد مواضع الأنبوب / الرشاشات / السدادات',
         n(result.pipeOutlets, 0) + ' / ' + n(result.sprinklerCount, 0) + ' / ' + n(result.plugCount, 0)],
@@ -1250,7 +1357,7 @@ function neoPrintHTML(result, opts = {}) {
   const page2 = '<section class="neo-page">' + head('مواصفات النظام') +
     tbl(['البحر (البرج)', 'النوع', 'الكود', 'الطول م', 'مواضع أنبوب', 'رشاشات', 'سدادات', 'خطوة مخرج م', 'تباعد رشاشات م'],
       sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' +
-        (x.span === sr.length ? 'بحر أخير' : 'بحر برج') + '</td><td dir="ltr">S' + x.span + '</td><td>' +
+        (x.dry ? 'بحر غير مروي (فارغ/مسدد كليًا)' : x.span === sr.length ? 'بحر أخير' : 'بحر برج') + '</td><td dir="ltr">S' + x.span + '</td><td>' +
         n(x.lengthM, 1) + '</td><td>' + n(x.pipeOutlets, 0) + '</td><td>' + n(x.sprinklers, 0) +
         '</td><td>' + n(x.plugs, 0) + '</td><td>' + n(x.outletStepM) + '</td><td>' +
         n(x.sprinklerSpacingM) + '</td></tr>')) +
@@ -1262,28 +1369,43 @@ function neoPrintHTML(result, opts = {}) {
           [sz, sizeColor(opts.systemId || 'senninger_up3', +sz).diameterMm, c]), 'عدد الفواني بالمقاس')) +
     '</section>';
   const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
-    tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف التصرف %', 'فقد ضغط البحر', 'فقد تراكمي', 'ضغط أنبوب أول/آخر مخرج'],
+    tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف عن المطلوب %', 'احتكاك البحر', 'احتكاك تراكمي حتى آخر مخرج البحر', 'ضغط أنبوب أول/آخر مخرج فعلي'],
       sr.map(x => {
         const rows = result.rows.filter(r => r.span === x.span);
         const prevCum = x.span > 1 ? sr[x.span - 2].cumFrictionPsi : 0;
         return '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + flow(x.qRequiredGpm) +
           '</td><td>' + flow(x.qActualGpm) + '</td><td>' + n(x.deviationPct) + '</td><td>' +
           press(x.cumFrictionPsi - prevCum) + '</td><td>' + press(x.cumFrictionPsi) + '</td><td>' +
-          (rows.length ? press(rows[0].pPipe) + ' / ' + press(rows[rows.length - 1].pPipe) : 'بلا بخاخات') + '</td></tr>';
+          (rows.length ? press(rows[0].pPipeActual) + ' / ' + press(rows[rows.length - 1].pPipeActual) : 'بلا بخاخات') + '</td></tr>';
       })) +
-    '<p class="neo-note">احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين، ' +
-    'والمجموع الأمامي بالمقاسات الكاملة عند ضغط القاعدة.</p></section>';
+    (() => {
+      const segRows = (result.frictionSegments || []).map(seg =>
+        '<tr><td>' + esc(seg.label) + '</td><td>' + n(seg.fromM, 2) + ' ← ' + n(seg.toM, 2) +
+        '</td><td>' + n(seg.lengthM, 3) + '</td><td>' + flow(seg.flowGpm) + '</td><td>' +
+        press(seg.lossPsi) + '</td><td>' + press(seg.cumLossPsi) + '</td><td>' +
+        press(seg.endPipePsi) + '</td><td>' + press(seg.actualLossPsi) + '</td><td>' +
+        press(seg.actualEndPipePsi) + '</td></tr>');
+      const chunks = [];
+      for (let k = 0; k < segRows.length; k += 24) chunks.push(segRows.slice(k, k + 24));
+      return chunks.map((chunk, ci) => tbl(
+        ['قطعة الأنبوب', 'من ← إلى م', 'طول القطعة م', 'تصرف القطعة التصميمي',
+         'احتكاك القطعة تصميمي', 'احتكاك تراكمي تصميمي', 'ضغط أنبوب نهاية القطعة تصميمي',
+         'احتكاك القطعة فعلي', 'ضغط أنبوب نهاية القطعة فعلي'], chunk,
+        'احتكاك كل قطعة أنبوب بين مخرجين' + (ci ? ' — تابع' : ''), 'neo-friction-chunk')).join('');
+    })() +
+    '<p class="neo-note">احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين. ' +
+    'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات الكاملة عند ضغط القاعدة؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب.</p></section>';
   const page4 = '<section class="neo-page">' + head('معدل التطبيق لكل برج') +
     '<div class="neo-drawing">' + rateStripSVG(result) + '</div>' +
-    tbl(['البحر (البرج)', 'مساحة هكتار', 'معدل متوسط مم/ساعة', 'أقسام البحر 1–5 مم/ساعة'],
-      sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + n(x.areaHa, 3) +
+    tbl(['البحر (البرج)', 'مساحة مروية هكتار', 'معدل متوسط مم/ساعة', 'أقسام البحر 1–5 مم/ساعة'],
+      sr.map(x => '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')' + (x.dry ? ' — غير مروي' : '') + '</td><td>' + n(x.irrigatedAreaHa, 3) +
         '</td><td><b>' + n(x.avgRateMmH) + '</b></td><td dir="ltr">' +
-        x.sectionsMmH.map(v => v == null ? 'لا رشاش' : v.toFixed(1)).join(' · ') + '</td></tr>')) +
+        x.sectionsMmH.map(v => v == null ? 'غير مروي' : v.toFixed(1)).join(' · ') + '</td></tr>')) +
     tbl(['مؤقت %', 'عمق مم/لفة', 'زمن لفة ساعة', 'سرعة برج أخير م/دقيقة'],
       tm.rows.map(t => '<tr><td>' + t.timerPct + '</td><td>' + n(t.depthMm, 1) + '</td><td>' +
         n(t.revHours, 1) + '</td><td>' + n(t.lastTowerSpeedMMin) + '</td></tr>'),
       'جدول الماء والتوقيت (نظري)') +
-    '<p class="neo-note">' + esc(tm.basis) + '. معدل الإضافة متوسط عمق على مساحة الحلقة لا شدة لحظية.</p></section>';
+    '<p class="neo-note">' + esc(tm.basis) + '. العمق ومعدل الإضافة على المساحة المروية فقط؛ البحر الفارغ/المسدد كليًا غير مروي. معدل الإضافة متوسط عمق على مساحة الحلقة لا شدة لحظية.</p></section>';
   const page5 = '<section class="neo-page">' + head('تجميعة الدروب') +
     (mat.purchaseBlocked
       ? '<p class="neo-warn"><b>قائمة الشراء محجوبة</b> — ' + esc(mat.purchaseBlockReasons.join('؛ ')) + '</p>'
@@ -1314,18 +1436,18 @@ function neoPrintHTML(result, opts = {}) {
           (r.mark === 'pc' ? 'جزئي الدائرة' : r.mark === 'dual' ? 'مزدوج ÷2' : plug ? 'سدادة' : '') +
           '</td><td>' + (result.regulator && !plug
             ? press(result.regulator.setPsi) + (r.regOk ? '' : ' — جائع') : '—') +
-          '</td><td>' + press(r.pPipe) + ' / ' + press(r.pNozActual) + '</td><td>' +
-          flow(r.qReq) + ' / ' + flow(r.qActual) + '</td><td class="neo-tick">☐</td></tr>';
+          '</td><td>' + press(r.pPipeActual) + ' / ' + press(r.pNozActual) + '</td><td>' +
+          flow(r.qReq) + ' / ' + flow(r.qActual) + '</td><td>' + n(r.deviationPct, 1) + '</td><td class="neo-tick">☐</td></tr>';
       });
       /* دفعات قصيرة لا تنكسر داخل الصفحة، وكل دفعة تحمل سطر تعريف البحر
          في رأسها (و«تابع» بعد الأولى) فتقرأ كل ورقة مستمرة لوحدها حتى لو
          لم يكرر المتصفح عنوان thead عند كسر الجدول الطويل. */
       const chunks = [];
-      if (!outletRows.length) chunks.push(['<tr><td colspan="11">بحر بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا توزيع</td></tr>']);
+      if (!outletRows.length) chunks.push(['<tr><td colspan="13">بحر بلا بخاخات — غير مروي — طول أنبوب فقط، بلا مواضع ولا توزيع</td></tr>']);
       for (let k = 0; k < outletRows.length; k += 20) chunks.push(outletRows.slice(k, k + 20));
       return chunks.map((chunk, ci) =>
         tbl(['مخرج جهاز', 'موضع داخل البحر', 'رشاش شغال', 'مسافة من المركز م', 'خطوة م', 'تباعد م', 'مقاس', 'علامة', 'منظم',
-            'ضغط أنبوب/رشاش', 'تصرف مطلوب/فعلي', 'تأشير فني'], chunk,
+            'ضغط أنبوب عند المخرج/ضغط رشاش', 'تصرف مطلوب/فعلي', 'انحراف عن المطلوب %', 'تأشير فني'], chunk,
           'بحر ' + x.span + ' (برج ' + x.span + ') — طول ' + x.lengthM.toFixed(1) + ' م' +
             (ci ? ' — تابع' : ''), 'neo-outlet-chunk')).join('');
     }).join('') +
@@ -1445,7 +1567,7 @@ function sanitizeState(st) {
       max: id === 'windLat' ? 90 : id === 'windLon' ? 180 : null });
     if (v != null) out[id] = v;
   });
-  const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'],
+  const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'], roundingMode: ['up97','nearest'],
     system: Object.keys(SYSTEMS), windFetchPeriodType: ['annual','seasonal'],
     windPeriodType: ['','annual','seasonal'] };
   Object.entries(enums).forEach(([id, vals]) => { if (vals.includes(st[id])) out[id] = st[id]; });
@@ -1894,7 +2016,7 @@ if (typeof document !== 'undefined') {
     renderDeviceRecord();
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
-    'baseP', 'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'regSet', 'pipeH', 'clearance',
+    'baseP', 'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'roundingMode', 'regSet', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
@@ -2160,6 +2282,8 @@ if (typeof document !== 'undefined') {
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
       (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
         ? ' — افتراض معلن: قطر الابتلال غير منشور لهذه العائلة فلا يُحسب ولا تُعرض شدة لحظية' : '') +
+      ' — تقريب المقاس: ' + (r && r.roundingMode === 'nearest' ? 'أقرب مقاس كامل' : 'لأعلى بحد تصرف 97%') +
+      (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية' : '') +
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
       ' — إصدار ' + currentVersion();
   }
@@ -2297,7 +2421,8 @@ if (typeof document !== 'undefined') {
       const input = { Q: inputQgpm(), spans, IDmm: fieldValue('IDmm'), C: fieldValue('C'),
         dropM: fieldValue('dropM'), baseP: inputBasePsi(), endBasis: $('endBasis').value, endP: inputEndPsi(),
         systemId: sysSel.value, familyId: famSel.value, minSize: fieldValue('minSize'),
-        shapePct: fieldValue('shape'), marks, regulatorSetPsi: inputRegPsi(),
+        shapePct: fieldValue('shape'), roundingMode: $('roundingMode') ? $('roundingMode').value : 'up97',
+        marks, regulatorSetPsi: inputRegPsi(),
         sectorAngleDeg: $('sectorAngle') && $('sectorAngle').value !== '' ? fieldValue('sectorAngle') : 360,
         pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? fieldValue('pcAngle') : 180 };
       const r = last = design(input);
@@ -2305,7 +2430,7 @@ if (typeof document !== 'undefined') {
         ' ID=' + input.IDmm + 'mm C=' + input.C + ' drop=' + input.dropM + 'm ' +
         (input.baseP != null ? 'base=' + input.baseP.toFixed(2) + 'psi'
           : 'end=' + input.endP.toFixed(2) + 'psi(' + input.endBasis + ')') + ' system=' + input.systemId +
-        ' family=' + input.familyId + ' shape=' + input.shapePct + '%';
+        ' family=' + input.familyId + ' shape=' + input.shapePct + '% rounding=' + input.roundingMode;
       const f = r.family, ms = metricSummary(r), m = units === 'metric';
       const flow = gpm => m ? f2(gpm * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(gpm, 1) + ' GPM';
       const press = psi => m ? f2(psi * PSI_TO_BAR) + ' بار' : f2(psi) + ' psi';
@@ -2315,12 +2440,15 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumLength"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
           <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة لازم'}</span></div>
           <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
-          <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية أنبوب فعلي</span></div>
-          <div class="card"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل</span></div>
-          <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي عند تشغيل 24 ساعة (على تصرف الباقة الفعلي)</span></div>
+          <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية الأنبوب الفعلي عند آخر مخرج</span></div>
+          <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط مقاس كامل — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}</span></div>
+          <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي على المساحة المروية عند تشغيل 24 ساعة</span></div>
+          <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
+          <div class="card" data-result="sumCuh"><b>${f2(ms.cuhPct, 1)}%</b><span>CUh — انتظام Heermann–Hein مرجح بالبعد عن المركز</span></div>
+          <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
-        احتكاك ${press(r.fric)}، ضغط فوهة أخيرة ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
+        احتكاك تصميمي حتى آخر مخرج ${press(r.fric)}، ضغط فوهة آخر مخرج الفعلي بعد الدروب ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
         <p class="note">${m ? 'مرجع إمبراطوري منفصل: قاعدة ' + f2(ms.imperial.basePsi) + ' psi — أمامي ' +
           f2(ms.imperial.forwardGpm, 1) + ' GPM — نهاية أنبوب ' + f2(ms.imperial.endPipePsi) + ' psi — ' +
           f2(ms.imperial.gpmPerAcre) + ' gpm/acre.'
@@ -2336,37 +2464,46 @@ if (typeof document !== 'undefined') {
         'طول الجهاز: ' + f2(ms.lengthM, 1) + ' م (' + input.spans.length + ' بحور/أبراج)',
         (input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط: ' : 'ضغط قاعدة لازم: ') + press(r.Pp),
         'مجموع الباقة أمامي: ' + flow(r.forward.Q) + ' (' + f2(ms.forwardDiffPct) + '% من الثابت)',
-        'ضغط نهاية أنبوب فعلي: ' + press(r.forward.pipeEnd),
+        'ضغط نهاية الأنبوب الفعلي عند آخر مخرج: ' + press(r.forward.pipeEnd),
+        'مساحة مروية: ' + f2(ms.irrigatedAreaHa) + ' ها من ' + f2(ms.totalAreaHa) + ' ها كلية' +
+          (ms.unirrigatedAreaHa > 0.005 ? ' (غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها)' : ''),
+        'CUh Heermann–Hein: ' + f2(ms.cuhPct, 1) + '% — متوسط انحراف مطلق عن المطلوب: ' +
+          f2(ms.requiredDeviation.meanAbsPct, 1) + '%',
         'متوسط مقاس كامل: #' + f2(ms.avgFull),
         'عمق إجمالي فعلي: ' + f2(ms.depthMmDay) + ' مم/يوم عند تشغيل 24 ساعة',
         r.pipeOutlets + ' موضع أنبوب، ' + r.sprinklerCount + ' رشاشًا' +
           (r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''),
-        'احتكاك: ' + press(r.fric) + ' — ضغط فوهة أخيرة: ' + press(r.forward.pNozEnd)
+        'احتكاك تصميمي حتى آخر مخرج: ' + press(r.fric) + ' — ضغط فوهة آخر مخرج بعد الدروب: ' + press(r.forward.pNozEnd)
       ].join('\n'));
       $('profile').innerHTML = profileSVG(r);
       $('rateStrip').innerHTML = rateStripSVG(r);
 
       const sr = spanReport(r);
-      $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر (برج)</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة ها</th><th>مطلوب م³/ساعة</th><th>فعلي م³/ساعة</th><th>انحراف %</th><th>فقد تراكمي بار</th><th>معدل متوسط مم/س</th><th>أقسام البحر 1–5 مم/س</th></tr></thead><tbody>' +
-        sr.map(s => `<tr id="span-${s.span}"><td>بحر ${s.span} (برج ${s.span})</td><td>${f2(s.lengthM, 1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${f2(s.areaHa, 3)}</td><td>${f2(s.qRequiredGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.qActualGpm * GPM_TO_M3H, 2)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.cumFrictionPsi * PSI_TO_BAR, 3)}</td><td><b>${f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'لا رشاش' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
-        `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a, s) => a + s.lengthM, 0), 1)}</b></td><td><b>${sr.reduce((a, s) => a + s.pipeOutlets, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.plugs, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.sprinklers, 0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a, s) => a + s.areaHa, 0), 3)}</b></td><td><b>${f2(sr.reduce((a, s) => a + s.qRequiredGpm, 0) * GPM_TO_M3H, 1)}</b></td><td><b>${f2(sr.reduce((a, s) => a + s.qActualGpm, 0) * GPM_TO_M3H, 1)}</b></td><td colspan="4"></td></tr>` +
+      const qUnitSpan = m ? 'م³/ساعة' : 'GPM', pUnitSpan = m ? 'بار' : 'psi';
+      const qvSpan = gpm => f2(m ? gpm * GPM_TO_M3H : gpm, 2);
+      const pvSpan = psi => psi == null ? '—' : f2(m ? psi * PSI_TO_BAR : psi, 3);
+      $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر (برج)</th><th>طول م</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة مروية ها</th><th>مطلوب ' + qUnitSpan + '</th><th>فعلي ' + qUnitSpan + '</th><th>انحراف عن المطلوب %</th><th>احتكاك البحر ' + pUnitSpan + '</th><th>احتكاك تراكمي ' + pUnitSpan + '</th><th>ضغط أنبوب أول/آخر مخرج ' + pUnitSpan + '</th><th>معدل متوسط مم/س</th><th>أقسام البحر 1–5 مم/س</th></tr></thead><tbody>' +
+        sr.map(s => `<tr id="span-${s.span}"><td>بحر ${s.span} (برج ${s.span})${s.dry ? ' — غير مروي' : ''}</td><td>${f2(s.lengthM, 1)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${s.dry ? '0 — غير مروي' : f2(s.irrigatedAreaHa, 3)}</td><td>${qvSpan(s.qRequiredGpm)}</td><td>${qvSpan(s.qActualGpm)}</td><td>${f2(s.deviationPct)}</td><td>${pvSpan(s.spanFrictionPsi)}</td><td>${pvSpan(s.cumFrictionPsi)}</td><td>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)}</td><td><b>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'غير مروي' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
+        `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a, s) => a + s.lengthM, 0), 1)}</b></td><td><b>${sr.reduce((a, s) => a + s.pipeOutlets, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.plugs, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.sprinklers, 0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a, s) => a + s.irrigatedAreaHa, 0), 3)}</b></td><td><b>${qvSpan(sr.reduce((a, s) => a + s.qRequiredGpm, 0))}</b></td><td><b>${qvSpan(sr.reduce((a, s) => a + s.qActualGpm, 0))}</b></td><td colspan="6"></td></tr>` +
         '</tbody></table>';
-      /* 7) بطاقة لكل بحر على الموبايل بأرقام أساسية */
+      /* بطاقة موبايل لكل بحر بنفس الوحدات والتسميات، بلا جدول عريض */
       $('spanCards').innerHTML = sr.map(s => `<div class="span-card">
-        <h3>بحر ${s.span} — يحمله برج ${s.span}</h3>
+        <h3>بحر ${s.span} — يحمله برج ${s.span}${s.dry ? ' — غير مروي' : ''}</h3>
         <dl>
           <dt>الطول</dt><dd>${f2(s.lengthM, 1)} م</dd>
           <dt>رشاشات</dt><dd>${s.sprinklers} من ${s.pipeOutlets} موضع${s.plugs ? ' (' + s.plugs + ' سدادة)' : ''}</dd>
+          <dt>مساحة مروية</dt><dd>${s.dry ? '0 — غير مروي' : f2(s.irrigatedAreaHa, 3) + ' ها'}</dd>
           <dt>تباعد رشاشات</dt><dd>${f2(s.sprinklerSpacingM)} م</dd>
-          <dt>مطلوب / فعلي</dt><dd>${f2(s.qRequiredGpm * GPM_TO_M3H, 2)} / ${f2(s.qActualGpm * GPM_TO_M3H, 2)} م³/ساعة</dd>
-          <dt>انحراف</dt><dd>${f2(s.deviationPct)}%</dd>
-          <dt>معدل متوسط</dt><dd>${f2(s.avgRateMmH)} مم/ساعة</dd>
+          <dt>مطلوب / فعلي</dt><dd>${qvSpan(s.qRequiredGpm)} / ${qvSpan(s.qActualGpm)} ${qUnitSpan}</dd>
+          <dt>انحراف عن المطلوب</dt><dd>${f2(s.deviationPct)}%</dd>
+          <dt>احتكاك البحر / تراكمي</dt><dd>${pvSpan(s.spanFrictionPsi)} / ${pvSpan(s.cumFrictionPsi)} ${pUnitSpan}</dd>
+          <dt>ضغط أنبوب أول/آخر مخرج</dt><dd>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)} ${pUnitSpan}</dd>
+          <dt>معدل متوسط</dt><dd>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH) + ' مم/ساعة'}</dd>
         </dl></div>`).join('');
-
-      const tm = timingTable({ Q: input.Q, L: r.L, sectorAngleDeg: input.sectorAngleDeg, revHours100: fieldValue('revH100') || 12,
+      const tm = timingTable({ Q: input.Q, L: r.L, sectorAngleDeg: input.sectorAngleDeg, irrigatedAreaM2: r.irrigatedAreaM2, revHours100: fieldValue('revH100') || 12,
         lastTowerR: $('lastTowerR').value === '' ? null : fieldValue('lastTowerR') });
       $('timing').innerHTML =
-        `<p class="note">مساحة مغطاة ${f2(tm.areaHa, 2)} ها — تصرف ${f2(tm.flowM3h, 1)} م³/ساعة — عمق لفة عند 100%: <b>${f2(tm.depth100Mm)} مم</b> في ${f2(tm.revHours100, 1)} ساعة — سرعة برج أخير (${f2(tm.lastTowerR, 1)} م) عند 100%: ${f2(tm.speed100MMin)} م/دقيقة. ${tm.basis}.</p>` +
+        `<p class="note">مساحة مروية ${f2(tm.irrigatedAreaHa, 2)} ها من ${f2(tm.totalAreaHa, 2)} ها كلية${tm.unirrigatedAreaHa > 0.005 ? ' (غير مروية ' + f2(tm.unirrigatedAreaHa, 2) + ' ها)' : ''} — تصرف ${f2(tm.flowM3h, 1)} م³/ساعة — عمق لفة عند 100%: <b>${f2(tm.depth100Mm)} مم</b> في ${f2(tm.revHours100, 1)} ساعة — سرعة برج أخير (${f2(tm.lastTowerR, 1)} م) عند 100%: ${f2(tm.speed100MMin)} م/دقيقة. ${tm.basis}.</p>` +
         '<table><thead><tr><th>مؤقت %</th><th>عمق مم/لفة</th><th>زمن لفة ساعة</th><th>سرعة برج أخير م/دقيقة</th></tr></thead><tbody>' +
         tm.rows.map(t => `<tr><td data-label="مؤقت %">${t.timerPct}</td><td data-label="عمق مم/لفة">${f2(t.depthMm, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>`).join('') +
         '</tbody></table><h3>حسب عمق مستهدف</h3>' +
@@ -2375,14 +2512,14 @@ if (typeof document !== 'undefined') {
         '</tbody></table>';
 
       let prevSpan = 0;
-      const zeroSep = m => `<tr class="tower-sep"><td colspan="12">بحر ${m.span} (برج ${m.span}) — طول البحر ${f2(m.lengthM, 1)} م · بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا مسافات ولا توزيع</td></tr>`;
+      const zeroSep = m => `<tr class="tower-sep"><td colspan="13">بحر ${m.span} (برج ${m.span}) — طول البحر ${f2(m.lengthM, 1)} م · بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا مسافات ولا توزيع</td></tr>`;
       const sheetRows = r.rows.map(x => {
         let sep = '';
         if (x.span !== prevSpan) {
           const zeroBefore = r.spanMeta.filter(m => m.pipeOutlets === 0 && m.span > prevSpan && m.span < x.span)
             .map(zeroSep).join('');
           const meta = r.spanMeta[x.span - 1];
-          sep = `<tr class="tower-sep"><td colspan="12">${x.span === 1 ? 'المركز — بداية بحر 1 (برج 1)' : 'برج ' + (x.span - 1) + ' — بداية بحر ' + x.span + ' الذي يحمله برج ' + x.span} · طول البحر ${f2(meta.lengthM, 1)} م · ${meta.pipeOutlets} موضع أنبوب · ${meta.sprinklers} رشاش${meta.plugs ? ' · ' + meta.plugs + ' سدادة' : ''} · خطوة مخرج ${f2(meta.outletStepM)} م</td></tr>`;
+          sep = `<tr class="tower-sep"><td colspan="13">${x.span === 1 ? 'المركز — بداية بحر 1 (برج 1)' : 'برج ' + (x.span - 1) + ' — بداية بحر ' + x.span + ' الذي يحمله برج ' + x.span} · طول البحر ${f2(meta.lengthM, 1)} م · ${meta.pipeOutlets} موضع أنبوب · ${meta.sprinklers} رشاش${meta.plugs ? ' · ' + meta.plugs + ' سدادة' : ''} · خطوة مخرج ${f2(meta.outletStepM)} م</td></tr>`;
           prevSpan = x.span;
           sep = zeroBefore + sep;
         }
@@ -2395,11 +2532,11 @@ if (typeof document !== 'undefined') {
           <td data-label="قطر فتحة">${col ? f2(col.diameterMm) + ' مم' : '—'}</td>
           <td data-label="علامة">${x.mark === 'pc' ? 'جزئي الدائرة' : x.mark === 'dual' ? 'مزدوج ÷2' : isPlug ? 'سدادة' : ''}</td>
           <td data-label="منظم">${input.regulatorSetPsi != null && !isPlug ? press(input.regulatorSetPsi) + (x.regOk ? '' : ' — جائع') + '<br>هامش دخول (أنبوب+نزول) ' + pv(x.regMarginInletPsi) + ' ' + pUnit + '<br>هامش أنبوب وحده ' + pv(x.regMarginPipePsi) + ' ' + pUnit : '—'}</td>
-          <td data-label="ضغط مخرج/رشاش ${pUnit}">${pv(x.pPipe)} / ${pv(x.pNozActual)}</td>
-          <td data-label="تصرف مطلوب/فعلي ${qUnit}">${qv(x.qReq)} / ${qv(x.qActual)}</td></tr>`;
+          <td data-label="ضغط أنبوب عند المخرج / ضغط رشاش ${pUnit}">${pv(x.pPipe)} / ${pv(x.pNozActual)}</td>
+          <td data-label="تصرف مطلوب/فعلي ${qUnit}">${qv(x.qReq)} / ${qv(x.qActual)}</td><td data-label="انحراف عن المطلوب %">${isPlug ? '—' : f2(x.deviationPct, 1)}</td></tr>`;
       }).join('') + r.spanMeta.filter(m => m.pipeOutlets === 0 && m.span > prevSpan).map(zeroSep).join('');
       $('sheet').innerHTML = '<p class="note">طول الدروب موحّد لكل المخارج: ' + f2(input.dropM) + ' م (ملاحظة لا عمود مكرر).</p>' +
-        '<table class="sheet-table"><thead><tr><th>مخرج جهاز</th><th>موضع داخل البحر</th><th>رشاش شغال</th><th>مسافة من المركز م</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>مقاس ولون توضيحي</th><th>قطر فتحة</th><th>علامة</th><th>منظم</th><th>ضغط مخرج/رشاش ' + (m ? 'بار' : 'psi') + '</th><th>تصرف مطلوب/فعلي ' + (m ? 'م³/ساعة' : 'GPM') + '</th></tr></thead><tbody>' +
+        '<table class="sheet-table"><thead><tr><th>مخرج جهاز</th><th>موضع داخل البحر</th><th>رشاش شغال</th><th>مسافة من المركز م</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>مقاس ولون توضيحي</th><th>قطر فتحة</th><th>علامة</th><th>منظم</th><th>ضغط أنبوب عند المخرج / ضغط رشاش ' + (m ? 'بار' : 'psi') + '</th><th>تصرف مطلوب/فعلي ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>انحراف عن المطلوب %</th></tr></thead><tbody>' +
         sheetRows + '</tbody></table>';
 
       const mat = materialsList(r, { systemId: input.systemId,
@@ -2849,7 +2986,7 @@ if (typeof document !== 'undefined') {
     });
   });
 }
-if (typeof module !== 'undefined') module.exports = { design, forward, checkRegulator, verifyInstallation,
+if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,

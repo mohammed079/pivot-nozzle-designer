@@ -534,3 +534,13 @@ body.dark .area-planting-direction{color:#35C48D}
 .area-equation[hidden],.area-tips[hidden],.area-side-warning[hidden],.area-total-top[hidden]{display:none!important}
 body.dark .area-detail-filter{background:#18211E;color:var(--ink)}
 @media print{body.area-page .area-detail-filter{display:none!important}}
+
+/* five-points-mobile: بطاقات بحور وجدول تركيب مقروءة على الموبايل */
+@media (max-width:640px){
+  .span-card dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .span-card dt,.span-card dd{min-width:0;overflow-wrap:anywhere}
+  .span-card dd{text-align:end}
+  #sheet td{gap:10px}
+  #sheet td::before{flex:0 1 46%}
+  #sheet td>:not(.chip){min-width:0;overflow-wrap:anywhere}
+}
