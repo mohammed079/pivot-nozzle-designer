@@ -20,7 +20,7 @@ if (typeof PSI_TO_BAR === 'undefined' && typeof require !== 'undefined') {
 const PSI_PER_M = 1.42233; // رأس ماء: 1 م ≈ 1.42233 psi
 const SYSTEMS = {
   senninger_up3: { label: 'Senninger UP3 — المقاس n/64 بوصة', denominator: 64, k: 0.0071,
-    kBasis: 'k≈0.0071 من جدول UP3 الرسمي (MS2043)؛ Cd يتدرج بالمقاس 0.955–0.979 فلا Cd عام',
+    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #6–25 من جدول SENNPAQ II (جالون/psi)، والأنصاف باستيفاء K/n² بين الجارين، وخارج #6–25 ‏K=0.0071·n²',
     source: 'https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0' },
   nelson_3tn_3nv: { label: 'Nelson 3TN/3NV — المقاس n/128 بوصة', denominator: 128, k: 0.00174,
     kBasis: 'k=0.00174 موثّق ضد جدول Nelson 3TN/3NV الرسمي طبعة 6/23 بانحراف متوسط 0.3%؛ وRainTek RVN إعادة تسمية تُنمذج بنفس k لا مصدر مستقل',
@@ -30,6 +30,38 @@ const SYSTEMS = {
     source: 'https://www.kometirrigation.com/en/products/rapid-fit-nozzles' },
 };
 
+/* معاملات مقاسات UP3 الصحيحة #6–25 من جدول SENNPAQ II كما حددها محمد:
+   q = K(n)·√P بالجالون/دقيقة وpsi. الأنصاف داخل المدى باستيفاء خطي
+   لمعامل K/n² بين المقاسين الصحيحين المجاورين ثم K=c·n²، وخارج #6–25
+   يبقى K=0.0071·n². الأنظمة الأخرى تبقى K=k·n² بمعامل نظامها. */
+const UP3_SIZE_K = { 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
+  11: 0.8596, 12: 1.0243, 13: 1.2033, 14: 1.398, 15: 1.6051, 16: 1.8277,
+  17: 2.0641, 18: 2.3145, 19: 2.5774, 20: 2.8534, 21: 3.1412, 22: 3.4409,
+  23: 3.7532, 24: 4.0729, 25: 4.4102 };
+function nozzleCoeff(systemId, n) {
+  if (!(n > 0)) return 0;
+  if (systemId === 'senninger_up3' && n >= 6 && n <= 25) {
+    if (Number.isInteger(n)) return UP3_SIZE_K[n];
+    const lo = Math.floor(n), hi = Math.ceil(n);
+    const cLo = UP3_SIZE_K[lo] / (lo * lo), cHi = UP3_SIZE_K[hi] / (hi * hi);
+    return (cLo + (cHi - cLo) * (n - lo)) * n * n;
+  }
+  return SYSTEMS[systemId].k * n * n;
+}
+/* عكس q=K(n)·√P للمقاس المستمر: داخل #6–25 يُعكس K(n) نفسه (استيفاء K/n²
+   بين الصحيحين) بتنصيف على القطعة، وخارج المدى بالمعامل العام. */
+function continuousNozzleSize(systemId, q, pPsi) {
+  const target = q / Math.sqrt(Math.max(pPsi, 0.01));
+  if (systemId === 'senninger_up3' && target >= UP3_SIZE_K[6] && target <= UP3_SIZE_K[25]) {
+    let lo = 6, hi = 25;
+    for (let it = 0; it < 80; it++) {
+      const mid = (lo + hi) / 2;
+      if (nozzleCoeff(systemId, mid) < target) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+  return Math.sqrt(target / SYSTEMS[systemId].k);
+}
 function hwPsi(Qgpm, Lm, C, IDm) {
   if (Qgpm <= 0 || Lm <= 0) return 0;
   const Q = Qgpm * 6.30902e-5; // m³/s
@@ -424,7 +456,7 @@ function validateInputs(v) {
 function normalizeAllowHalfSizes(value) {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
-function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSizes = false) {
+function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSizes = false, systemId = null) {
   if (!(nCont > 0)) return minSize;
   const step = normalizeAllowHalfSizes(allowHalfSizes) ? 0.5 : 1;
   const clean = n => Math.round(n / step) * step;
@@ -433,7 +465,10 @@ function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSiz
   else {
     const lo = clean(Math.floor(nCont / step) * step);
     const hi = clean(Math.ceil(nCont / step) * step);
-    n = lo >= step && (lo / nCont) ** 2 >= 0.97 ? lo : hi;
+    /* حد 97% على التصرف الفعلي بمعامل المقاس نفسه، لا على مربع النسبة وحده */
+    const flowRatio = systemId && SYSTEMS[systemId]
+      ? nozzleCoeff(systemId, lo) / nozzleCoeff(systemId, nCont) : (lo / nCont) ** 2;
+    n = lo >= step && flowRatio >= 0.97 ? lo : hi;
   }
   return Math.max(minSize, clean(n));
 }
@@ -576,7 +611,7 @@ function design(input) {
     const mark = effectiveMarks[i] || null;
     const qSide = mark === 'dual' ? qReq[i] / 2 : qReq[i];
     const pSize = regSet != null ? regSet : pInlet; // ضغط التحجيم: الضبط الثابت أو ضغط الفوهة المتغير
-    const nCont = mark === 'plug' ? null : Math.sqrt(qSide / (sys.k * Math.sqrt(Math.max(pSize, 0.01))));
+    const nCont = mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize);
     const reg = regSet != null && mark !== 'plug'
       ? checkRegulator({ setPsi: regSet, inletPsi: pInlet, q: qSide }) : null;
     return { i: i + 1, span: spanOf[i], spanOutlet: localOutlet[i], localOutlet: localOutlet[i],
@@ -599,7 +634,7 @@ function design(input) {
   let prevFull = null, prevQ = null;
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
-    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes);
+    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes, systemId);
     row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
     prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
@@ -615,7 +650,7 @@ function design(input) {
       rows.forEach(row => { if (row.nFull != null) c[row.nFull] = (c[row.nFull] || 0) + pieces(row); });
       return c;
     };
-    const flowAt = (row, n) => sys.k * n * n * Math.sqrt(Math.max(row.pNoz, 0.01)) * pieces(row);
+    const flowAt = (row, n) => nozzleCoeff(systemId, n) * Math.sqrt(Math.max(row.pNoz, 0.01)) * pieces(row);
     const moveCost = row => Math.abs(flowAt(row, row.nFull + sizeStep) - row.qReq) -
       Math.abs(flowAt(row, row.nFull) - row.qReq);
     const canMoveUp = row => row.nFull != null &&
@@ -672,8 +707,8 @@ function design(input) {
   }
   const capAdjustedRows = rows.filter(row => row.capAdjusted);
   // أمامي بالمقاسات الكاملة عند ضغط القاعدة
-  const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, regulatorSetPsi: regSet });
-  rows.forEach((row, i) => { row.qActual = fwd.q[i];
+  const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, regulatorSetPsi: regSet });
+  rows.forEach((row, i) => { row.nozzleK = row.nFull == null ? null : nozzleCoeff(systemId, row.nFull); row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
     row.pNozActual = fwd.pNoz[i]; row.pRegInletActual = regSet != null ? fwd.pInlet[i] : null;
     row.pPipeActual = fwd.pInlet[i] - dropM * PSI_PER_M; });
@@ -816,7 +851,7 @@ function design(input) {
       lastOutletQChangePct: qBase[N - 1] ? (qReq[N - 1] / qBase[N - 1] - 1) * 100 : 0 } };
 }
 
-function forward({ spans, rows, Pp, dropM, C, IDmm, k, regulatorSetPsi = null }) {
+function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, regulatorSetPsi = null }) {
   const { r } = positions(spans), N = r.length, IDm = IDmm / 1000; // مواضع أنبوب؛ السدادات تصرفها صفر من rows
   const regSet = regulatorSetPsi != null && regulatorSetPsi > 0 ? regulatorSetPsi : null;
   /* pInlet: ضغط عند مدخل المنظم/الفوهة (أنبوب + رأس دروب).
@@ -828,7 +863,9 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, regulatorSetPsi = null })
     : pInlet[i] >= regSet + 5 ? regSet : Math.max(0.01, pInlet[i] - 5);
   const flow = i => {
     const row = rows[i]; if (row.mark === 'plug' || row.nFull == null) return 0;
-    const one = k * row.nFull * row.nFull * Math.sqrt(Math.max(pSprinkler(i), 0.01));
+    const coeff = systemId && SYSTEMS[systemId] ? nozzleCoeff(systemId, row.nFull)
+      : k * row.nFull * row.nFull;
+    const one = coeff * Math.sqrt(Math.max(pSprinkler(i), 0.01));
     return row.mark === 'dual' ? 2 * one : one;
   };
   for (let it = 0; it < 200; it++) {
@@ -1456,6 +1493,7 @@ function neoPrintHTML(result, opts = {}) {
       ['عدد مواضع الأنبوب / الرشاشات / السدادات',
         n(result.pipeOutlets, 0) + ' / ' + n(result.sprinklerCount, 0) + ' / ' + n(result.plugCount, 0)],
       ['نوع البخاخ/الرشاش المستخدم', famName + ' — نظام مقاس n/' + result.system.denominator + ' بوصة'],
+      ['معامل تصرف الفوهة', esc(result.system.kBasis)],
       ['المنظمات', result.regulator
         ? n(mat.regulators.count, 0) + ' منظم بضبط ' + press(result.regulator.setPsi)
         : 'بلا منظمات (لا ضبط مدخل)'],
@@ -3150,7 +3188,7 @@ if (typeof document !== 'undefined') {
     });
   });
 }
-if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, checkRegulator, verifyInstallation,
+if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, nozzleCoeff, continuousNozzleSize, UP3_SIZE_K, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
