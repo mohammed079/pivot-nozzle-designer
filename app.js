@@ -1318,6 +1318,87 @@ function neoPrintHTML(result, opts = {}) {
 }
 
 
+
+/* ===== تصاميم فواني محفوظة بأسماء =====
+   الاسم عربي كما كتبه المستخدم (رشاش ٧)، والحالة تمر على sanitizeState نفسه
+   فتتطبع الأرقام العربية ويبقى بحر صفر والسدادات. لا تصاميم متداخلة داخل تصميم. */
+const SAVED_DESIGNS_LIMIT = 50;
+function normalizeSavedDesignName(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+}
+function sanitizeSavedDesigns(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [], seenIds = new Set(), seenNames = new Set();
+  for (const item of raw.slice(0, SAVED_DESIGNS_LIMIT)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const name = normalizeSavedDesignName(item.name);
+    if (!name || seenNames.has(name)) continue;
+    let id = typeof item.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(item.id)
+      ? item.id : 'design-' + (out.length + 1);
+    let suffix = 2;
+    while (seenIds.has(id)) id = id.slice(0, 72) + '-' + (suffix++);
+    const rawState = item.state && typeof item.state === 'object' && !Array.isArray(item.state)
+      ? { ...item.state } : {};
+    delete rawState.savedDesigns;
+    const state = sanitizeState(rawState);
+    const design = { id, name, state };
+    if (typeof item.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(item.updatedAt))
+      design.updatedAt = item.updatedAt.slice(0, 40);
+    seenIds.add(id); seenNames.add(name); out.push(design);
+  }
+  return out;
+}
+function upsertSavedDesign(list, name, state, opts = {}) {
+  const designs = sanitizeSavedDesigns(list);
+  const cleanName = normalizeSavedDesignName(name);
+  if (!cleanName) return designs;
+  const cleanState = sanitizeState({ ...(state || {}), savedDesigns: undefined });
+  delete cleanState.savedDesigns;
+  const idx = designs.findIndex(d => d.name === cleanName || (opts.id && d.id === opts.id));
+  const design = { id: idx >= 0 ? designs[idx].id
+      : (typeof opts.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(opts.id) ? opts.id
+        : 'design-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)),
+    name: cleanName, state: cleanState,
+    updatedAt: opts.updatedAt || new Date().toISOString() };
+  if (idx >= 0) designs[idx] = design;
+  else designs.unshift(design);
+  return designs.slice(0, SAVED_DESIGNS_LIMIT);
+}
+function renameSavedDesign(list, id, name) {
+  const designs = sanitizeSavedDesigns(list);
+  const cleanName = normalizeSavedDesignName(name);
+  if (!cleanName || designs.some(d => d.id !== id && d.name === cleanName)) return null;
+  if (!designs.some(d => d.id === id)) return null;
+  return designs.map(d => d.id === id ? { ...d, name: cleanName,
+    updatedAt: new Date().toISOString() } : d);
+}
+function deleteSavedDesign(list, id) {
+  return sanitizeSavedDesigns(list).filter(d => d.id !== id);
+}
+function mergeSavedDesigns(existing, incoming, opts = {}) {
+  let designs = sanitizeSavedDesigns(existing);
+  for (const design of sanitizeSavedDesigns(incoming)) {
+    const same = designs.find(d => d.id === design.id || d.name === design.name);
+    if (!same) { designs.push(design); continue; }
+    if (JSON.stringify(same.state) === JSON.stringify(design.state) && same.name === design.name) continue;
+    if (opts.preserveExisting) {
+      let name = normalizeSavedDesignName(design.name + ' (من رابط)'), n = 2;
+      while (designs.some(d => d.name === name))
+        name = normalizeSavedDesignName(design.name + ' (من رابط ' + (n++) + ')');
+      let id = design.id + '-link', k = 2;
+      while (designs.some(d => d.id === id)) id = design.id + '-link-' + (k++);
+      designs.push({ ...design, id: id.slice(0, 80), name });
+    } else {
+      designs = designs.map(d => d.id === same.id ? { ...design, id: same.id } : d);
+    }
+  }
+  return designs.slice(0, SAVED_DESIGNS_LIMIT);
+}
+function savedDesignsForShare(list, includeProject) {
+  return sanitizeSavedDesigns(list).map(d => ({ ...d,
+    state: stripProjectData(d.state, !!includeProject) }));
+}
+
 /* تحقق حالة رابط/حفظ/استيراد قبل أي innerHTML: أنواع وأرقام وقوائم بيضاء فقط،
    فلا تدخل قيم #d= الخبيثة في قالب HTML ولا تكسر الصفحة. */
 function sanitizeState(st) {
@@ -1353,6 +1434,7 @@ function sanitizeState(st) {
   const ver = numericValue(st.version, { integer: true });
   if (Number.isInteger(ver) && ver >= 1 && ver <= 100000) out.version = ver;
   if (Array.isArray(st.views)) out.views = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
+  if (Array.isArray(st.savedDesigns)) out.savedDesigns = sanitizeSavedDesigns(st.savedDesigns);
   if (Array.isArray(st.results)) out.results = st.results.filter(x => RESULT_DEFS.some(d => d.id === x));
   if (Array.isArray(st.spanBoxes)) {
     out.spanBoxes = st.spanBoxes.slice(0, 30).map(b => {
@@ -1699,7 +1781,10 @@ if (typeof document !== 'undefined') {
   }
   /* 10) حفظ تلقائي ورابط تصميم بالوصفة في hash */
   const LS_KEY = 'pivot-nozzle-design-v2';
-  const VIEWS_KEY = 'sayl-sheet-views-v1', RECORD_KEY = 'sayl-device-record-v1';
+  const VIEWS_KEY = 'sayl-sheet-views-v1', RECORD_KEY = 'sayl-device-record-v1',
+    DESIGNS_KEY = 'sayl-saved-designs-v1';
+  let savedDesigns = [];
+  try { savedDesigns = sanitizeSavedDesigns(JSON.parse(localStorage.getItem(DESIGNS_KEY) || '[]')); } catch (e) {}
   let selectedViews = [...DEFAULT_VIEWS];
   let selectedResults = RESULT_DEFS.map(r => r.id);
   try { const v = JSON.parse(localStorage.getItem('sayl-sheet-results-v1') || '{}');
@@ -1728,6 +1813,44 @@ if (typeof document !== 'undefined') {
       (importedFromLink ? ' — رابط زميل: لا يكتب فوق سجلك المحلي' : '');
     const mb = $('mobileBlockers');
     if (mb) mb.textContent = 'موانع: ' + lastBlockers.length;
+  }
+  function persistSavedDesigns(list) {
+    try { localStorage.setItem(DESIGNS_KEY, JSON.stringify(sanitizeSavedDesigns(list))); return true; }
+    catch (e) { return false; }
+  }
+  function savedDesignMessage(text) {
+    const el = $('savedDesignMsg'); if (el) el.textContent = text || '';
+  }
+  function renderSavedDesigns() {
+    const box = $('savedDesignList'); if (!box) return;
+    box.textContent = '';
+    if (!savedDesigns.length) {
+      const empty = document.createElement('p');
+      empty.className = 'note'; empty.textContent = 'لا تصاميم محفوظة بعد.';
+      box.appendChild(empty); return;
+    }
+    savedDesigns.forEach(design => {
+      const row = document.createElement('div'); row.className = 'saved-design-row';
+      const name = document.createElement('strong'); name.className = 'saved-design-name';
+      name.textContent = design.name; row.appendChild(name);
+      [['load', 'تحميل'], ['rename', 'إعادة تسمية'], ['delete', 'حذف']].forEach(([action, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'ghost saved-design-btn';
+        btn.dataset.designAction = action; btn.dataset.designId = design.id;
+        btn.textContent = label; row.appendChild(btn);
+      });
+      box.appendChild(row);
+    });
+  }
+  function setSavedDesigns(list, message) {
+    const clean = sanitizeSavedDesigns(list);
+    if (!persistSavedDesigns(clean)) {
+      savedDesignMessage('تعذر الحفظ على الجهاز: التخزين ممتلئ أو محظور.');
+      return false;
+    }
+    savedDesigns = clean; renderSavedDesigns();
+    if (message) savedDesignMessage(message);
+    return true;
   }
   /* حدث السجل = ضغطة «احسب»: تعديل محلي قبلها لا يغيّر السجل ولا الإصدار.
      رابط زميل لا يكتب فوق السجل أبدًا. */
@@ -1766,6 +1889,12 @@ if (typeof document !== 'undefined') {
       selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
     if (Array.isArray(st.results)) selectedResults = st.results;
     if (st.tech) { technicianMode = true; selectedViews = ['install']; }
+    if (Array.isArray(st.savedDesigns) && st.savedDesigns.length && !st.tech) {
+      const merged = mergeSavedDesigns(savedDesigns, st.savedDesigns, { preserveExisting: true });
+      if (JSON.stringify(merged) !== JSON.stringify(savedDesigns)) {
+        savedDesigns = merged; persistSavedDesigns(savedDesigns); renderSavedDesigns();
+      }
+    }
     if (st.transferredFrom) transferredFrom = st.transferredFrom;
     if (st.version != null) linkVersion = st.version;
     if (st.units && st.units !== units) { units = st.units; }
@@ -1812,6 +1941,7 @@ if (typeof document !== 'undefined') {
     st.views = opts.tech ? ['install'] : selectedViews;
     st.results = opts.tech ? ['installSheet'] : selectedResults;
     if (opts.tech) st.tech = 1;
+    else if (savedDesigns.length) st.savedDesigns = savedDesignsForShare(savedDesigns, includeProject);
     const rec = deviceRecord();
     st.version = currentVersion();
     if (rec && rec.name) st.transferredFrom = rec.name;
@@ -2359,14 +2489,14 @@ if (typeof document !== 'undefined') {
         ($('windManual') && $('windManual').value !== '') ||
         ($('windLat') && $('windLat').value !== ''))) $('windFold').open = true;
     run(false);
-    renderViewBoxes(); renderDeviceRecord(); applyViews();
+    renderViewBoxes(); renderDeviceRecord(); renderSavedDesigns(); applyViews();
     if (hasCalculated) {
       if ($('viewPanel')) $('viewPanel').hidden = true;
       if ($('viewLine')) $('viewLine').hidden = false;
     }
     if (technicianMode) {
       document.body.classList.add('technician');
-      ['inputsPanel','inputsLine'].forEach(id => { if ($(id)) $(id).hidden = true; });
+      ['inputsPanel','inputsLine','savedDesignsPanel'].forEach(id => { if ($(id)) $(id).hidden = true; });
       if ($('viewPanel')) $('viewPanel').hidden = true;
       if ($('viewLine')) $('viewLine').hidden = true;
       document.querySelectorAll('.action-bar #calc,#calcMobile,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
@@ -2559,10 +2689,52 @@ if (typeof document !== 'undefined') {
       catch (e) { prompt('انسخ رابط الفني (تركيب للقراءة فقط):', link); }
       setTimeout(() => { $('techLink').textContent = 'رابط فني'; }, 2000);
     });
+    on('saveDesign', 'click', () => {
+      const name = normalizeSavedDesignName($('savedDesignName') ? $('savedDesignName').value : '');
+      if (!name) { savedDesignMessage('اكتب اسم التصميم أولًا، مثل: رشاش ٧'); $('savedDesignName').focus(); return; }
+      if (savedDesigns.some(d => d.name === name) &&
+          !confirm('فيه تصميم محفوظ باسم «' + name + '». أكتب فوقه بالتصميم الحالي؟')) return;
+      const state = collectState();
+      try { state.recipe = spansToRecipe(spanBoxes.map(boxToSpan)); } catch (e) { delete state.recipe; }
+      if (setSavedDesigns(upsertSavedDesign(savedDesigns, name, state),
+          'اتحفظ التصميم «' + name + '» على الجهاز.'))
+        $('savedDesignName').value = name;
+    });
+    on('savedDesignName', 'keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); $('saveDesign').click(); }
+    });
+    on('savedDesignList', 'click', e => {
+      const btn = e.target.closest('[data-design-action]'); if (!btn) return;
+      const design = savedDesigns.find(d => d.id === btn.dataset.designId); if (!design) return;
+      if (btn.dataset.designAction === 'load') {
+        importedFromLink = false; linkVersion = null; transferredFrom = null;
+        applyState(design.state);
+        hasCalculated = true; editingInputs = false; calcAttempted = true;
+        if ($('savedDesignName')) $('savedDesignName').value = design.name;
+        if ($('inputsPanel')) $('inputsPanel').hidden = false;
+        if ($('inputsLine')) $('inputsLine').hidden = true;
+        saveState(); renderSpanBoxes(); syncRecipe(); run(false);
+        renderViewBoxes(); applyViews(); renderDeviceRecord();
+        savedDesignMessage('اتحمّل التصميم «' + design.name + '».');
+      } else if (btn.dataset.designAction === 'rename') {
+        const next = prompt('اسم التصميم الجديد:', design.name);
+        if (next == null) return;
+        const renamed = renameSavedDesign(savedDesigns, design.id, next);
+        if (!renamed) { savedDesignMessage('الاسم فاضي أو مستخدم لتصميم تاني.'); return; }
+        if (setSavedDesigns(renamed, 'اتغير اسم التصميم إلى «' + normalizeSavedDesignName(next) + '».') &&
+            $('savedDesignName') && $('savedDesignName').value === design.name)
+          $('savedDesignName').value = normalizeSavedDesignName(next);
+      } else if (btn.dataset.designAction === 'delete') {
+        if (!confirm('أحذف التصميم المحفوظ «' + design.name + '»؟')) return;
+        setSavedDesigns(deleteSavedDesign(savedDesigns, design.id),
+          'اتحذف التصميم «' + design.name + '».');
+      }
+    });
     on('exportRecord', 'click', () => {
       const payload = { kind: 'sayl-device-record', record: deviceRecord() ||
         { name: $('metaDevice').value.trim(), version: currentVersion() },
-        state: stripProjectData(collectState(), true) };
+        state: stripProjectData(collectState(), true),
+        savedDesigns: savedDesignsForShare(savedDesigns, true) };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'sayl-device-record.json'; a.click(); URL.revokeObjectURL(a.href);
@@ -2581,7 +2753,13 @@ if (typeof document !== 'undefined') {
           version: rec.version || 1, hash: stateHash(stripProjectData(payload.state, true)),
           origin: 'imported', transferredFrom, updatedAt: new Date().toISOString() }));
         importedFromLink = false; linkVersion = null;
-        applyState(payload.state); hasCalculated = true; editingInputs = false;
+        const importState = { ...payload.state };
+        const importedDesigns = sanitizeSavedDesigns(payload.savedDesigns || importState.savedDesigns);
+        delete importState.savedDesigns;
+        applyState(importState); hasCalculated = true; editingInputs = false;
+        if (importedDesigns.length)
+          setSavedDesigns(mergeSavedDesigns(savedDesigns, importedDesigns),
+            'اتستوردت ' + importedDesigns.length + ' تصاميم محفوظة.');
         renderSpanBoxes(); syncRecipe(); run(false); renderViewBoxes(); applyViews(); renderDeviceRecord();
       } catch (err) { alert('تعذر استيراد سجل الجهاز: ' + err.message); }
       e.target.value = '';
@@ -2644,4 +2822,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, checkRegu
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget,
-  ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState };
+  ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
+  upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };

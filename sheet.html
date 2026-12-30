@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261230-arabic-numbers1">
+<link rel="stylesheet" href="styles.css?v=20261230-saved-designs1">
 </head>
 <body class="sheet-page not-calculated">
 <header class="hero"><div class="hero-inner">
@@ -35,6 +35,16 @@
 </div></header>
 <div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html" aria-current="page">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
+<section class="panel saved-designs-panel" id="savedDesignsPanel">
+  <h2>تصاميم محفوظة</h2>
+  <p class="note">احفظ تصميم الفواني الحالي كله باسم تكتبه، مثل «رشاش ٧». الحفظ على هذا الجهاز ويعمل دون إنترنت، ويدخل في تصدير JSON ونسخ رابط التصميم.</p>
+  <div class="saved-design-save">
+    <div class="field"><label for="savedDesignName">اسم التصميم</label><input id="savedDesignName" type="text" placeholder="مثال: رشاش ٧" autocomplete="off"></div>
+    <button type="button" id="saveDesign">حفظ التصميم الحالي</button>
+  </div>
+  <p class="note" id="savedDesignMsg" aria-live="polite"></p>
+  <div id="savedDesignList" class="saved-design-list"></div>
+</section>
 <section class="panel inputs" id="inputsPanel">
   <div class="units-row">
     <span class="units-label">الوحدات</span>
@@ -62,8 +72,8 @@
     <p class="note">تظهر في هيدر صفحة النظرة العامة بالمطبوع فقط إن مُلئت، والفارغ منها يختفي تمامًا.</p>
     <div class="device-record" id="deviceRecord" aria-live="polite"></div>
     <div class="record-tools">
-      <button type="button" id="exportRecord" class="ghost">تصدير سجل الجهاز JSON</button>
-      <label class="ghost file-label" for="importRecordFile">استيراد سجل JSON</label>
+      <button type="button" id="exportRecord" class="ghost">تصدير سجل الجهاز والتصاميم JSON</button>
+      <label class="ghost file-label" for="importRecordFile">استيراد سجل وتصاميم JSON</label>
       <input id="importRecordFile" type="file" accept="application/json,.json" hidden>
     </div>
     <label class="check" for="includeProjectData"><input id="includeProjectData" type="checkbox"> ضمن بيانات المشروع في نسخ الرابط</label>
@@ -306,14 +316,14 @@
     <button type="button" class="ghost" role="menuitem" data-copy-results>نسخ النتائج</button>
     <button type="button" class="ghost" role="menuitem" data-whatsapp-results>مشاركة واتساب</button>
     <button id="refresh" type="button" class="ghost" role="menuitem">تحديث</button>
-    <p class="action-note">نسخ رابط: نفس التصميم بدون بيانات المشروع · رابط فني: شيت تركيب للقراءة بس بلا مدخلات · التقرير من «المزيد» ← طباعة</p>
+    <p class="action-note">نسخ رابط: نفس التصميم والتصاميم المحفوظة بدون بيانات المشروع · رابط فني: شيت تركيب للقراءة بس بلا مدخلات · التقرير من «المزيد» ← طباعة</p>
   </div>
 </nav>
 <div class="mobile-bar" id="mobileBar"><span class="mobile-name">سَيل</span><span id="mobileBlockers">موانع: 0</span><button type="button" id="calcMobile">احسب</button></div>
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261230-arabic-numbers1-marks1"></script>
+<script src="app.js?v=20261230-saved-designs1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 </body>
 </html>
