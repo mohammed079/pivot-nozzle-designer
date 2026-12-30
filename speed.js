@@ -25,15 +25,26 @@ function gallonsToM3(gal) { return gal / M3_TO_GALLONS; }
 function parseStartTime(v) {
   if (v == null || v === '') return null;
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v).trim());
-  if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('ساعة البدء بصيغة ساعة:دقيقة (مثال 06:00)');
+  if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('ساعة البدء بصيغة ساعة:دقيقة (مثال 6:00 ص)');
   return +m[1] * 60 + +m[2];
+}
+/* كل وقت يوم معروض بنظام 12 ساعة ص/م؛ القيمة الداخلية والحفظ
+   يبقيان بصيغة خانة الوقت 24 ساعة حتى لا تتغير البيانات المحفوظة. */
+function formatClock12(totalMinutes) {
+  const mins = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const hour24 = Math.floor(mins / 60);
+  const hour12 = hour24 % 12 || 12;
+  const mm = String(mins % 60).padStart(2, '0');
+  return hour12 + ':' + mm + ' ' + (hour24 < 12 ? 'ص' : 'م');
+}
+function formatStartTime12(v) {
+  const mins = parseStartTime(v);
+  return mins == null ? null : formatClock12(mins);
 }
 function clockText(totalMinutes) {
   const day = Math.floor(totalMinutes / 1440);
   const mins = Math.round(totalMinutes - day * 1440);
-  const hh = String(Math.floor(mins / 60) % 24).padStart(2, '0');
-  const mm = String(mins % 60).padStart(2, '0');
-  return { clock: hh + ':' + mm, dayOffset: day + Math.floor(mins / 1440) };
+  return { clock: formatClock12(mins), dayOffset: day + Math.floor(mins / 1440) };
 }
 function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, flow = null, flowUnit = 'm3h', startTime = null, areaHa = null }) {
   if (flow != null) flowM3h = flowToM3h(flow, flowUnit);
@@ -64,7 +75,8 @@ function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, fl
     };
   });
   return { operating: customPct == null ? null : rows.find(r => r.pct === customPct),
-    knownRow: rows.find(r => r.known), knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime, rows,
+    knownRow: rows.find(r => r.known), knownPct, knownHours, flowM3h, flowUnit, areaHa, flowGpm: flowM3h == null ? null : m3hToFlow(flowM3h, 'gpm'), startTime: startMin == null ? null : startTime,
+    startClock: startMin == null ? null : formatClock12(startMin), rows,
     basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
       (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة' + (flowUnit === 'gpm' ? ' (1 GPM = 0.227125 م³/ساعة، والكمية بالجالون)' : ' (الكمية بالمتر المكعب)')) +
       (areaHa == null ? '' : '؛ عمق اللفة (مم) = كمية مياه الدورة (م³) ÷ (مساحة الجهاز بالهكتار × 10)') +
@@ -177,7 +189,8 @@ if (typeof document !== 'undefined') {
       ' aria-pressed="' + String(d.id === selectedDeviceId) + '"><strong>' + escHtml(d.name) + '</strong>' +
       '<small>' + d.knownPct + '% ← ' + d.knownHours + ' ساعة' +
       (d.flow == null ? '' : ' · ' + d.flow + ' ' + (d.flowUnit === 'gpm' ? 'GPM' : 'م³/ساعة')) +
-      (d.areaHa == null ? '' : ' · ' + d.areaHa + ' هكتار') + '</small></button>' +
+      (d.areaHa == null ? '' : ' · ' + d.areaHa + ' هكتار') +
+      (d.startTime == null ? '' : ' · بدء ' + formatStartTime12(d.startTime)) + '</small></button>' +
       '<button type="button" class="speed-device-delete" data-speed-device-delete="' + escHtml(d.id) + '"' +
       ' aria-label="حذف جهاز ' + escHtml(d.name) + '" title="حذف">×</button></span>').join('');
     box.querySelectorAll('[data-speed-device]').forEach(b =>
@@ -284,6 +297,7 @@ if (typeof document !== 'undefined') {
     fieldError('speedAreaHa', areaHa == null || areaHa > 0 ? '' : 'مساحة الجهاز أكبر من صفر.');
     try {
       const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flowM3h, flowUnit, startTime: start, areaHa });
+      if ($('speedStartDisplay')) $('speedStartDisplay').textContent = st.startClock ? 'المعروض: ' + st.startClock : '';
       const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
       const waterUnit = flowUnit === 'gpm' ? 'جالون' : 'م³';
       const fullBox = box.querySelector && box.querySelector('#speedFullTable');
@@ -333,7 +347,8 @@ if (typeof document !== 'undefined') {
       if (window.SaylShare) SaylShare.setResults(() => {
         const pick = st.rows.filter(r => r.known || r.custom || r.pct === 100);
         return ['سَيل — إجماليات حاسبة السرعة',
-          'النقطة المعروفة: ' + st.knownPct + '% ← ' + st.knownHours.toFixed(2) + ' ساعة للفة']
+          'النقطة المعروفة: ' + st.knownPct + '% ← ' + st.knownHours.toFixed(2) + ' ساعة للفة' +
+          (st.startClock ? ' — ساعة البدء ' + st.startClock : '')]
           .concat(pick.map(r => r.pct + '%: زمن اللفة ' + r.revHours.toFixed(2) + ' ساعة' +
             (r.waterM3 == null ? '' : ' — كمية المياه ' +
               (flowUnit === 'gpm' ? r.waterGal.toFixed(0) + ' جالون' : r.waterM3.toFixed(1) + ' م³')) +
@@ -371,6 +386,7 @@ if (typeof document !== 'undefined') {
         }));
     } catch (e) {
       if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
+      if ($('speedStartDisplay')) $('speedStartDisplay').textContent = '';
       if (window.SaylShare) SaylShare.clearResults();
       if ($('speedOperatingCard')) $('speedOperatingCard').innerHTML = '';
       box.innerHTML = '<p class="note">' + e.message + '</p>';
@@ -408,4 +424,4 @@ if (typeof document !== 'undefined') {
     renderSpeed();
   });
 }
-if (typeof module !== 'undefined') module.exports = { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, GPM_TO_M3H, M3_TO_GALLONS, SPEED_DEVICES_KEY, sanitizeSpeedDevice, sanitizeSpeedDevices, upsertSpeedDevice };
+if (typeof module !== 'undefined') module.exports = { speedTable, formatClock12, formatStartTime12, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, GPM_TO_M3H, M3_TO_GALLONS, SPEED_DEVICES_KEY, sanitizeSpeedDevice, sanitizeSpeedDevices, upsertSpeedDevice };

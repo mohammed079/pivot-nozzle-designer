@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سَيل — معاينة حاسبتي السرعة والمساحات والجرر</title>
+<meta name="description" content="معاينة قبل النشر: حاسبة سرعة البيفوت وحاسبة المساحات وعدد الجرر في ملف واحد.">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLYs9mO2YrZhCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI0Y2RjFFNyIvPgo8cGF0aCBkPSJNNiA1OCBBNTIgNTIgMCAwIDEgNTggNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcyMTFEIiBzdHJva2Utd2lkdGg9IjMiLz4KPHBhdGggZD0iTTYgNTggQTM2IDM2IDAgMCAxIDQyIDIyIiBmaWxsPSJub25lIiBzdHJva2U9IiMxNzIxMUQiIHN0cm9rZS13aWR0aD0iMi41Ii8+CjxwYXRoIGQ9Ik02IDU4IEEyMCAyMCAwIDAgMSAyNiAzOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcyMTFEIiBzdHJva2Utd2lkdGg9IjIiLz4KPGxpbmUgeDE9IjYiIHkxPSI1OCIgeDI9IjUyIiB5Mj0iMTIiIHN0cm9rZT0iIzE0NkM3RSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGNpcmNsZSBjeD0iNiIgY3k9IjU4IiByPSIzLjUiIGZpbGw9IiMxNzIxMUQiLz4KPGNpcmNsZSBjeD0iNTQiIGN5PSIxMCIgcj0iNCIgZmlsbD0iI0I0NUEyOCIvPgo8L3N2Zz4K" type="image/svg+xml">
+<style>
+/* سَيل — بلاطة الميدان: ورق رملي، حبر بازلتي، خط ماء، نحاسي للأرقام الحاكمة.
+   هوية مستقلة: لا تدرجات، لا بطاقات عائمة بظلال، الزخرفة هندسة الجهاز فقط. */
+:root{--paper:#F6F1E7;--ink:#17211D;--water:#146C7E;--copper:#B45A28;--straw:#E4D9BE;--warn:#9A2A12;--line:#C9BFA3;--muted:#4C554E}
+*{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+body{margin:0;font-family:"IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink);line-height:1.65;font-size:16px;padding-bottom:128px}
+h1,h2,h3,.wordmark{font-family:"Alexandria","IBM Plex Sans Arabic",Tahoma,sans-serif;font-weight:700}
+h1{font-size:28px}h2{font-size:20px}
+a{color:var(--water)}
+.hero{border-bottom:3px solid var(--ink);padding:18px;background:var(--paper)}
+.hero-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.hero img.logo{width:56px;height:56px;flex:none}
+.wordmark{font-size:40px;line-height:1.1;position:relative;display:inline-block;padding-bottom:8px}
+.wordmark::after{content:"";position:absolute;inset-inline:0;bottom:0;height:4px;background:var(--water)}
+.wordmark::before{content:"";position:absolute;inset-inline-end:-14px;bottom:-3px;width:10px;height:10px;border-radius:50%;background:var(--copper)}
+.hero h1{margin:0}
+.hero-line{margin:2px 0 0;color:var(--water);font-weight:600;font-size:17px}
+.credit{margin-inline-start:auto;color:var(--copper);font-weight:700}
+.about{max-width:1100px;margin:8px auto 0}
+.about summary{cursor:pointer;font-weight:700}
+.topnav{border-bottom:1.5px solid var(--line);background:var(--straw)}
+.topnav nav{max-width:1100px;margin:0 auto;padding:0 14px;display:flex;gap:4px;flex-wrap:wrap}
+.topnav a{padding:10px 12px;min-height:48px;display:inline-flex;align-items:center;color:var(--ink);text-decoration:none;font-weight:600}
+.topnav a[aria-current="page"]{color:var(--water);box-shadow:inset 0 -4px 0 var(--water)}
+.bottomnav{display:none}
+main,footer{max-width:1100px;margin:0 auto;padding:6px 14px}
+footer{border-top:1.5px solid var(--line);margin-top:20px;padding-bottom:20px}
+.panel{background:transparent;border:0;border-top:2px solid var(--ink);border-radius:0;padding:16px 0;margin:18px 0;min-width:0}
+.panel[hidden]{display:none}
+.panel h2{margin:4px 0 14px;color:var(--ink)}
+.inputs h2{margin-top:26px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border:2px solid var(--water);color:var(--water);font-size:16px;vertical-align:-6px;margin-inline-end:6px;direction:ltr;background:var(--paper)}
+.units-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.units-label{font-weight:700}
+.seg{display:flex;border:2px solid var(--water);overflow:hidden}
+.seg-btn{background:var(--paper);color:var(--water);border:0;border-radius:0;min-height:48px;padding:8px 18px}
+.seg-btn.on{background:var(--water);color:#fff}
+details.meta-fold,details.recipe-fold{margin-top:16px;border:1.5px solid var(--line);padding:12px;background:var(--straw)}
+details.meta-fold summary,details.recipe-fold summary{cursor:pointer;font-weight:700;font-size:17px;min-height:48px;display:flex;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.field{position:relative;border:1.5px solid var(--line);border-top:5px solid var(--water);border-radius:0;padding:12px;background:var(--straw);display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-weight:600;min-height:1.65em;font-size:16px}
+.field small{color:var(--muted);font-size:14px}
+.field .err{min-height:1.4em}
+.field-wide{grid-column:span 2}
+@media (max-width:640px){.field-wide{grid-column:span 1}}
+label.check{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600}
+input,select,textarea{font:inherit;padding:10px;border:1.5px solid var(--ink);border-radius:0;background:#FFFDF6;color:var(--ink);min-height:48px;width:100%;min-width:0;font-size:17px}
+select{text-overflow:ellipsis}
+#family{width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--water);outline-offset:1px}
+input.bad,select.bad,textarea.bad{border:2.5px solid var(--warn);outline-color:var(--warn)}
+.err{color:var(--warn);font-weight:700;margin:0;font-size:15px}
+.error-banner{border-inline-start:8px solid var(--warn);background:#FFFDF6;color:var(--warn);padding:12px 16px;margin:16px 0;font-weight:700}
+.error-banner[hidden]{display:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip-btn{background:var(--paper);color:var(--water);border:1.5px solid var(--water);min-height:48px;padding:6px 14px;font-weight:700}
+.span-ruler{display:flex;direction:ltr;border:2px solid var(--ink);margin:12px 0;background:#FFFDF6}
+.span-ruler button{flex:1 1 0;min-width:0;background:transparent;color:var(--ink);border:0;border-inline-end:2px solid var(--water);border-radius:0;min-height:56px;padding:6px 2px;font-size:14px;line-height:1.3}
+.span-ruler button:last-child{border-inline-end:0}
+.span-ruler button.open{background:var(--water);color:#fff}
+.span-ruler .tower-mark{display:block;color:var(--copper);font-weight:700}
+.span-ruler button.open .tower-mark{color:var(--straw)}
+.span-box{border:2px solid var(--ink);border-top:6px solid var(--water);padding:14px;margin:14px 0;background:#FFFDF6}
+.span-box h3{margin:0 0 10px}
+.span-box h3 .span-badge{color:var(--copper)}
+.span-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.span-spacing-auto{font-size:1.4rem;font-weight:700;color:var(--copper);direction:ltr;unicode-bidi:isolate}
+.span-tools{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.dist-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.dist-grid .field{padding:8px}
+.plug-grid{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;font-size:15px}
+.plug-btn{width:48px;height:48px;min-height:48px;padding:0;border-radius:0;background:var(--paper);color:var(--ink);border:1.5px solid var(--line);font-weight:600;direction:ltr}
+.plug-btn.plugged{background:var(--straw);border-color:var(--copper);color:var(--copper);text-decoration:line-through;text-decoration-thickness:3px}
+.span-err{color:var(--warn);font-weight:700}
+.action-bar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;gap:8px;padding:10px 12px;background:var(--paper);border-top:2px solid var(--ink)}
+.action-bar button{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap}
+.action-bar a{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
+button{font:inherit;font-weight:700;padding:12px 22px;border:0;border-radius:0;background:var(--water);color:#fff;cursor:pointer;min-height:48px}
+button.ghost,.action-bar a.ghost{background:var(--paper);color:var(--water);border:2px solid var(--water)}
+button:hover,.action-bar a:hover{filter:brightness(1.07)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid var(--ink)}
+@media (max-width:640px){.cards{grid-template-columns:repeat(2,1fr)}}
+.card{border-bottom:1.5px solid var(--line);padding:12px;background:transparent}
+.card b{display:block;font-size:1.5rem;color:var(--copper)}
+.card span{color:var(--muted);font-size:15px}
+ul.warn{list-style:none;padding:0;margin:12px 0}
+ul.warn li{border-inline-start:8px solid var(--warn);background:#FFFDF6;padding:10px 14px;margin:8px 0;font-weight:600}
+.warn-code{display:inline-block;direction:ltr;unicode-bidi:isolate;border:1.5px solid var(--warn);color:var(--warn);padding:0 8px;margin-inline-start:8px;font-size:14px;font-weight:700}
+.warn-decisive{display:block;color:var(--muted);font-weight:400;font-size:15px;margin-top:2px}
+.warn{color:var(--warn);font-weight:600}
+.ok{color:var(--water);font-weight:700}
+.note{color:var(--muted);font-size:15px}
+.counts{font-size:1.15rem;font-weight:700}
+.num,bdi{direction:ltr;unicode-bidi:isolate}
+td,.card b,.counts{unicode-bidi:isolate}
+input[type=number]{direction:ltr}
+.drawing text{unicode-bidi:isolate}
+.drawing{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.drawing svg{min-width:640px;width:100%;height:auto;display:block}
+.tablewrap,#sheet{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:16px}
+#sheet table{min-width:780px}
+th,td{border-bottom:1.5px solid var(--line);padding:6px 8px;text-align:center;white-space:nowrap}
+thead th{background:var(--straw);position:sticky;top:0;color:var(--ink);border-bottom:2.5px solid var(--ink)}
+table.span-table{min-width:0;width:100%;font-size:15px}
+table.span-table th{white-space:normal;line-height:1.35;vertical-align:bottom}
+table.span-table td{white-space:nowrap;padding:5px 6px}
+table.span-table th:first-child,table.span-table td:first-child{position:sticky;inset-inline-start:0;background:var(--straw);z-index:1}
+tbody tr:nth-child(even){background:rgba(228,217,190,.45)}
+td.size{font-size:1.3rem;font-weight:700;color:var(--copper)}
+tr.tower-sep td{background:var(--straw);font-weight:700;color:var(--ink);text-align:start;border-top:2.5px solid var(--water)}
+.chip{display:inline-block;width:16px;height:16px;border:1.5px solid var(--ink);vertical-align:-3px;margin-inline-end:5px}
+.print-head,.print-foot{display:none}
+.span-cards{display:none}
+.assumptions ul{margin:0;padding-inline-start:20px;max-width:72ch}
+.assumptions li{margin:6px 0;max-width:72ch}
+.assump-simple{font-weight:700;color:var(--water);font-size:18px}
+details.assumptions summary{cursor:pointer}
+details.assumptions summary h2{display:inline}
+@media (min-width:900px){.assumptions ul{columns:2;column-gap:36px;max-width:none}.assumptions li{break-inside:avoid}}
+.prose{max-width:72ch}
+.prose li{margin:6px 0}
+.fam-tools{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.fam-tools .field{flex:1 1 260px}
+.report-hidden{display:none}
+@media (max-width:640px){
+  .hydraulics .tablewrap{display:none}
+  .span-cards{display:grid;gap:10px}
+  .span-card{border:1.5px solid var(--line);border-top:5px solid var(--water);padding:12px;background:#FFFDF6}
+  .span-card h3{margin:0 0 6px}
+  .span-card dl{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin:0}
+  .span-card dt{color:var(--muted)}
+  .span-card dd{margin:0;font-weight:700}
+  .wordmark{font-size:32px}table{font-size:15px}td.size{font-size:1.2rem}
+  .panel{padding:14px 0}
+  .action-bar{bottom:56px}
+  .action-bar button,.action-bar a{font-size:15px;padding:0 4px}
+  .bottomnav{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:51;background:var(--straw);border-top:2px solid var(--ink)}
+  .bottomnav a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;font-weight:700;font-size:15px}
+  .bottomnav a[aria-current="page"]{color:var(--water);box-shadow:inset 0 4px 0 var(--water)}
+  .span-box{display:none}
+  .span-box.open{display:block}
+}
+@page{size:A4;margin:14mm 10mm 16mm;
+  @bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:9pt;color:#4C554E}
+  @bottom-left{content:"سَيل";font-size:9pt;color:#4C554E}}
+@media print{
+  .inputs,.action-bar,.bottomnav,.topnav,footer,.hero,.report-hidden{display:none}
+  body{background:#fff;color:#17211D;font-size:11pt;padding-bottom:0}
+  main{max-width:none;padding:0}
+  .panel{border:0;margin:0 0 8mm;padding:0;break-inside:auto}
+  .panel h2{break-after:avoid}
+  .card{break-inside:avoid}
+  .assumptions li{break-inside:avoid}
+  details.assumptions{display:block}
+  details.assumptions summary{list-style:none}
+  .sheetwrap{break-inside:auto}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+  .tablewrap,#sheet,.drawing{overflow:visible}
+  .hydraulics .tablewrap{display:block}
+  .span-cards{display:none}
+  table,#sheet table{min-width:0;font-size:9.5pt}
+  table.span-table{min-width:0;width:100%;font-size:7.6pt}
+  table.span-table td{padding:3px 4px}
+  table.span-table th:first-child,table.span-table td:first-child{position:static}
+  .assumptions{break-inside:auto;font-size:10pt}
+  main{display:flex;flex-direction:column}
+  .print-head{order:0}#summary{order:1}.profile-panel{order:2}.hydraulics{order:3}
+  .timing-panel{order:4}.sheetwrap{order:5}.materials-panel{order:6}.assumptions{order:99}
+  .print-head{display:block;font-weight:700;font-size:14pt;color:#17211D;border-bottom:3px solid #146C7E;padding-bottom:6px;margin-bottom:8mm}
+  .print-meta{font-weight:600;font-size:11pt;color:#17211D;margin-top:4px}
+  .print-meta:empty{display:none}
+  .print-date{font-weight:600;font-size:10pt;color:#4C554E;margin-top:2px}
+  .print-foot{display:block;position:fixed;bottom:0;inset-inline:0;text-align:center;color:#4C554E;font-size:9pt;border-top:1px solid #C9BFA3;padding-top:4px;background:#fff}
+  .drawing svg{min-width:0}
+  .span-box{display:block}
+}
+.plug-fold{border:1.5px solid var(--line);padding:10px 12px;background:var(--paper)}
+.plug-fold summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+.stale{opacity:.55}
+.stale-badge{border-inline-start:8px solid var(--copper);background:#FFFDF6;color:var(--copper);padding:8px 12px;font-weight:700}
+@media print{.stale{opacity:1}.stale-badge{display:none}}
+.wind-map{position:relative;height:280px;border:1.5px solid var(--line);background:var(--paper)}
+.wind-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.wind-map-pin{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;cursor:crosshair;padding:0;z-index:3}
+.wind-map-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px}
+@media print{.wind-map,.wind-map-tools{display:none}}
+/* إصلاحات Instinct: خريطة ظاهرة، جداول داخل الحاوية، بطاقات موبايل، طباعة عرضية للشيت */
+.wind-pin-mark{position:absolute;left:50%;top:calc(50% - 13px);transform:translate(-50%,-100%);font-size:30px;pointer-events:none;z-index:2}
+.warn-code{display:block;width:fit-content;margin:4px 0 0}
+#sheet table.sheet-table{min-width:0;width:100%;font-size:14px}
+#sheet table.sheet-table th{white-space:normal;line-height:1.35;vertical-align:bottom}
+#sheet table.sheet-table td{padding:5px 5px}
+@media (max-width:640px){
+  .topnav{display:none}
+  .tablewrap,#sheet,#speedTable,#areaResult{overflow-x:visible}
+  .timing-panel table,.materials-panel table,#sheet table,#speedTable table,#areaResult table{min-width:0;width:100%}
+  .timing-panel thead,.materials-panel thead,#sheet thead,#speedTable thead,#areaResult thead{display:none}
+  .timing-panel tbody tr,.materials-panel tbody tr,#sheet tbody tr,#speedTable tbody tr,#areaResult tbody tr{display:block;border:1.5px solid var(--line);border-top:5px solid var(--water);background:#FFFDF6;padding:8px 12px;margin:10px 0}
+  .timing-panel td,.materials-panel td,#sheet td,#speedTable td,#areaResult td{display:flex;justify-content:space-between;gap:16px;white-space:normal;text-align:end;border-bottom:1px solid var(--line);padding:6px 0}
+  .timing-panel td::before,.materials-panel td::before,#sheet td::before,#speedTable td::before,#areaResult td::before{content:attr(data-label);color:var(--muted);font-weight:600;text-align:start}
+  #sheet tr.tower-sep td{display:block;text-align:start}
+  #sheet tr.tower-sep td::before{content:none}
+  .drawing{overflow-x:visible}.drawing svg{min-width:0}
+}
+@page sheet{size:A4 landscape;margin:10mm;
+  @bottom-center{content:"صفحة " counter(page) " من " counter(pages);font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;font-size:9pt;color:#4C554E}}
+@media print{
+  .sheetwrap{page:sheet}
+  #sheet{overflow:visible}
+  #sheet table.sheet-table{width:100%;min-width:0;font-size:8.5pt;table-layout:auto}
+  #sheet table.sheet-table th{white-space:normal}
+  #sheet table.sheet-table td{white-space:nowrap;padding:3px 4px}
+  table{min-width:0}
+}
+
+.speed-panel tr.speed-mark td{background:#E4D9BE;font-weight:700}
+
+</style>
+</head>
+<body>
+<header class="hero"><div class="hero-inner">
+<img class="logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSLYs9mO2YrZhCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgZmlsbD0iI0Y2RjFFNyIvPgo8cGF0aCBkPSJNNiA1OCBBNTIgNTIgMCAwIDEgNTggNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcyMTFEIiBzdHJva2Utd2lkdGg9IjMiLz4KPHBhdGggZD0iTTYgNTggQTM2IDM2IDAgMCAxIDQyIDIyIiBmaWxsPSJub25lIiBzdHJva2U9IiMxNzIxMUQiIHN0cm9rZS13aWR0aD0iMi41Ii8+CjxwYXRoIGQ9Ik02IDU4IEEyMCAyMCAwIDAgMSAyNiAzOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTcyMTFEIiBzdHJva2Utd2lkdGg9IjIiLz4KPGxpbmUgeDE9IjYiIHkxPSI1OCIgeDI9IjUyIiB5Mj0iMTIiIHN0cm9rZT0iIzE0NkM3RSIgc3Ryb2tlLXdpZHRoPSI0IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGNpcmNsZSBjeD0iNiIgY3k9IjU4IiByPSIzLjUiIGZpbGw9IiMxNzIxMUQiLz4KPGNpcmNsZSBjeD0iNTQiIGN5PSIxMCIgcj0iNCIgZmlsbD0iI0I0NUEyOCIvPgo8L3N2Zz4K" alt="">
+<div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div>
+<p class="credit">إعداد: م. محمد أحمد نوح</p>
+</div></header>
+<div class="topnav"><nav aria-label="حاسبتا المعاينة"><a href="#speedCalc">سرعة البيفوت</a><a href="#areaCalc">المساحات والجرر</a></nav></div>
+<main>
+<p class="note" style="text-align:center;font-weight:700">معاينة قبل النشر — حاسبة السرعة وحاسبة المساحات وعدد الجرر</p>
+<section class="panel speed-panel" id="speedCalc">
+  <h1>حاسبة سرعة البيفوت</h1>
+  <p class="note">أداة مستقلة قائمة بذاتها، منفصلة تمامًا عن تصميم الشيت. أدخل نقطة معروفة واحدة من جهازك: نسبة السرعة وزمن الدورة الكاملة عندها — مثال: سرعة الجهاز 70% ← 12 ساعة — والجدول يعطي زمن الدورة عند كل السرعات الباقية بالعلاقة العكسية: الزمن عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة. وأدخل تصرف البير لكمية المياه المطلوبة للدورة عند كل سرعة، وساعة البدء لمعرفة ساعة الانتهاء عند كل سرعة.</p>
+  <div class="grid">
+    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="number" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
+    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="number" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
+    <div class="field"><label for="speedCustomPct">نسبة يدوية (اختياري، %)</label><input id="speedCustomPct" type="number" placeholder="مثال: 62" min="1" max="100" step="any"><p class="err" id="err-speedCustomPct" hidden></p></div>
+    <div class="field"><label for="speedFlow">تصرف البير (م³/ساعة، اختياري)</label><input id="speedFlow" type="number" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time" lang="ar-EG"><p class="err" id="err-speedStart" hidden></p></div>
+  </div>
+  <div id="speedTable" class="tablewrap" aria-live="polite"></div>
+</section>
+<section class="panel" id="areaCalc">
+<h1>حاسبة المساحات وعدد الجرر</h1>
+<p class="note">أداة مستقلة بنفس منطق ملف المساحات: أطوال الأبراج من فوق لتحت (برج 1 ناحية السنتر وآخر برج عند الطرف) حتى 20 برجًا، واترك خانة البرج غير الموجود فارغة. نصف القطر الفعلي مجموع الأطوال، وعدد جرر كل برج = طوله ÷ عرض الجرة مقربًا لأقرب صحيح وآخر برج يأخذ الباقي حتى يطابق المجموع نصف القطر ÷ عرض الجرة مقربًا. مساحة كل برج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، لذلك برج الطرف أقل مساحة من برج السنتر ولو تساوى الطول تقريبًا.</p>
+<div class="grid">
+<div class="field"><label for="ridgeWidth">عرض الجرة (م)</label><input id="ridgeWidth" type="number" value="1.8" min="0" step="any"><small>1.8 م للبطاطس.</small><p class="err" id="err-ridgeWidth" hidden></p></div>
+<div class="field"><label for="feddanM2">حجم الفدان (م²)</label><input id="feddanM2" type="number" value="4200" min="0" step="any"><p class="err" id="err-feddanM2" hidden></p></div>
+<div class="field"><label for="nominalFeddan">المساحة الاسمية (فدان، اختياري)</label><input id="nominalFeddan" type="number" value="71.4" min="0" step="any" placeholder="مثال: 71.4"><p class="err" id="err-nominalFeddan" hidden></p></div>
+<div class="field"><label for="plantedSide">مكان الجرر المزروعة في كل برج</label><select id="plantedSide"><option value="center">ناحية السنتر</option><option value="tip">ناحية الطرف</option></select><small>المساحة تختلف حسب المكان لأن شريحة الدائرة تضيق ناحية الطرف.</small></div>
+</div>
+<h2>أطوال الأبراج من فوق لتحت (م)</h2>
+<p class="note">مع كل طول يظهر تحت خانته فورًا عدد جرر البرج ومساحته الدائرية بالفدان والهكتار وطول الجرة الطولي عند بداية البرج ونهايته (طول الجرة = 2 × √(نصف القطر الكلي² − بعد موضعها عن السنتر²))، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن.</p>
+<div class="grid">
+<div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="number" min="0" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
+<div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
+<div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p><p class="note" id="lenInfo3" aria-live="polite"></p></div>
+<div class="field"><label for="len4">طول برج 4 (م)</label><input id="len4" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len4" hidden></p><p class="note" id="lenInfo4" aria-live="polite"></p></div>
+<div class="field"><label for="len5">طول برج 5 (م)</label><input id="len5" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len5" hidden></p><p class="note" id="lenInfo5" aria-live="polite"></p></div>
+<div class="field"><label for="len6">طول برج 6 (م)</label><input id="len6" type="number" min="0" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len6" hidden></p><p class="note" id="lenInfo6" aria-live="polite"></p></div>
+<div class="field"><label for="len7">طول برج 7 (م)</label><input id="len7" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len7" hidden></p><p class="note" id="lenInfo7" aria-live="polite"></p></div>
+<div class="field"><label for="len8">طول برج 8 (م)</label><input id="len8" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len8" hidden></p><p class="note" id="lenInfo8" aria-live="polite"></p></div>
+<div class="field"><label for="len9">طول برج 9 (م)</label><input id="len9" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len9" hidden></p><p class="note" id="lenInfo9" aria-live="polite"></p></div>
+<div class="field"><label for="len10">طول برج 10 (م)</label><input id="len10" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len10" hidden></p><p class="note" id="lenInfo10" aria-live="polite"></p></div>
+<div class="field"><label for="len11">طول برج 11 (م)</label><input id="len11" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len11" hidden></p><p class="note" id="lenInfo11" aria-live="polite"></p></div>
+<div class="field"><label for="len12">طول برج 12 (م)</label><input id="len12" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len12" hidden></p><p class="note" id="lenInfo12" aria-live="polite"></p></div>
+<div class="field"><label for="len13">طول برج 13 (م)</label><input id="len13" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len13" hidden></p><p class="note" id="lenInfo13" aria-live="polite"></p></div>
+<div class="field"><label for="len14">طول برج 14 (م)</label><input id="len14" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len14" hidden></p><p class="note" id="lenInfo14" aria-live="polite"></p></div>
+<div class="field"><label for="len15">طول برج 15 (م)</label><input id="len15" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len15" hidden></p><p class="note" id="lenInfo15" aria-live="polite"></p></div>
+<div class="field"><label for="len16">طول برج 16 (م)</label><input id="len16" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len16" hidden></p><p class="note" id="lenInfo16" aria-live="polite"></p></div>
+<div class="field"><label for="len17">طول برج 17 (م)</label><input id="len17" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len17" hidden></p><p class="note" id="lenInfo17" aria-live="polite"></p></div>
+<div class="field"><label for="len18">طول برج 18 (م)</label><input id="len18" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len18" hidden></p><p class="note" id="lenInfo18" aria-live="polite"></p></div>
+<div class="field"><label for="len19">طول برج 19 (م)</label><input id="len19" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len19" hidden></p><p class="note" id="lenInfo19" aria-live="polite"></p></div>
+<div class="field"><label for="len20">طول برج 20 (م)</label><input id="len20" type="number" min="0" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len20" hidden></p><p class="note" id="lenInfo20" aria-live="polite"></p></div>
+</div>
+<h2>الجرر المزروعة في كل برج</h2>
+<p class="note">اختياري: عدد الجرر المزروعة فعلًا في كل برج، والباقي يظهر مساحة وجررًا متبقية. فارغ = صفر.</p>
+<div class="grid">
+<div class="field"><label for="planted1">جرر مزروعة في برج 1</label><input id="planted1" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted1" hidden></p></div>
+<div class="field"><label for="planted2">جرر مزروعة في برج 2</label><input id="planted2" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted2" hidden></p></div>
+<div class="field"><label for="planted3">جرر مزروعة في برج 3</label><input id="planted3" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted3" hidden></p></div>
+<div class="field"><label for="planted4">جرر مزروعة في برج 4</label><input id="planted4" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted4" hidden></p></div>
+<div class="field"><label for="planted5">جرر مزروعة في برج 5</label><input id="planted5" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted5" hidden></p></div>
+<div class="field"><label for="planted6">جرر مزروعة في برج 6</label><input id="planted6" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted6" hidden></p></div>
+<div class="field"><label for="planted7">جرر مزروعة في برج 7</label><input id="planted7" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted7" hidden></p></div>
+<div class="field"><label for="planted8">جرر مزروعة في برج 8</label><input id="planted8" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted8" hidden></p></div>
+<div class="field"><label for="planted9">جرر مزروعة في برج 9</label><input id="planted9" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted9" hidden></p></div>
+<div class="field"><label for="planted10">جرر مزروعة في برج 10</label><input id="planted10" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted10" hidden></p></div>
+<div class="field"><label for="planted11">جرر مزروعة في برج 11</label><input id="planted11" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted11" hidden></p></div>
+<div class="field"><label for="planted12">جرر مزروعة في برج 12</label><input id="planted12" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted12" hidden></p></div>
+<div class="field"><label for="planted13">جرر مزروعة في برج 13</label><input id="planted13" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted13" hidden></p></div>
+<div class="field"><label for="planted14">جرر مزروعة في برج 14</label><input id="planted14" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted14" hidden></p></div>
+<div class="field"><label for="planted15">جرر مزروعة في برج 15</label><input id="planted15" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted15" hidden></p></div>
+<div class="field"><label for="planted16">جرر مزروعة في برج 16</label><input id="planted16" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted16" hidden></p></div>
+<div class="field"><label for="planted17">جرر مزروعة في برج 17</label><input id="planted17" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted17" hidden></p></div>
+<div class="field"><label for="planted18">جرر مزروعة في برج 18</label><input id="planted18" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted18" hidden></p></div>
+<div class="field"><label for="planted19">جرر مزروعة في برج 19</label><input id="planted19" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted19" hidden></p></div>
+<div class="field"><label for="planted20">جرر مزروعة في برج 20</label><input id="planted20" type="number" min="0" step="1" placeholder="فارغ = صفر"><p class="err" id="err-planted20" hidden></p></div>
+</div>
+<div id="areaResult" aria-live="polite"></div>
+</section>
+</main>
+<footer><p>سَيل أداة حساب مستقلة غير تابعة لأي مصنّع. الأسعار والتوفر خارج الموقع.</p><p>إعداد: م. محمد أحمد نوح</p></footer>
+<script>
+'use strict';
+/* حاسبة سرعة البيفوت — أداة مستقلة تمامًا عن تصميم الشيت.
+   نقطة معروفة واحدة: نسبة سرعة وزمن الدورة عندها، والزمن عكسي مع النسبة.
+   اختياري: تصرف البير لكمية مياه الدورة، وساعة البدء لساعة الانتهاء. */
+function parseStartTime(v) {
+  if (v == null || v === '') return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v).trim());
+  if (!m || +m[1] > 23 || +m[2] > 59) throw new Error('ساعة البدء بصيغة ساعة:دقيقة (مثال 6:00 ص)');
+  return +m[1] * 60 + +m[2];
+}
+/* كل وقت يوم معروض بنظام 12 ساعة ص/م؛ القيمة الداخلية والحفظ
+   يبقيان بصيغة خانة الوقت 24 ساعة حتى لا تتغير البيانات المحفوظة. */
+function formatClock12(totalMinutes) {
+  const mins = ((Math.round(totalMinutes) % 1440) + 1440) % 1440;
+  const hour24 = Math.floor(mins / 60);
+  const hour12 = hour24 % 12 || 12;
+  const mm = String(mins % 60).padStart(2, '0');
+  return hour12 + ':' + mm + ' ' + (hour24 < 12 ? 'ص' : 'م');
+}
+function formatStartTime12(v) {
+  const mins = parseStartTime(v);
+  return mins == null ? null : formatClock12(mins);
+}
+function clockText(totalMinutes) {
+  const day = Math.floor(totalMinutes / 1440);
+  const mins = Math.round(totalMinutes - day * 1440);
+  return { clock: formatClock12(mins), dayOffset: day + Math.floor(mins / 1440) };
+}
+function speedTable({ knownPct, knownHours, customPct = null, flowM3h = null, startTime = null }) {
+  if (!(knownPct > 0 && knownPct <= 100)) throw new Error('نسبة السرعة المعروفة بين 1 و100%');
+  if (!(knownHours > 0)) throw new Error('زمن الدورة المعروف أكبر من صفر');
+  if (customPct != null && !(customPct > 0 && customPct <= 100))
+    throw new Error('النسبة اليدوية بين 1 و100%');
+  if (flowM3h != null && !(flowM3h > 0)) throw new Error('تصرف البير أكبر من صفر');
+  const startMin = parseStartTime(startTime);
+  const pcts = [];
+  for (let p = 100; p >= 5; p -= 5) pcts.push(p);
+  if (!pcts.includes(knownPct)) pcts.push(knownPct);
+  if (customPct != null && !pcts.includes(customPct)) pcts.push(customPct);
+  pcts.sort((x, y) => y - x);
+  const rows = pcts.map(p => {
+    const revHours = knownHours * knownPct / p;
+    const end = startMin == null ? null : clockText(startMin + revHours * 60);
+    return {
+      pct: p, revHours,
+      waterM3: flowM3h == null ? null : flowM3h * revHours,
+      endClock: end ? end.clock : null,
+      endDayOffset: end ? end.dayOffset : null,
+      custom: customPct != null && p === customPct,
+      known: p === knownPct
+    };
+  });
+  return { knownPct, knownHours, flowM3h, startTime: startMin == null ? null : startTime, rows,
+    basis: 'زمن الدورة عند نسبة = الزمن المعروف × النسبة المعروفة ÷ النسبة (علاقة عكسية)' +
+      (flowM3h == null ? '' : '؛ كمية مياه الدورة = تصرف البير × زمن الدورة') +
+      (startMin == null ? '' : '؛ ساعة الانتهاء = ساعة البدء + زمن الدورة') };
+}
+if (typeof document !== 'undefined') {
+  const $ = id => document.getElementById(id);
+  const num = (v, d) => '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
+  function fieldError(id, msg) {
+    const e = $('err-' + id), el = $(id);
+    if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+    if (el) el.classList.toggle('bad', !!msg);
+  }
+  function renderSpeed() {
+    const box = $('speedTable'); if (!box) return;
+    const kp = +$('speedKnownPct').value, kh = +$('speedKnownHours').value;
+    const cv = $('speedCustomPct').value.trim(), cp = cv === '' ? null : +cv;
+    const fv = $('speedFlow').value.trim(), flow = fv === '' ? null : +fv;
+    const start = $('speedStart').value.trim() || null;
+    fieldError('speedKnownPct', kp > 0 && kp <= 100 ? '' : 'النسبة بين 1 و100%.');
+    fieldError('speedKnownHours', kh > 0 ? '' : 'زمن الدورة أكبر من صفر.');
+    fieldError('speedCustomPct', cp == null || (cp > 0 && cp <= 100) ? '' : 'النسبة بين 1 و100%.');
+    fieldError('speedFlow', flow == null || flow > 0 ? '' : 'تصرف البير أكبر من صفر.');
+    fieldError('speedStart', '');
+    try {
+      const st = speedTable({ knownPct: kp, knownHours: kh, customPct: cp, flowM3h: flow, startTime: start });
+      const dayLabel = d => d === 0 ? 'نفس اليوم' : d === 1 ? 'اليوم التالي' : 'بعد ' + d + ' أيام';
+      box.innerHTML = '<table><thead><tr><th>نسبة السرعة %</th><th>زمن الدورة (ساعة)</th>' +
+        (flow == null ? '' : '<th>كمية مياه الدورة (م³)</th>') +
+        (start == null ? '' : '<th>ساعة الانتهاء</th>') +
+        '</tr></thead><tbody>' +
+        st.rows.map(r => `<tr${r.known || r.custom ? ' class="speed-mark"' : ''}><td data-label="نسبة السرعة %">${num(r.pct, Number.isInteger(r.pct) ? 0 : 1)}${r.known ? ' (معروفة)' : r.custom ? ' (يدوية)' : ''}</td><td data-label="زمن الدورة (ساعة)">${num(r.revHours, 2)}</td>` +
+          (flow == null ? '' : `<td data-label="كمية مياه الدورة (م³)">${num(r.waterM3, 1)}</td>`) +
+          (start == null ? '' : `<td data-label="ساعة الانتهاء"><bdi dir="ltr" class="num">${r.endClock}</bdi> (${dayLabel(r.endDayOffset)})</td>`) +
+          '</tr>').join('') +
+        '</tbody></table><p class="note">' + st.basis + '.</p>';
+    } catch (e) {
+      if (/ساعة البدء/.test(e.message)) fieldError('speedStart', e.message);
+      box.innerHTML = '<p class="note">' + e.message + '</p>';
+    }
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    ['speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedStart'].forEach(id => {
+      const el = $(id); if (el) el.addEventListener('input', renderSpeed);
+    });
+    renderSpeed();
+  });
+}
+if (typeof module !== 'undefined') module.exports = { speedTable };
+
+</script>
+<script>
+'use strict';
+/* حاسبة المساحات وعدد الجرر — بنفس منطق ملف محمد.
+   أطوال الأبراج من فوق لتحت: برج 1 ناحية السنتر وآخر برج عند الطرف.
+   مساحة البرج شريحة الدائرة بين بعدَي بدايته ونهايته عن السنتر على نصف الدائرة:
+   ∫[a..b] 2√(R²−x²)dx — فبرج الطرف أقل مساحة ولو تساوى الطول. */
+function sliceAreaM2(R, a, b) {
+  const F = x => x * Math.sqrt(Math.max(0, R * R - x * x)) + R * R * Math.asin(Math.min(1, x / R));
+  return F(b) - F(a);
+}
+function areaCalc({ lengths, ridgeWidthM = 1.8, feddanM2 = 4200, nominalFeddan = null,
+  planted = [], plantedSide = 'center' }) {
+  const lens = (lengths || []).filter(v => v != null && v !== '');
+  if (!lens.length) throw new Error('أدخل طول برج واحد على الأقل');
+  if (lens.length > 20) throw new Error('أطوال الأبراج حتى 20 برجًا');
+  if (lens.some(v => !(v > 0))) throw new Error('طول كل برج أكبر من صفر، واترك غير الموجود فارغًا');
+  if (!(ridgeWidthM > 0)) throw new Error('عرض الجرة أكبر من صفر');
+  if (!(feddanM2 > 0)) throw new Error('حجم الفدان أكبر من صفر');
+  if (nominalFeddan != null && !(nominalFeddan > 0)) throw new Error('المساحة الاسمية أكبر من صفر');
+  if (plantedSide !== 'center' && plantedSide !== 'tip')
+    throw new Error('مكان الجرر المزروعة ناحية السنتر أو الطرف');
+  const R = lens.reduce((s, v) => s + v, 0);
+  const totalRidges = Math.round(R / ridgeWidthM);
+  const counts = lens.map((L, i) => i < lens.length - 1 ? Math.round(L / ridgeWidthM) : 0);
+  counts[lens.length - 1] = totalRidges - counts.reduce((s, v) => s + v, 0);
+  if (counts.some(v => v < 0)) throw new Error('عدد جرر آخر برج سالب — راجع الأطوال وعرض الجرة');
+  let cum = 0, cumArea = 0;
+  const rows = lens.map((L, i) => {
+    const a = cum; cum += L; const b = cum;
+    const areaM2 = sliceAreaM2(R, a, b); cumArea += areaM2;
+    const p = planted[i] == null || planted[i] === '' ? 0 : planted[i];
+    if (!Number.isInteger(p) || p < 0 || p > counts[i])
+      throw new Error('الجرر المزروعة في برج ' + (i + 1) + ' عدد صحيح بين صفر و' + counts[i]);
+    /* المزروعة تأخذ نسبتها من طول البرج من ناحية السنتر أو الطرف،
+       فكل الجرر مزروعة = مساحة البرج كاملة. */
+    const frac = counts[i] ? p / counts[i] : 0;
+    const plantedAreaM2 = plantedSide === 'center'
+      ? sliceAreaM2(R, a, a + L * frac) : sliceAreaM2(R, b - L * frac, b);
+    return { tower: i + 1, lengthM: L, fromM: a, toM: b, ridges: counts[i],
+      /* طول الجرة الطولي عند موضعها: وتر الدائرة 2√(R²−x²) */
+      ridgeLenStartM: 2 * Math.sqrt(Math.max(0, R * R - a * a)),
+      ridgeLenEndM: 2 * Math.sqrt(Math.max(0, R * R - b * b)),
+      areaM2, areaFeddan: areaM2 / feddanM2, areaHa: areaM2 / 10000,
+      cumAreaM2: cumArea, cumFeddan: cumArea / feddanM2, cumHa: cumArea / 10000,
+      plantedRidges: p, plantedAreaM2, plantedFeddan: plantedAreaM2 / feddanM2,
+      plantedHa: plantedAreaM2 / 10000,
+      remainingRidges: counts[i] - p, remainingAreaM2: areaM2 - plantedAreaM2,
+      remainingFeddan: (areaM2 - plantedAreaM2) / feddanM2,
+      remainingHa: (areaM2 - plantedAreaM2) / 10000 };
+  });
+  const halfM2 = 0.5 * Math.PI * R * R, fullM2 = Math.PI * R * R;
+  const nominal = nominalFeddan == null ? null : (() => {
+    const nominalRadiusM = Math.sqrt(nominalFeddan * feddanM2 / Math.PI);
+    return { nominalFeddan, nominalRadiusM, radiusDiffM: R - nominalRadiusM,
+      areaDiffPct: (fullM2 / feddanM2 / nominalFeddan - 1) * 100 };
+  })();
+  return { radiusM: R, ridgeWidthM, feddanM2, totalRidges, rows,
+    halfM2, halfFeddan: halfM2 / feddanM2, halfHa: halfM2 / 10000,
+    fullM2, fullFeddan: fullM2 / feddanM2, fullHa: fullM2 / 10000,
+    plantedSide, nominal,
+    plantedRidges: rows.reduce((s, r) => s + r.plantedRidges, 0),
+    plantedFeddan: rows.reduce((s, r) => s + r.plantedFeddan, 0),
+    remainingRidges: rows.reduce((s, r) => s + r.remainingRidges, 0),
+    remainingFeddan: rows.reduce((s, r) => s + r.remainingFeddan, 0) };
+}
+
+
+if (typeof document !== 'undefined') {
+  const $ = id => document.getElementById(id);
+  const num = (v, d) => '<bdi dir="ltr" class="num">' + v.toFixed(d) + '</bdi>';
+  function fieldError(id, msg) {
+    const e = $('err-' + id), el = $(id);
+    if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+    if (el) el.classList.toggle('bad', !!msg);
+  }
+  /* نتيجة فورية تحت خانة كل طول: جرر ومساحة وطول جرة البداية/النهاية،
+     من الأطوال المدخلة حتى الآن، فلا تنتظر ملء كل الأبراج ولا المزروعة. */
+  function renderLenInfo(lengths, fieldIdx, rw, fd) {
+    for (let i = 1; i <= 20; i++) { const e = $('lenInfo' + i); if (e) e.innerHTML = ''; }
+    let r;
+    try { r = areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd }); } catch (e) { return; }
+    r.rows.forEach((x, k) => {
+      const e = $('lenInfo' + fieldIdx[k]); if (!e) return;
+      e.innerHTML = 'الجرر: ' + num(x.ridges, 0) +
+        ' · المساحة: ' + num(x.areaFeddan, 3) + ' فدان (' + num(x.areaHa, 3) + ' هكتار)' +
+        ' · طول الجرة عند البداية: ' + num(x.ridgeLenStartM, 2) + ' م' +
+        ' · عند النهاية: ' + num(x.ridgeLenEndM, 2) + ' م';
+    });
+  }
+  function renderArea() {
+    const box = $('areaResult'); if (!box) return;
+    const lengths = [], planted = [], fieldIdx = [];
+    for (let i = 1; i <= 20; i++) {
+      const lv = $('len' + i).value.trim(), pv = $('planted' + i).value.trim();
+      fieldError('len' + i, lv === '' || +lv > 0 ? '' : 'الطول أكبر من صفر أو فارغ.');
+      fieldError('planted' + i, pv === '' || (Number.isInteger(+pv) && +pv >= 0) ? '' : 'عدد صحيح لا يقل عن صفر.');
+      if (lv !== '') { lengths.push(+lv); planted.push(pv === '' ? 0 : +pv); fieldIdx.push(i); }
+    }
+    const rw = +$('ridgeWidth').value, fd = +$('feddanM2').value;
+    renderLenInfo(lengths, fieldIdx, rw, fd);
+    const nv = $('nominalFeddan').value.trim(), nominal = nv === '' ? null : +nv;
+    fieldError('ridgeWidth', rw > 0 ? '' : 'عرض الجرة أكبر من صفر.');
+    fieldError('feddanM2', fd > 0 ? '' : 'حجم الفدان أكبر من صفر.');
+    fieldError('nominalFeddan', nominal == null || nominal > 0 ? '' : 'المساحة الاسمية أكبر من صفر.');
+    try {
+      const r = areaCalc({ lengths, ridgeWidthM: rw, feddanM2: fd, nominalFeddan: nominal,
+        planted, plantedSide: $('plantedSide').value });
+      const sideAr = r.plantedSide === 'center' ? 'ناحية السنتر' : 'ناحية الطرف';
+      box.innerHTML =
+        '<h2>النتيجة</h2><div class="cards">' +
+        '<div class="card"><span>نصف القطر الفعلي (م)</span><b>' + num(r.radiusM, 2) + '</b></div>' +
+        '<div class="card"><span>عدد الجرر الكلي</span><b>' + num(r.totalRidges, 0) + '</b></div>' +
+        '<div class="card"><span>مساحة نصف الدائرة (فدان)</span><b>' + num(r.halfFeddan, 3) + '</b></div>' +
+        '<div class="card"><span>مساحة نصف الدائرة (هكتار)</span><b>' + num(r.halfHa, 3) + '</b></div>' +
+        '<div class="card"><span>مساحة الدائرة الكاملة (فدان)</span><b>' + num(r.fullFeddan, 3) + '</b></div>' +
+        '<div class="card"><span>مساحة الدائرة الكاملة (هكتار)</span><b>' + num(r.fullHa, 3) + '</b></div>' +
+        (r.nominal ? '<div class="card"><span>نصف القطر الاسمي (م)</span><b>' + num(r.nominal.nominalRadiusM, 2) + '</b></div>' +
+          '<div class="card"><span>فرق نصف القطر (م)</span><b>' + num(r.nominal.radiusDiffM, 2) + '</b></div>' +
+          '<div class="card"><span>فرق المساحة عن الاسمية %</span><b>' + num(r.nominal.areaDiffPct, 2) + '</b></div>' : '') +
+        '<div class="card"><span>جرر مزروعة (' + sideAr + ')</span><b>' + num(r.plantedRidges, 0) + '</b></div>' +
+        '<div class="card"><span>مساحة مزروعة (فدان)</span><b>' + num(r.plantedFeddan, 3) + '</b></div>' +
+        '<div class="card"><span>جرر متبقية</span><b>' + num(r.remainingRidges, 0) + '</b></div>' +
+        '<div class="card"><span>مساحة متبقية (فدان)</span><b>' + num(r.remainingFeddan, 3) + '</b></div>' +
+        '</div><div class="tablewrap"><table><thead><tr><th>البرج</th><th>الطول (م)</th>' +
+        '<th>من–إلى (م)</th><th>عدد الجرر</th><th>طول الجرة عند البداية (م)</th>' +
+        '<th>طول الجرة عند النهاية (م)</th><th>مساحة البرج (فدان)</th><th>مساحة البرج (هكتار)</th>' +
+        '<th>المساحة التراكمية (فدان)</th><th>المساحة التراكمية (هكتار)</th>' +
+        '<th>جرر مزروعة</th><th>مساحة مزروعة (فدان)</th><th>جرر متبقية</th>' +
+        '<th>مساحة متبقية (فدان)</th></tr></thead><tbody>' +
+        r.rows.map(x => '<tr><td data-label="البرج">' + num(x.tower, 0) + '</td>' +
+          '<td data-label="الطول (م)">' + num(x.lengthM, 2) + '</td>' +
+          '<td data-label="من–إلى (م)">' + num(x.fromM, 1) + '–' + num(x.toM, 1) + '</td>' +
+          '<td data-label="عدد الجرر">' + num(x.ridges, 0) + '</td>' +
+          '<td data-label="طول الجرة عند البداية (م)">' + num(x.ridgeLenStartM, 2) + '</td>' +
+          '<td data-label="طول الجرة عند النهاية (م)">' + num(x.ridgeLenEndM, 2) + '</td>' +
+          '<td data-label="مساحة البرج (فدان)">' + num(x.areaFeddan, 3) + '</td>' +
+          '<td data-label="مساحة البرج (هكتار)">' + num(x.areaHa, 3) + '</td>' +
+          '<td data-label="المساحة التراكمية (فدان)">' + num(x.cumFeddan, 3) + '</td>' +
+          '<td data-label="المساحة التراكمية (هكتار)">' + num(x.cumHa, 3) + '</td>' +
+          '<td data-label="جرر مزروعة">' + num(x.plantedRidges, 0) + '</td>' +
+          '<td data-label="مساحة مزروعة (فدان)">' + num(x.plantedFeddan, 3) + '</td>' +
+          '<td data-label="جرر متبقية">' + num(x.remainingRidges, 0) + '</td>' +
+          '<td data-label="مساحة متبقية (فدان)">' + num(x.remainingFeddan, 3) + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        '<p class="note">عدد جرر كل برج = طوله ÷ عرض الجرة مقربًا لأقرب صحيح، وآخر برج يأخذ الباقي. ' +
+        'طول الجرة الطولي عند بداية البرج ونهايته = 2 × √(نصف القطر الكلي² − بعد الموضع عن السنتر²)، ' +
+        'فيقصر ناحية الطرف ويصفر عند آخر نقطة. ' +
+        'مساحة البرج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، والتراكمية مجموع الشرائح من السنتر. ' +
+        'المقارنة الاسمية على الدائرة الكاملة: نصف القطر الاسمي = √(المساحة الاسمية × حجم الفدان ÷ π)، ' +
+        'وفرق المساحة = الفعلية الكاملة ÷ الاسمية − 1. الجرر المزروعة تأخذ نسبتها من طول برجها ' +
+        sideAr + '، فتختلف مساحتها باختلاف المكان.</p>';
+    } catch (e) {
+      box.innerHTML = '<p class="note">' + e.message + '</p>';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const ids = ['ridgeWidth', 'feddanM2', 'nominalFeddan', 'plantedSide'];
+    for (let i = 1; i <= 20; i++) ids.push('len' + i, 'planted' + i);
+    ids.forEach(id => { const el = $(id); if (el) el.addEventListener('input', renderArea); });
+    renderArea();
+  });
+}
+if (typeof module !== 'undefined') module.exports = { areaCalc, sliceAreaM2 };
+
+</script>
+</body>
+</html>
