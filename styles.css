@@ -324,9 +324,11 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 .view-box{border:2px solid var(--ink);border-top:6px solid var(--water);background:#FFFDF6;padding:14px;font-weight:700;cursor:pointer;min-height:56px;display:flex;align-items:center;gap:8px}
 .view-box input{width:24px;height:24px;min-height:24px;flex:none}
 .view-line{font-weight:700}
+.print-choice[hidden]{display:none!important}
 .print-choice{border:2px solid var(--ink);padding:14px;background:#FFFDF6;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .print-choice h2{width:100%;margin:0}
 .print-choice .note{width:100%;color:var(--warn);font-weight:700}
+.print-choice .print-option{width:100%;display:flex;gap:8px;align-items:flex-start;line-height:1.6}
 
 .saved-designs-panel h2{margin-top:0}
 .saved-design-save{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
@@ -359,7 +361,7 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
   .mobile-bar button{margin-inline-start:auto;background:var(--water);color:#fff;font-size:17px;font-weight:700;padding:4px 22px;min-height:44px}
 }
 @media print{
-  .calc-gate .view-panel,.calc-gate .view-line,.calc-gate .print-choice,.inputs-line,.mobile-bar{display:none!important}
+  .calc-gate .view-panel,.calc-gate .view-line,.print-choice,.inputs-line,.mobile-bar{display:none!important}
   body.sheet-page.print-partial main>*:not(#neoPrint){display:block!important}
   body.sheet-page.print-partial.print-block-install #installSection{display:none!important}
   body.sheet-page.print-partial #neoPrint{display:none!important}

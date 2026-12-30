@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261230-five-points1">
+<link rel="stylesheet" href="styles.css?v=20261230-print-options1">
 </head>
 <body class="sheet-page">
 <header class="hero"><div class="hero-inner">
@@ -36,6 +36,14 @@
 <div class="topnav"><nav aria-label="صفحات سَيل"><a href="index.html">الرئيسية</a><a href="sheet.html">الحاسبة</a><a href="speed.html">سرعة البيفوت</a><a href="area.html">المساحات والجرر</a><a href="guide.html">الشرح</a><a href="assumptions.html">الافتراضات والحدود</a><a href="families.html">عائلات الرشاشات</a><a href="about.html">عن الأداة</a></nav></div>
 <main>
 <p class="note">التقرير من نفس حالة التصميم في الحاسبة — عدّل في <a href="sheet.html">الحاسبة</a> ثم ارجع هنا. الطباعة وCSV ونسخ الرابط من أزرار أسفل الصفحة.</p>
+<div class="print-choice" id="printChoice" hidden>
+<h2>طباعة إيه؟</h2>
+<p class="note" id="printBlockerMsg" hidden></p>
+<label class="print-option"><input type="checkbox" id="printFrictionSegments"> ضمّن جدول احتكاك كل قطعة أنبوب في التقرير الكامل (صف لكل مخرج — طويل؛ الافتراضي جدول الأبراج بس)</label>
+<button type="button" id="printShown">المعروض (جزئية)</button>
+<button type="button" id="printFull">التقرير الكامل</button>
+<button type="button" id="printCancel" class="ghost">إلغاء</button>
+</div>
 <div class="report-hidden" aria-hidden="true">
 <input id="metaProject"><input id="metaClient"><input id="metaFarm"><input id="metaLocation"><input id="metaDevice"><input id="metaCrop"><input id="metaNotes">
 <input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="227.1247"><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150">
@@ -128,6 +136,6 @@
 </nav>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js"></script>
-<script src="app.js?v=20261230-five-points1"></script>
+<script src="app.js?v=20261230-print-options1"></script>
 </body>
 </html>

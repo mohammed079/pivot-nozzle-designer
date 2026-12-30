@@ -1205,6 +1205,16 @@ const RESULT_DEFS = [
   { id: 'installSheet', view: 'install', label: 'شيت التركيب مخرجًا بمخرج' },
   { id: 'materialsList', view: 'materials', label: 'قائمة المواد' },
 ];
+/* كارت المساحة المروية ظاهر افتراضيًا حتى لو جاءت الاختيارات من حفظ/رابط
+   أقدم من وجوده؛ لا يختفي إلا بإلغاء صريح مسجل sumAreaOptOut. */
+const DEFAULT_RESULTS = RESULT_DEFS.map(r => r.id);
+function withDefaultResults(results, sumAreaOptOut) {
+  const list = Array.isArray(results)
+    ? [...new Set(results.filter(x => RESULT_DEFS.some(d => d.id === x)))]
+    : [...DEFAULT_RESULTS];
+  if (!sumAreaOptOut && !list.includes('sumArea')) list.push('sumArea');
+  return list;
+}
 const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
   'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'FAMILY_SIZE'];
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
@@ -1378,7 +1388,7 @@ function neoPrintHTML(result, opts = {}) {
           press(x.cumFrictionPsi - prevCum) + '</td><td>' + press(x.cumFrictionPsi) + '</td><td>' +
           (rows.length ? press(rows[0].pPipeActual) + ' / ' + press(rows[rows.length - 1].pPipeActual) : 'بلا بخاخات') + '</td></tr>';
       })) +
-    (() => {
+    (opts.includeFrictionSegments ? (() => {
       const segRows = (result.frictionSegments || []).map(seg =>
         '<tr><td>' + esc(seg.label) + '</td><td>' + n(seg.fromM, 2) + ' ← ' + n(seg.toM, 2) +
         '</td><td>' + n(seg.lengthM, 3) + '</td><td>' + flow(seg.flowGpm) + '</td><td>' +
@@ -1392,8 +1402,9 @@ function neoPrintHTML(result, opts = {}) {
          'احتكاك القطعة تصميمي', 'احتكاك تراكمي تصميمي', 'ضغط أنبوب نهاية القطعة تصميمي',
          'احتكاك القطعة فعلي', 'ضغط أنبوب نهاية القطعة فعلي'], chunk,
         'احتكاك كل قطعة أنبوب بين مخرجين' + (ci ? ' — تابع' : ''), 'neo-friction-chunk')).join('');
-    })() +
-    '<p class="neo-note">احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين. ' +
+    })() : '') +
+    '<p class="neo-note">جدول الأبراج أعلاه هو الافتراضي؛ جدول القطع التفصيلي (صف لكل مخرج) اختياري من خانة الطباعة. ' +
+    'احتكاك Hazen–Williams قطعة قطعة على القطر الداخلي ومعامل C المدخلين. ' +
     'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات الكاملة عند ضغط القاعدة؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب.</p></section>';
   const page4 = '<section class="neo-page">' + head('معدل التطبيق لكل برج') +
     '<div class="neo-drawing">' + rateStripSVG(result) + '</div>' +
@@ -1576,6 +1587,7 @@ function sanitizeState(st) {
   });
   if (typeof st.family === 'string' && /^[a-z0-9_.-]+$/i.test(st.family)) out.family = st.family;
   if (typeof st.autosys === 'boolean') out.autosys = st.autosys;
+  if (typeof st.sumAreaOptOut === 'boolean') out.sumAreaOptOut = st.sumAreaOptOut;
   if (st.tech) out.tech = 1;
   const ver = numericValue(st.version, { integer: true });
   if (Number.isInteger(ver) && ver >= 1 && ver <= 100000) out.version = ver;
@@ -1935,9 +1947,11 @@ if (typeof document !== 'undefined') {
   let savedDesigns = [];
   try { savedDesigns = sanitizeSavedDesigns(JSON.parse(localStorage.getItem(DESIGNS_KEY) || '[]')); } catch (e) {}
   let selectedViews = [...DEFAULT_VIEWS];
-  let selectedResults = RESULT_DEFS.map(r => r.id);
+  let sumAreaOptOut = false;
+  try { sumAreaOptOut = localStorage.getItem('sayl-sheet-sum-area-optout-v1') === '1'; } catch (e) {}
+  let selectedResults = withDefaultResults(null, sumAreaOptOut);
   try { const v = JSON.parse(localStorage.getItem('sayl-sheet-results-v1') || '{}');
-    if (Array.isArray(v)) selectedResults = v; } catch (e) {}
+    if (Array.isArray(v)) selectedResults = withDefaultResults(v, sumAreaOptOut); } catch (e) {}
   try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || '{}');
     if (Array.isArray(v) && v.length) selectedViews = v.filter(x => VIEW_DEFS.some(d => d.id === x)); } catch (e) {}
   if (!selectedViews.length) selectedViews = [...DEFAULT_VIEWS];
@@ -2020,7 +2034,8 @@ if (typeof document !== 'undefined') {
     'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
-    const st = { units, spanBoxes, autosys: $('autosys').checked, views: selectedViews, results: selectedResults };
+    const st = { units, spanBoxes, autosys: $('autosys').checked, views: selectedViews,
+      results: selectedResults, sumAreaOptOut };
     FIELD_IDS.forEach(id => {
       if (!$(id)) return;
       const el = $(id);
@@ -2036,7 +2051,9 @@ if (typeof document !== 'undefined') {
     if (!Object.keys(st).length) return;
     if (Array.isArray(st.views) && st.views.length)
       selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
-    if (Array.isArray(st.results)) selectedResults = st.results;
+    if (typeof st.sumAreaOptOut === 'boolean') sumAreaOptOut = st.sumAreaOptOut;
+    if (Array.isArray(st.results))
+      selectedResults = st.tech ? st.results : withDefaultResults(st.results, sumAreaOptOut);
     if (st.tech) { technicianMode = true; selectedViews = ['install']; }
     if (Array.isArray(st.savedDesigns) && st.savedDesigns.length && !st.tech) {
       const merged = mergeSavedDesigns(savedDesigns, st.savedDesigns, { preserveExisting: true });
@@ -2249,8 +2266,10 @@ if (typeof document !== 'undefined') {
       '</div>').join('');
     box.querySelectorAll('[data-result-box]').forEach(cb => cb.addEventListener('change', () => {
       selectedResults = [...box.querySelectorAll('[data-result-box]:checked')].map(x => x.dataset.resultBox);
-      try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults)); } catch (e) {}
-      applyViews();
+      sumAreaOptOut = !selectedResults.includes('sumArea');
+      try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults));
+        localStorage.setItem('sayl-sheet-sum-area-optout-v1', sumAreaOptOut ? '1' : '0'); } catch (e) {}
+      saveState(); applyViews();
     }));
     box.querySelectorAll('[data-view-box]').forEach(cb => cb.addEventListener('change', () => {
       selectedViews = [...box.querySelectorAll('[data-view-box]:checked')].map(x => x.dataset.viewBox);
@@ -2541,6 +2560,7 @@ if (typeof document !== 'undefined') {
 
       const mat = materialsList(r, { systemId: input.systemId,
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
+        includeFrictionSegments: !!($('printFrictionSegments') && $('printFrictionSegments').checked),
         clearanceM: $('clearance').value === '' ? null : fieldValue('clearance') });
       $('materials').innerHTML = mat.purchaseBlocked
         ? '<p class="warn"><b>قائمة الشراء محجوبة</b> — ' + esc(mat.purchaseBlockReasons.join('؛ ')) +
@@ -2993,6 +3013,6 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
-  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, BLOCKING_CODES, blockingWarnings, warningTarget,
+  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };
