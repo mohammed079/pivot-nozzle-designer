@@ -339,8 +339,9 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 .area-total-top{position:sticky;top:0;z-index:20;background:var(--straw);border:2px solid var(--ink);padding:10px 14px;font-weight:700;margin:12px 0}
 .area-toggles{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-weight:700}
 @media (max-width:640px){
-  .topnav{display:block;overflow-x:auto}
-  .topnav nav{flex-wrap:nowrap;min-width:max-content}
+  .topnav{display:block;overflow-x:visible}
+  .topnav nav{flex-wrap:wrap;min-width:0;width:100%;box-sizing:border-box;padding:0 6px;gap:0}
+  .topnav a{flex:1 1 auto;justify-content:center;padding:8px 7px;font-size:15px;white-space:nowrap}
   body.sheet-page{padding-bottom:170px}
   body.sheet-page .bottomnav{display:none}
   body.sheet-page .action-bar{bottom:52px}
