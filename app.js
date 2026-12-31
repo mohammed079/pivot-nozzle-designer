@@ -20,8 +20,8 @@ if (typeof PSI_TO_BAR === 'undefined' && typeof require !== 'undefined') {
 const PSI_PER_M = 1.42233; // رأس ماء: 1 م ≈ 1.42233 psi
 const SYSTEMS = {
   senninger_up3: { label: 'Senninger UP3 — المقاس n/64 بوصة', denominator: 64, k: 0.0071,
-    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #6–25 من جدول SENNPAQ II (جالون/psi)، والأنصاف باستيفاء K/n² بين الجارين داخل #6–25 فقط، ولا يُختار مقاس خارج مدى الجدول',
-    source: 'https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0' },
+    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #4–25: #6–25 من جدول SENNPAQ II، و#4 K=0.1112 و#5 K=0.1752 والأنصاف #4.5–16.5 بمعاملاتها الصريحة من كتالوج Senninger Pivot Irrigation Products (متري)، ديسمبر 2026، ص6 «UP3 Nozzle Flows» بملاءمة q/√P، والأنصاف الأعلى باستيفاء K/n² بين الجارين داخل #4–25 فقط، ولا يُختار مقاس خارج مدى الجدول',
+    source: 'https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf' },
   nelson_3tn_3nv: { label: 'Nelson 3TN/3NV — المقاس n/128 بوصة', denominator: 128, k: 0.00174,
     kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #9–50 مشتقًا بملاءمة q/√P من جدول Nelson 3TN/3NV الرسمي طبعة 6/23، ولا أنصاف لهذا النظام، ولا يُختار مقاس خارج #9–50',
     source: 'https://nelsonirrigation.com/library/3TN_3NV%20NOZZLE%20CHART.pdf' },
@@ -37,16 +37,21 @@ const SYSTEMS = {
    RainTek RVN من عمود 15 psi الموثق في كتالوج RainTek 2024 ص17 وحده،
    لا من جدول Nelson. الأنصاف لSenninger UP3 فقط داخل مدى جدوله باستيفاء K/n² بين الجارين؛
    ولا يُختار مقاس خارج مدى الجدول المنشور للعائلة. */
-const UP3_SIZE_K = { 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
+const UP3_SIZE_K = { 4: 0.1112, 5: 0.1752, 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
   11: 0.8596, 12: 1.0243, 13: 1.2033, 14: 1.398, 15: 1.6051, 16: 1.8277,
   17: 2.0641, 18: 2.3145, 19: 2.5774, 20: 2.8534, 21: 3.1412, 22: 3.4409,
   23: 3.7532, 24: 4.0729, 25: 4.4102 };
+/* معاملات أنصاف صريحة من كتالوج Senninger المتري ديسمبر 2026 ص6؛
+   ما فوق #16.5 يبقى باستيفاء K/n² بين المقاسين الكاملين المجاورين. */
+const UP3_HALF_K = { 4.5: 0.1416, 5.5: 0.2121, 6.5: 0.2975, 7.5: 0.3970,
+  8.5: 0.5115, 9.5: 0.6401, 10.5: 0.7828, 11.5: 0.9401, 12.5: 1.1124,
+  13.5: 1.2990, 14.5: 1.5003, 15.5: 1.7151, 16.5: 1.9451 };
 const NELSON_SIZE_K = { 9: 0.1379, 10: 0.1698, 11: 0.2046, 12: 0.2485, 13: 0.2911, 14: 0.3338, 15: 0.3901, 16: 0.4423, 17: 0.4994, 18: 0.5534, 19: 0.6233, 20: 0.6936, 21: 0.7521, 22: 0.8334, 23: 0.9048, 24: 0.9980, 25: 1.0768, 26: 1.1703, 27: 1.2546, 28: 1.3661, 29: 1.4607, 30: 1.5636, 31: 1.6558, 32: 1.7801, 33: 1.8977, 34: 2.0156, 35: 2.1246, 36: 2.2326, 37: 2.3846, 38: 2.5218, 39: 2.6625, 40: 2.7984, 41: 2.9641, 42: 3.1014, 43: 3.2503, 44: 3.3997, 45: 3.5624, 46: 3.7212, 47: 3.9102, 48: 4.0670, 49: 4.2088, 50: 4.3982 };
 const KOMET_SIZE_K = { 8: 0.0991, 9: 0.1399, 10: 0.1757, 11: 0.2102, 12: 0.2506, 13: 0.2927, 14: 0.3460, 15: 0.3923, 16: 0.4513, 17: 0.5082, 18: 0.5755, 19: 0.6437, 20: 0.7144, 21: 0.7871, 22: 0.8679, 23: 0.9486, 24: 1.0356, 25: 1.1114, 26: 1.2060, 27: 1.2932, 28: 1.4044, 29: 1.4962, 30: 1.6110, 31: 1.7133, 32: 1.8173, 33: 1.8764, 34: 2.0079, 35: 2.1426, 36: 2.2743, 37: 2.3987, 38: 2.5366, 39: 2.6737, 40: 2.8134, 41: 2.9532, 42: 3.0974, 43: 3.2735, 44: 3.4368, 45: 3.5624, 46: 3.7516, 47: 3.8917, 48: 4.0661, 49: 4.2377, 50: 4.4121, 51: 4.5610, 52: 4.7510 };
 const RAINTEK_RVN_SIZE_K = { 9: 0.1368, 10: 0.1704, 11: 0.2040, 12: 0.2479, 13: 0.2918, 14: 0.3331, 15: 0.3899, 16: 0.4415, 17: 0.4983, 18: 0.5525, 19: 0.6223, 20: 0.6946, 21: 0.7514, 22: 0.8340, 23: 0.9037, 24: 0.9966, 25: 1.0767, 26: 1.1696, 27: 1.2548, 28: 1.3659, 29: 1.4614, 30: 1.5647, 31: 1.6551, 32: 1.7790, 33: 1.8978, 34: 2.0165, 35: 2.1250, 36: 2.2334, 37: 2.3858, 38: 2.5226, 39: 2.6620, 40: 2.7989, 41: 2.9641, 42: 3.1010, 43: 3.2507, 44: 3.4005, 45: 3.5631, 46: 3.7206, 47: 3.9091, 48: 4.0666, 49: 4.2086, 50: 4.3971 };
 const FLOW_TABLES = {
   senninger_up3: { id: 'senninger_up3', brand: 'Senninger', table: 'SENNPAQ II — UP3',
-    edition: 'جدول SENNPAQ II — UP3', range: [6, 25], coefficients: UP3_SIZE_K,
+    edition: 'جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6 لمقاسات #4 و#5 والأنصاف #4.5–16.5', range: [4, 25], coefficients: UP3_SIZE_K,
     fallbackK: 0.0071, source: SYSTEMS.senninger_up3.source,
     text: SYSTEMS.senninger_up3.kBasis },
   nelson_3tn_3nv: { id: 'nelson_3tn_3nv', brand: 'Nelson', table: '3TN/3NV Nozzle Chart',
@@ -90,6 +95,7 @@ function nozzleCoeff(systemId, n, familyId = null) {
   const table = flowBasisFor(systemId, familyId);
   if (table.coefficients && n >= table.range[0] && n <= table.range[1]) {
     if (Number.isInteger(n)) return table.coefficients[n];
+    if (table.id === 'senninger_up3' && UP3_HALF_K[n] != null) return UP3_HALF_K[n];
     const lo = Math.floor(n), hi = Math.ceil(n);
     const cLo = table.coefficients[lo] / (lo * lo),
       cHi = table.coefficients[hi] / (hi * hi);
@@ -3421,7 +3427,7 @@ if (typeof document !== 'undefined') {
     });
   });
 }
-if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, halfSizesAllowed, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, checkRegulator, verifyInstallation,
+if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, halfSizesAllowed, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, checkRegulator, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
