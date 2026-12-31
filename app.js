@@ -618,9 +618,16 @@ function design(input) {
     }
     bounds[idx] = [b0, b1];
   });
-  // تشكيل معلن: عامل خطي من (1−s) عند المركز إلى (1+s) عند الطرف، والمجموع ثابت بإعادة التطبيع
+  /* تشكيل بالخطوات لا بالميل التدريجي: أول floor(n/2) من الأبراج
+     العاملة فقط بعامل (1−s) وباقي العاملة بعامل (1+s)، حيث
+     s = shapePct/100. البرج بلا فواني عاملة (صفر أو مسدد كليًا)
+     لا يدخل العدّ ولا يتأثر بمعامل، والمجموع الكلي ثابت بإعادة
+     التطبيع على التصرف الثابت. */
   const s = shapePct / 100;
-  const shapeFactor = r.map(ri => 1 + s * (2 * ri / L - 1));
+  const workingSpans = geo.spanMeta.filter(m => !m.dry).map(m => m.span);
+  const firstHalfWorking = new Set(workingSpans.slice(0, Math.floor(workingSpans.length / 2)));
+  const shapeFactor = r.map((ri, i) => geo.spanMeta[spanOf[i] - 1].dry ? 1
+    : firstHalfWorking.has(spanOf[i]) ? 1 - s : 1 + s);
   const markFactor = i => effectiveMarks[i] === 'pc' ? pcFrac : 1; /* جزئي الدائرة يروي قطاعه فقط، فتصرفه المطلوب بنسبة زاويته */
   const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i] * markFactor(i)));
   const sw = w.reduce((a, c) => a + c, 0);
@@ -2719,7 +2726,7 @@ if (typeof document !== 'undefined') {
           f2(ms.imperial.gpmPerAcre) + ' gpm/acre.'
           : 'مرجع متري منفصل: قاعدة ' + f2(ms.baseBar) + ' بار — أمامي ' + f2(ms.forwardM3h, 1) +
           ' م³/ساعة — نهاية أنبوب ' + f2(ms.endPipeBar) + ' بار.'}</p>
-        <p class="note">التشكيل ${input.shapePct}%: أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
+        <p class="note">التشكيل بالخطوات ${input.shapePct}%: أول نصف الأبراج العاملة أقل والباقي أكثر؛ فعليًا أول مخرج ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم بعد إعادة التطبيع، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         <p class="note">${r.cap14 == null ? 'حد عدد القطع لكل مقاس مزال (الخانة فارغة)، فلا توزيع زيادة.' :
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
