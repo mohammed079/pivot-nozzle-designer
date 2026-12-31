@@ -654,7 +654,7 @@ function cumFrictionAt(points, outletR, outletQ, totalQ, C, IDm) {
 /* احتكاك تراكمي بأسلوب main حرفيًا: قطعة قطعة بين المخارج بتصرف متبقٍ
    متناقص تسلسليًا، وجزء أخير حتى حد البحر إن طُلب؛ بلا إعادة جمع التصرفات
    عند كل نقطة كما في cumFrictionAt، فلا بقايا تقريب على مسار المستوي/الصفر
-   سواء كان الأساس ضغط قاعدة مدخلًا أو ضغط نهاية، وبأي مكان منظم. */
+   سواء كان الأساس الضغط المدخل عند أول الخطًا أو ضغط نهاية، وبأي مكان منظم. */
 function mainStyleCumAt(points, outletR, outletQ, totalQ, C, IDm) {
   const out = [];
   let t = 0, prev = 0, rem = totalQ, idx = 0;
@@ -747,8 +747,8 @@ function validateInputs(v) {
       (!hoseBlank(v.dropHoseLengthM) || !hoseBlank(v.dropHoseC) || !hoseBlank(v.dropFittingK)))
     e.dropHoseIdMm = 'القطر الداخلي لخرطوم الدروب مطلوب لحساب فقده؛ اكتبه بالمليمتر أو اترك خانات الخرطوم كلها فارغة.';
   const hasBaseP = v.baseP != null && v.baseP !== '';
-  if (hasBaseP) num('baseP', 'ضغط القاعدة', 0, null, true);
-  /* ضغط القاعدة المدخل هو أساس الحساب، فلا يُشترط ضغط نهاية مدخل معه */
+  if (hasBaseP) num('baseP', 'الضغط عند أول الخط', 0, null, true);
+  /* الضغط المدخل عند أول الخط هو أساس الحساب، فلا يُشترط ضغط نهاية مدخل معه */
   if (!hasBaseP) num('endP', 'ضغط النهاية', 0, null, true);
   if (v.minSize != null && v.minSize !== '') num('minSize', 'أصغر مقاس بداية', 1, null, false, true);
   if (v.shapePct != null && v.shapePct !== '') num('shapePct', 'نسبة تشكيل التوزيع', 0, 30, false, true);
@@ -804,7 +804,7 @@ function validateInputs(v) {
       (v.regulatorSetPsi == null || v.regulatorSetPsi === ''))
     e.regulatorSetPsi = 'ضبط المنظم مطلوب مع اختيار مكان المنظم.';
   if (v.regulatorPosition === 'span' && !hasBaseP)
-    e.baseP = 'منظم مدخل البحر يحتاج ضغط قاعدة مدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول المنظمات.';
+    e.baseP = 'منظم مدخل البحر يحتاج الضغط المدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول المنظمات.';
   const endParsed = parseNumberInput(v.endP), dropParsed = parseNumberInput(v.dropM);
   if (!hasBaseP && !e.endP && !e.dropM && hoseBlank(v.dropHoseIdMm) && v.endBasis === 'nozzle' &&
       endParsed.value - dropParsed.value * PSI_PER_M <= 0)
@@ -874,7 +874,7 @@ function design(input) {
   wettedDiameterM = optNum(wettedDiameterM, 'قطر ابتلال آخر رشاش', 60);
   const hasBaseP = baseP != null && baseP !== '';
   if (hasBaseP) {
-    const parsedBase = parseNumberInput(baseP, { required: true, label: 'ضغط القاعدة', min: 0, exclusiveMin: true });
+    const parsedBase = parseNumberInput(baseP, { required: true, label: 'الضغط عند أول الخط', min: 0, exclusiveMin: true });
     if (parsedBase.error) throw new Error(parsedBase.message);
     baseP = parsedBase.value;
   } else baseP = null;
@@ -985,8 +985,13 @@ function design(input) {
   const drySpans = geo.spanMeta.filter(m => m.dry);
   const dryBetween = (a, b) => drySpans.filter(m => m.startM >= r[a] && m.endM <= r[b]);
   sprIdx.forEach((idx, k) => {
-    let b0 = k === 0 ? 0 : (r[sprIdx[k - 1]] + r[idx]) / 2;
-    let b1 = k === sprIdx.length - 1 ? L : (r[idx] + r[sprIdx[k + 1]]) / 2;
+    /* أول/آخر رشاش: حد حلقته بداية/نهاية قطاع موضعه نفسه، لا المركز/الطرف؛
+       مواضع مسدودة قبل أول شغال أو بعد آخر شغال منطقة غير مروية لا تُحمَّل
+       على فوهته (كالبحر الجاف كليًا)، وإلا كبرت أول فوهة بمساحة المركز كلها. */
+    let b0 = k === 0 ? Math.max(0, r[idx] - sp[idx] / 2)
+      : (r[sprIdx[k - 1]] + r[idx]) / 2;
+    let b1 = k === sprIdx.length - 1 ? Math.min(L, r[idx] + sp[idx] / 2)
+      : (r[idx] + r[sprIdx[k + 1]]) / 2;
     if (k === 0) {
       const leading = drySpans.filter(m => m.endM <= r[idx]);
       if (leading.length) b0 = Math.max(...leading.map(m => m.endM));
@@ -1075,9 +1080,9 @@ function design(input) {
       pipeVelocity.ratioToLimit.toFixed(2) + '× حد الفحص المعتاد 2.10 م/ث. عند نفس القطر يقابل الحد ' +
       pipeVelocity.flowAtLimitGpm.toFixed(2) + ' جالون/دقيقة، وعند نفس التصرف يقابله قطر داخلي نحو ' +
       pipeVelocity.idAtLimitMm.toFixed(1) + ' مم؛ تحقق من القطر الداخلي الفعلي وحد الشركة/التصميم، فهذا تحذير لا مانع ولا يغيّر المقاسات.' });
-  /* أساسا ضغط لا يجتمعان في الحكم: قاعدة مدخلة عند أول الخط تحسب كل مخرج
+  /* أساسا ضغط لا يجتمعان في الحكم: قيمة مدخلة للضغط عند أول الخط عند أول الخط تحسب كل مخرج
      بطرح احتكاكه التراكمي منها، وضغط النهاية عندها ناتج لا مدخل حاكم.
-     وبلا قاعدة مدخلة يبقى ضغط النهاية هو الأساس وتُشتق القاعدة منه. */
+     وبلا قيمة مدخلة للضغط عند أول الخط يبقى ضغط النهاية هو الأساس وتُشتق قيمة الضغط عند أول الخط منه. */
   const elev = elevationProfile(spans, elevation);
   const flatZeroMainPath = elev.isZero;
   const elevAtOutlet = r.map(ri => elev.at(ri));
@@ -1092,9 +1097,9 @@ function design(input) {
       ? mainStyleCumAt(elev.bounds.slice(1), r, qReq, Q, C, IDm)
       : cumFrictionAt(elev.bounds.slice(1), r, qReq, Q, C, IDm);
   if (regulatorPosition === 'span' && baseP == null) throw new Error(
-    'منظم مدخل البحر يحتاج ضغط قاعدة مدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول منظمات البحور، فاكتب ضغط القاعدة الفعلي.');
+    'منظم مدخل البحر يحتاج الضغط المدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول منظمات البحور، فاكتب الضغط الفعلي عند أول الخط.');
   /* ضغط نهاية الأنبوب عند آخر مخرج: بلا منظم بحر يخصم الاحتكاك ورأس
-     المنسوب عند آخر مخرج من القاعدة؛ وبمنظم بحر تحدده إعادة ضبط آخر بحر. */
+     المنسوب عند آخر مخرج من الضغط عند أول الخط؛ وبمنظم بحر تحدده إعادة ضبط آخر بحر. */
   const endHoseLossPsi = dropHoseLossPsi(
     effectiveMarks[N - 1] === 'dual' ? qReq[N - 1] / 2 : qReq[N - 1], dropHose);
   const endPipeNoSpanReg = !dropHose.enabled && flatZeroMainPath
@@ -1104,14 +1109,14 @@ function design(input) {
       ? baseP - fric - (flatZeroMainPath ? 0 : elevAtOutlet[N - 1] * PSI_PER_M)
       : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M + endHoseLossPsi;
   if (regulatorPosition !== 'span' && !(endPipeNoSpanReg > 0)) throw new Error(baseP != null
-    ? 'ضغط القاعدة لا يكفي بعد فاقد الاحتكاك ورأس المنسوب: ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط القاعدة أو راجع المناسيب.'
+    ? 'الضغط عند أول الخط لا يكفي بعد فاقد الاحتكاك ورأس المنسوب: ضغط نهاية الأنبوب سالب أو صفر، فارفع الضغط عند أول الخط أو راجع المناسيب.'
     : 'ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
   const Pp = flatZeroMainPath
     ? (baseP != null ? baseP : endPipeNoSpanReg + fric)
     : baseP != null ? baseP
       : endPipeNoSpanReg + fric + elevAtOutlet[N - 1] * PSI_PER_M;
   if (Pp * 0.0689476 > 20) warnings.push({ code: 'BASE_PRESSURE_HIGH',
-    text: 'ضغط القاعدة ' + (baseP != null ? 'المدخل' : 'اللازم') + ' ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي والضغوط.' });
+    text: 'الضغط عند أول الخط ' + (baseP != null ? 'المدخل' : 'اللازم') + ' ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي والضغوط.' });
 
   /* وضع المنظم بحسب مكانه:
      - كل مخرج: تحجيم عند الضبط، وحارس دخول = أنبوب + رأس دروب − فقد خرطومه ≥ ضبط+5.
@@ -1120,7 +1125,7 @@ function design(input) {
        الدخول ≥ ضبط+5 (هامش المصنع/الحارس)، وإلا فهو جائع ومانع وبدايته
        تقدير محافظ دخوله − 5. ثم يخصم احتكاك البحر وفرق منسوبه حتى المخرج،
        ويضاف رأس الدروب عند الفوهة، ولا يخصم تثبيت بحر من دخول التالي.
-     - بلا منظم: ضغط الفوهة = قاعدة − احتكاك − رأس منسوب + رأس دروب − فقد خرطومه. */
+     - بلا منظم: ضغط الفوهة = الضغط عند أول الخط − احتكاك − رأس منسوب + رأس دروب − فقد خرطومه. */
   const regSet = regulatorSetPsi != null && regulatorSetPsi > 0 ? regulatorSetPsi : null;
   if (regulatorSetPsi != null && !(regulatorSetPsi > 0)) throw new Error('ضبط منظم غير صالح: ' + regulatorSetPsi);
   const rowsFlowBySpan = spans.map((_, si) =>
@@ -1129,7 +1134,7 @@ function design(input) {
   {
     for (let si = 0; si < spans.length; si++) {
       /* تثبيت ضغط لا مقاومة على التوالي: دخول كل بحر من منحنى الأنبوب قبل
-         أي تثبيت (قاعدة − احتكاك تراكمي − رأس منسوب)، فتثبيت بحر لا يخصم
+         أي تثبيت (الضغط عند أول الخط − احتكاك تراكمي − رأس منسوب)، فتثبيت بحر لا يخصم
          من دخول البحر التالي. بداية البحر تُثبَّت عند الضبط فقط إن اجتاز
          الدخول هامش المصنع/الحارس ضبط+5؛ وإن فشل فالبحر جائع ومانع،
          وبدايته تقدير محافظ دخوله − 5 لا الضبط. */
@@ -1181,7 +1186,7 @@ function design(input) {
       'توقف الحساب: ضغط تحجيم المخرج ' + (i + 1) + ' صفر أو أقل (' + pSize.toFixed(2) +
       ' psi) بعد الاحتكاك ورأس المنسوب' + (dropHose.enabled ? ' وفقد خرطوم الدروب' : '') +
       (regulatorPosition === 'span' ? ' ومنظم مدخل البحر' : '') +
-      '، فلا مقاس يحقق تصرفه. ارفع ضغط القاعدة أو راجع المناسيب والضبط وقطر الخرطوم.');
+      '، فلا مقاس يحقق تصرفه. ارفع الضغط عند أول الخط أو راجع المناسيب والضبط وقطر الخرطوم.');
     const reg = regulatorPosition === 'outlet' && mark !== 'plug'
       ? checkRegulator({ setPsi: regSet, inletPsi: pInlet, q: qSide,
           flowRange: regulatorRange ? regulatorRange.range : null }) : null;
@@ -1216,7 +1221,7 @@ function design(input) {
   const spanRegStarved = regulatorPosition === 'span' && spanReg.some(x => !x.regOk);
   if (!(endPipe > 0) && !spanRegStarved) throw new Error(
     'ضغط نهاية الأنبوب سالب أو صفر (' + endPipe.toFixed(2) +
-    ' psi) بعد الاحتكاك ورأس المنسوب، فارفع ضغط القاعدة أو راجع المناسيب وضبط المنظم.');
+    ' psi) بعد الاحتكاك ورأس المنسوب، فارفع الضغط عند أول الخط أو راجع المناسيب وضبط المنظم.');
   // كل مخرج يُقرَّب مستقلًا لأقرب مقاس موجود (أو للوضع المختار)، بلا إجبار تدرج.
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
@@ -1303,7 +1308,7 @@ function design(input) {
     }
   }
   const capAdjustedRows = rows.filter(row => row.capAdjusted);
-  // أمامي بالمقاسات الكاملة عند ضغط القاعدة
+  // أمامي بالمقاسات الكاملة عند الضغط عند أول الخط
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId, regulatorSetPsi: regSet, regulatorPosition, elevation, dropHose });
   const forwardDiffPct = (fwd.Q - Q) / Q * 100;
   if ((!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) &&
@@ -1408,10 +1413,15 @@ function design(input) {
         ' المتعارضة بين جدول Komet الحي وRif. 597؛ المعامل هنا من الجدول الحي المختار وموسوم بالتعارض.' });
   }
   const maxSpacing = geo.maxSprinklerSpacingM;
-  if (maxSpacing != null && maxSpacing > 3.048) warnings.push({ code: 'SPACING_OVER_3M',
-    text: 'أقصى تباعد رشاشات فعلي ' + maxSpacing.toFixed(2) + ' م فوق حد المصنع 3.0 م، فراجع نمط السدادات وعدد المواضع.' });
+  /* لا حد تباعد عام لكل العائلات: الحاكم حد العائلة المختارة المنشور وحده
+     (Super Spray/LDN ‏3.0 م، وPC-Rotator/KPS ‏3.4، وKPT Peak/Xcel TOP ‏6.1،
+     وLDN Mini ‏2.13، وWide Spray Bubbler ‏1.52)؛ عائلة بلا حد منشور لا
+     يُخترع لها حد مصنع، ويُعلن أن التباعد غير مفحوص بحد منشور. */
   if (family && family.spacingMaxM && maxSpacing != null && maxSpacing > family.spacingMaxM) warnings.push({ code: 'FAMILY_SPACING',
-    text: 'تباعد الرشاشات الفعلي ' + maxSpacing.toFixed(2) + ' م فوق حد عائلة ' + family.name + ' المنشور ' + family.spacingMaxM + ' م.' });
+    text: 'تباعد الرشاشات الفعلي ' + maxSpacing.toFixed(2) + ' م فوق حد عائلة ' + family.brand + ' ' + family.name + ' المنشور ' + family.spacingMaxM + ' م، فراجع نمط السدادات وعدد المواضع.' });
+  else if (family && !family.spacingMaxM && maxSpacing != null && maxSpacing > 3.0) warnings.push({ code: 'FAMILY_SPACING_UNCHECKED',
+    text: 'أقصى تباعد رشاشات فعلي ' + maxSpacing.toFixed(2) + ' م، وعائلة ' + family.brand + ' ' + family.name +
+      ' بلا حد تباعد منشور في بيانات الموقع، فالتباعد غير مفحوص بحد مصنع؛ لا حد عام 3.0 م يطبق على كل العائلات، فراجع وثيقة العائلة وارتفاع الفوهة قبل الاعتماد.' });
   Object.entries(counts).forEach(([n, c]) => { if (cap14 != null && c > cap14) warnings.push({ code: 'COUNT_OVER_14',
     text: 'عدد مقاس #' + n + ' هو ' + c + ' فوق حد ' + cap14 + ' ولم يمكن توزيع الزيادة لفوق داخل مدى العائلة.' }); });
   if (family && family.psi) {
@@ -1445,6 +1455,30 @@ function design(input) {
     text: 'بحر فارغ/مسدد كليًا (' + drySpans.map(m => m.span).join('، ') +
       ') غير مروي ومستبعد من حلقات التوزيع، لكن التصرف التصميمي الكلي ' + Q.toFixed(2) +
       ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، فلا ينخفض مجموع التصرف بنسبة مساحة البحر الجاف ويُحسب العمق على المساحة المروية فقط. إن كان السد الكامل غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
+  {
+    const firstLive = sprIdx[0], lastLive = sprIdx[sprIdx.length - 1];
+    /* بحر جاف كليًا في الطرف له تحذيره القائم؛ هذا لمواضع مسدودة جزئية
+       داخل بحر شغال قبل أول رشاش/بعد آخره فقط، بلا تكرار على شقران */
+    const leadDryEnd = Math.max(0, ...drySpans.filter(m => m.endM <= r[firstLive]).map(m => m.endM));
+    const trailDryStart = Math.min(L, ...drySpans.filter(m => m.startM >= r[lastLive]).map(m => m.startM));
+    const leadPlugs = bounds[firstLive][0] > leadDryEnd + 1e-9
+      ? r.slice(0, firstLive).filter(x => x > leadDryEnd).length : 0;
+    const trailPlugs = bounds[lastLive][1] < trailDryStart - 1e-9
+      ? r.slice(lastLive + 1).filter(x => x < trailDryStart).length : 0;
+    if (leadPlugs > 0 || trailPlugs > 0) warnings.push({ code: 'EDGE_PLUGS_UNIRRIGATED',
+      text: (leadPlugs > 0
+        ? leadPlugs + ' موضعًا مسدودًا قبل أول رشاش شغال (مخرج ' + (firstLive + 1) +
+          '): المنطقة حتى ' + bounds[firstLive][0].toFixed(2) +
+          ' م من المركز غير مروية ومستبعدة من حلقة أول فوهة، لا محمَّلة عليها. '
+        : '') +
+        (trailPlugs > 0
+        ? trailPlugs + ' موضعًا مسدودًا بعد آخر رشاش شغال (مخرج ' + (lastLive + 1) +
+          '): المنطقة من ' + bounds[lastLive][1].toFixed(2) +
+          ' م إلى طرف الجهاز غير مروية ومستبعدة من حلقة آخر فوهة. '
+        : '') +
+        'التصرف التصميمي الكلي ' + Q.toFixed(2) +
+        ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، والعمق على المساحة المروية فقط؛ إن كان السد غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
+  }
   if (dropHose.enabled) {
     const liveHose = rows.filter(x => x.mark !== 'plug');
     warnings.push({ code: 'DROP_HOSE_LOSS',
@@ -1541,7 +1575,7 @@ function design(input) {
         '% من التصرف التصميمي ' + Q.toFixed(2) + ' جالون/دقيقة (المقام: التصرف التصميمي؛ النسبة = (التصميمي − المسلَّم) ÷ التصميمي × 100) عند ضبط ' +
         regSet + ' psi (' + regulator.positionLabel + ')، رغم ' +
         (starved.length ? 'وجود دخول جائع أيضًا' : 'اجتياز كل الدخول حارس ضبط+5') +
-        '. هذا مانع تنفيذ لا رفض للحساب: راجع الضبط وضغط القاعدة والمقاسات قبل الشراء أو التركيب.' });
+        '. هذا مانع تنفيذ لا رفض للحساب: راجع الضبط والضغط عند أول الخط والمقاسات قبل الشراء أو التركيب.' });
     if (regulatorRange && regulator.flowOutCount) warnings.push({ code: 'REGULATOR_FLOW_RANGE',
       text: 'تصرف ' + regulator.flowOutCount + (regulatorPosition === 'span' ? ' منظم بحر' : ' منظم مخرج') +
         ' خارج مدى ' + regulatorRange.label + ' المنشور ' + regulatorRange.range[0] + '–' +
@@ -1772,7 +1806,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
     const nextPipe = Array(N).fill(0);
     for (let si = 0; si < spans.length; si++) {
       /* الأمامي يكرر شرط الدخول بتصرفات البحور الفعلية حتى يستقر: دخول
-         البحر قبل المنظم من القاعدة والاحتكاك والمنسوب فقط، لا من نهاية
+         البحر قبل المنظم من الضغط عند أول الخط والاحتكاك والمنسوب فقط، لا من نهاية
          بحر مثبَّت قبله؛ والتثبيت عند الضبط مشروط بدخول ≥ ضبط+5،
          والفاشل جائع ببداية تقديرية دخوله − 5. */
       const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
@@ -2306,7 +2340,7 @@ const DEFAULT_VIEWS = ['summary', 'install'];
 /* مبدأ ملزم: كل نتيجة على حدة بعلامة اختيار، ويعرض اختياراته فقط */
 const RESULT_DEFS = [
   { id: 'sumLength', view: 'summary', label: 'طول الجهاز' },
-  { id: 'sumBase', view: 'summary', label: 'ضغط قاعدة محسوب (غير مدخل)' },
+  { id: 'sumBase', view: 'summary', label: 'الضغط عند أول الخط محسوب (غير مدخل)' },
   { id: 'sumForward', view: 'summary', label: 'مجموع الباقة أمامي' },
   { id: 'sumEnd', view: 'summary', label: 'ضغط نهاية أنبوب فعلي' },
   { id: 'sumAvg', view: 'summary', label: 'متوسط المقاس المختار' },
@@ -2340,7 +2374,7 @@ const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
 const ASSUMPTION_CODES = ['DIAMETER_NULL'];
-const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN', 'DRY_SPAN_RENORMALIZED', 'DROP_HOSE_LOSS'];
+const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN', 'DRY_SPAN_RENORMALIZED', 'EDGE_PLUGS_UNIRRIGATED', 'DROP_HOSE_LOSS'];
 function warningKind(w) {
   return BLOCKING_CODES.includes(w.code) ? 'blocking'
     : INFO_CODES.includes(w.code) ? 'info' : 'warn';
@@ -2368,7 +2402,7 @@ function warningTarget(w, result) {
   else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
   else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
     const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
-  else if (['SPACING_OVER_3M', 'FAMILY_SPACING', 'BASE_PRESSURE_HIGH', 'PIPE_VELOCITY_HIGH'].includes(w.code)) {
+  else if (['FAMILY_SPACING', 'FAMILY_SPACING_UNCHECKED', 'BASE_PRESSURE_HIGH', 'PIPE_VELOCITY_HIGH'].includes(w.code)) {
     view = 'hydraulics';
     if (result && result.spanMeta) {
       const worst = [...result.spanMeta].sort((a, b) => b.sprinklerSpacingM - a.sprinklerSpacingM)[0];
@@ -2472,9 +2506,9 @@ function neoPrintHTML(result, opts = {}) {
   const sizes = Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
     (result.basePInput == null
-      ? '<p class="neo-warn calculated-base-warning"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
-        'فالمقاسات مبنية على قاعدة محسوبة (' + press(result.Pp) + ') من ضغط النهاية المدخل، ' +
-        'وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+      ? '<p class="neo-warn calculated-base-warning"><b>تحذير الضغط عند أول الخط:</b> خانة الضغط عند أول الخط فارغة، ' +
+        'فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط (' + press(result.Pp) + ') من ضغط النهاية المدخل، ' +
+        'وليس على ضغط مدخل حقيقي عند أول الخط. اكتب الضغط الفعلي عند أول الخط وأعد الحساب قبل الاعتماد أو الشراء.</p>'
       : '') +
     (meta.length ? kv(meta.map(x => [x.label, esc(x.value)])) : '') +
     kv([
@@ -2483,7 +2517,7 @@ function neoPrintHTML(result, opts = {}) {
       ['زاوية الدوران', n(result.sectorAngleDeg == null ? 360 : result.sectorAngleDeg, 0) + '°' +
         ((result.sectorAngleDeg == null || result.sectorAngleDeg === 360) ? ' (دائرة كاملة)' : ' (قطاع جزئي)')],
       ['المساحة المروية / الكلية / غير المروية', n(tm.irrigatedAreaHa, 2) + ' / ' + n(tm.totalAreaHa, 2) + ' / ' + n(tm.unirrigatedAreaHa, 2) + ' هكتار'],
-      [result.basePInput != null ? 'ضغط قاعدة البيفوت المدخل عند أول الخط' : 'ضغط قاعدة البيفوت المحسوب (غير مدخل)', press(result.Pp)],
+      [result.basePInput != null ? 'الضغط المدخل عند أول الخط' : 'الضغط عند أول الخط محسوب (غير مدخل)', press(result.Pp)],
       ['ضغط نهاية الأنبوب الفعلي عند آخر مخرج', press(result.forward.pipeEnd)],
       ['ضغط فوهة آخر مخرج الفعلي بعد الدروب', press(result.forward.pNozEnd)],
       ['التصرف الثابت', flow(result.Q)],
@@ -2582,7 +2616,7 @@ function neoPrintHTML(result, opts = {}) {
     })() : '') +
     '<p class="neo-note">جدول الأبراج أعلاه هو الافتراضي؛ جدول القطع التفصيلي (صف لكل مخرج) اختياري من خانة الطباعة. ' +
     'احتكاك Hazen–Williams قطعة قطعة على قطر/C كل بحر (الخاص إن أُدخل وإلا العام)، والقطعة العابرة حد بحر تنقسم عنده. ' +
-    'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات المختارة عند ضغط القاعدة؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب' + (result.dropHose && result.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p></section>';
+    'التصميمي بتصرفات مطلوبة، والفعلي بالمقاسات المختارة عند الضغط عند أول الخط؛ ضغط الأنبوب عند نهاية القطعة، وضغط الرشاش بعد رأس الدروب' + (result.dropHose && result.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p></section>';
   const page4 = '<section class="neo-page">' + head('معدل التطبيق لكل برج') +
     '<div class="neo-drawing">' + rateStripSVG(result) + '</div>' +
     tbl(['البحر (البرج)', 'مساحة مروية هكتار', 'معدل متوسط مم/ساعة', 'أقسام البحر 1–5 مم/ساعة'],
@@ -3111,7 +3145,9 @@ if (typeof document !== 'undefined') {
             b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1)); b.distAuto = true;
           }
         } else if (btn.dataset.act === 'alt') {
-          rewriteSpanMarks(b, n => n % 2 === 1);
+          /* التناوب يستبدل السدادات الموجودة لا يضيف عليها: علامات plug
+             القديمة كلها تتمسح، وpc/dual تبقى على الفردي الشغال فقط */
+          rewriteSpanMarks(b, (n, mark) => mark !== 'plug' && n % 2 === 1);
           b.plugs = []; for (let n = 2; n <= b.cnt; n += 2) b.plugs.push(n);
         } else if (btn.dataset.act === 'clearPlugs') {
           b.plugs = []; rewriteSpanMarks(b, (n, mark) => mark !== 'plug');
@@ -3451,21 +3487,22 @@ if (typeof document !== 'undefined') {
   const WARN_DECISIVE = {
     FAMILY_NOT_DESIGNABLE: 'جدول أداء منشور صالح من مصنّع العائلة نفسها',
     END_OF_SYSTEM_DEVICE: 'جداول المصنّع المرتبطة لاختيار فوهة الطرف بالمليمتر (KPW في Rif. 597، وTwin Max في Rif. 622/623)',
-    BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
+    BASE_PRESSURE_HIGH: 'قياس الضغط عند أول الخط والتصرف الفعلي أثناء التشغيل',
     PIPE_VELOCITY_HIGH: 'قياس القطر الداخلي الفعلي والتصرف أثناء التشغيل وحد سرعة شركة الأنبوب/التصميم',
     TOWER_SPEED_HIGH: 'زمن لفة مقاس عند مؤقت معروف وحد سرعة شركة الجهاز/العجلات',
     APPLICATION_INTENSITY_HIGH: 'قطر ابتلال موثّق لآخر رشاش عند ضغطه وارتفاعه ورشح تربة مقاس/موثّق',
     APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
+    EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد قبل أول رشاش وبعد آخره والتصرف الكلي المقصود قبل الاعتماد',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
-    SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
+    FAMILY_SPACING_UNCHECKED: 'وثيقة العائلة لحد التباعد وقياس التباعد الفعلي وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
     COUNT_OVER_14: 'مراجعة توزيع المقاسات على بحور الجهاز الفعلية',
     FAMILY_PRESSURE: 'قياس ضغط الفوهة عند أول وآخر مخرج أثناء التشغيل',
     FAMILY_SIZE: 'وثيقة المصنّع لمدى مقاسات العائلة',
     DIAMETER_NULL: 'وثيقة المصنّع لقطر الابتلال أو قياس عينة',
     REGULATOR_STARVED: 'قياس ضغط دخول المنظم عند المخارج الجائعة أثناء التشغيل',
-    REGULATOR_SHORTFALL: 'قياس التصرف وضغط دخول المنظم أثناء التشغيل ومراجعة الضبط وضغط القاعدة',
+    REGULATOR_SHORTFALL: 'قياس التصرف وضغط دخول المنظم أثناء التشغيل ومراجعة الضبط والضغط عند أول الخط',
     REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
     REGULATOR_FLOW_RANGE: 'التحقق من موديل المنظم الفعلي ومدى تصرفه المنشور قبل الشراء',
     REGULATOR_FLOW_UNCHECKED: 'اختيار موديل المنظم الفعلي أو مداه من وثيقته',
@@ -3538,10 +3575,10 @@ if (typeof document !== 'undefined') {
   function basisLineText(input, r) {
     const f = r && r.family;
     return 'الأساس: ' + (input.baseP != null
-      ? 'ضغط قاعدة مدخل عند أول الخط، وضغط النهاية ناتج محسوب'
-      : 'تحذير: خانة ضغط القاعدة فارغة، فالمقاسات مبنية على قاعدة محسوبة من ضغط نهاية ' +
+      ? 'الضغط المدخل عند أول الخط، وضغط النهاية ناتج محسوب'
+      : 'تحذير: خانة الضغط عند أول الخط فارغة، فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط من ضغط نهاية ' +
         (input.endBasis === 'pipe' ? 'أنبوب عند آخر مخرج' : 'فوهة آخر مخرج') +
-        '، وليس على ضغط قاعدة مدخل حقيقي') +
+        '، وليس على الضغط المدخل عند أول الخط حقيقي') +
       ' — نظام مقاس n/' + (r ? r.system.denominator : '') +
       (f ? ' — ' + f.brand + ' ' + f.name : '') +
       (r && r.warnings.some(w => ASSUMPTION_CODES.includes(w.code))
@@ -3577,9 +3614,9 @@ if (typeof document !== 'undefined') {
     if (box) {
       const all = visibleWarnings(r.warnings);
       box.innerHTML = (input.baseP == null
-        ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
-          'فالمقاسات مبنية على قاعدة محسوبة وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. ' +
-          'اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+        ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير الضغط عند أول الخط:</b> خانة الضغط عند أول الخط فارغة، ' +
+          'فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط وليس على ضغط مدخل حقيقي عند أول الخط. ' +
+          'اكتب الضغط الفعلي عند أول الخط وأعد الحساب قبل الاعتماد أو الشراء.</p>'
         : '') + (lastBlockers.length
         ? '<h2 class="blocker-title">تحذيرات مانعة (' + lastBlockers.length + ')</h2>' : '') +
         (all.length ? '<ul class="warn">' + all.map(w => {
@@ -3610,7 +3647,7 @@ if (typeof document !== 'undefined') {
     const flow = m ? f2(input.Q * GPM_TO_M3H, 1) + ' م³/ساعة' : f2(input.Q, 1) + ' GPM';
     const pressVal = psi => m ? f2(psi * PSI_TO_BAR) + ' بار' : f2(psi) + ' psi';
     const press = input.baseP != null
-      ? 'ضغط قاعدة مدخل ' + pressVal(input.baseP) + ' عند أول الخط · ضغط نهاية أنبوب محسوب ' + pressVal(r.forward.pipeEnd)
+      ? 'الضغط المدخل عند أول الخط ' + pressVal(input.baseP) + ' عند أول الخط · ضغط نهاية أنبوب محسوب ' + pressVal(r.forward.pipeEnd)
       : 'ضغط نهاية ' + pressVal(input.endP) + ' (' + (input.endBasis === 'pipe' ? 'أنبوب' : 'فوهة') + ')';
     return 'المدخلات: ' + flow + ' · ' + input.spans.length + ' بحور · ' + f2(r.L, 1) +
       ' م · ' + (r.pipeVaries
@@ -3677,7 +3714,7 @@ if (typeof document !== 'undefined') {
       ['dropHoseLengthM', 'طول خرطوم الدروب الفعلي', { min: 0, max: 20 }],
       ['dropHoseC', 'معامل احتكاك خرطوم الدروب C', { min: 80, max: 160 }],
       ['dropFittingK', 'معامل الفقد الموضعي K للوصلة/الرقبة', { min: 0, max: 50 }],
-      ['baseP', 'ضغط القاعدة', { min: 0, exclusiveMin: true }],
+      ['baseP', 'الضغط عند أول الخط', { min: 0, exclusiveMin: true }],
       ['endP', 'ضغط النهاية', { required: !($('baseP') && $('baseP').value.trim() !== ''), min: 0, exclusiveMin: true }],
       ['minSize', 'أصغر مقاس بداية', { required: true, integer: true, min: 1 }],
       ['shape', 'نسبة تشكيل التوزيع', { required: true, integer: true, min: 0, max: 30 }],
@@ -3804,13 +3841,13 @@ if (typeof document !== 'undefined') {
       /* 13) شبكة 3×2، رقم واحد لكل بطاقة، وسطر الوحدة الأخرى مسمى */
       $('summary').innerHTML = '<h2>ملخص التصميم</h2>' +
         (input.baseP == null
-          ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، ' +
-            'فالمقاسات مبنية على قاعدة محسوبة (' + press(r.Pp) + ') من ضغط النهاية المدخل، ' +
-            'وليس على ضغط قاعدة مدخل حقيقي عند أول الخط. اكتب ضغط القاعدة الفعلي وأعد الحساب قبل الاعتماد أو الشراء.</p>'
+          ? '<p class="warn calculated-base-warning" role="alert"><b>تحذير الضغط عند أول الخط:</b> خانة الضغط عند أول الخط فارغة، ' +
+            'فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط (' + press(r.Pp) + ') من ضغط النهاية المدخل، ' +
+            'وليس على ضغط مدخل حقيقي عند أول الخط. اكتب الضغط الفعلي عند أول الخط وأعد الحساب قبل الاعتماد أو الشراء.</p>'
           : '') +
         `<div class="cards">
           <div class="card" data-result="sumLength"><b>${f2(ms.lengthM, 1)} م</b><span>طول الجهاز — ${input.spans.length} بحور بعدد الأبراج</span></div>
-          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط' : 'ضغط قاعدة محسوب (غير مدخل)'}</span></div>
+          <div class="card" data-result="sumBase"><b>${press(r.Pp)}</b><span>${input.baseP != null ? 'الضغط المدخل عند أول الخط' : 'الضغط عند أول الخط محسوب (غير مدخل)'}</span></div>
           <div class="card" data-result="sumForward"><b>${flow(r.forward.Q)}</b><span>مجموع الباقة أمامي (${f2(ms.forwardDiffPct)}% من الثابت)</span></div>
           <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية الأنبوب الفعلي عند آخر مخرج</span></div>
           <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط المقاس المختار — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}${r.allowHalfSizes ? ' · أنصاف مقاسات مفعّلة' : ' · مقاسات كاملة'}</span></div>
@@ -3823,16 +3860,16 @@ if (typeof document !== 'undefined') {
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
         احتكاك تصميمي حتى آخر مخرج ${press(r.fric)}، ضغط فوهة آخر مخرج الفعلي بعد الدروب ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
-        <p class="note">${m ? 'مرجع إمبراطوري منفصل: قاعدة ' + f2(ms.imperial.basePsi) + ' psi — أمامي ' +
+        <p class="note">${m ? 'مرجع إمبراطوري منفصل: الضغط عند أول الخط ' + f2(ms.imperial.basePsi) + ' psi — أمامي ' +
           f2(ms.imperial.forwardGpm, 1) + ' GPM — نهاية أنبوب ' + f2(ms.imperial.endPipePsi) + ' psi — ' +
           f2(ms.imperial.gpmPerAcre) + ' gpm/acre.'
-          : 'مرجع متري منفصل: قاعدة ' + f2(ms.baseBar) + ' بار — أمامي ' + f2(ms.forwardM3h, 1) +
+          : 'مرجع متري منفصل: الضغط عند أول الخط ' + f2(ms.baseBar) + ' بار — أمامي ' + f2(ms.forwardM3h, 1) +
           ' م³/ساعة — نهاية أنبوب ' + f2(ms.endPipeBar) + ' بار.'}</p>
         <p class="note">التشكيل خطي ${input.shapePct}%: عامل كل مخرج يميل تدريجيًا من المركز للطرف بحسب بعده، فعليًا أول مخرج عامل ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم بعد إعادة التطبيع على التصرف الكلي، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         <p class="note">${r.cap14 == null ? 'حد عدد القطع لكل مقاس مقفول (الخانة فارغة)، فلا توزيع زيادة.' :
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
-        ${r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} ${r.regulatorPosition === 'span' ? 'على مدخل كل بحر (تثبيت ضغط): يثبّت بداية البحر عند الضبط إن اجتاز دخوله هامش ضبط+5، ولا يخصم من دخول البحر التالي، ثم يخصم احتكاك البحر وفرق منسوبه' : 'على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول' + (r.dropHose.enabled ? ' − فقد خرطومه' : '')} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + (r.regulatorPosition === 'span' ? r.regulator.starvedSpanCount + ' بحرًا (' + r.regulator.starvedCount + ' رشاشًا)' : r.regulator.starvedCount + ' مخرجًا') + '، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع القاعدة ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب' + (r.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p>'}
+        ${r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} ${r.regulatorPosition === 'span' ? 'على مدخل كل بحر (تثبيت ضغط): يثبّت بداية البحر عند الضبط إن اجتاز دخوله هامش ضبط+5، ولا يخصم من دخول البحر التالي، ثم يخصم احتكاك البحر وفرق منسوبه' : 'على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول' + (r.dropHose.enabled ? ' − فقد خرطومه' : '')} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + (r.regulatorPosition === 'span' ? r.regulator.starvedSpanCount + ' بحرًا (' + r.regulator.starvedCount + ' رشاشًا)' : r.regulator.starvedCount + ' مخرجًا') + '، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع الضغط عند أول الخط ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب' + (r.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p>'}
         <p class="note">أنبوب: ${r.pipeVaries ? 'قطر/C لكل بحر — ' + r.spanPipeSpecs.map(x => 'بحر ' + x.span + ' ' + f2(x.idMm, 1) + ' مم/C=' + f2(x.C, 0)).join('، ') + '؛ الفارغ يرث العام ' + f2(r.IDmm, 1) + ' مم/C=' + f2(r.C, 0) + '، والقطعة العابرة حد بحر تنقسم عنده.' : 'قطر عام ' + f2(r.IDmm, 1) + ' مم وC=' + f2(r.C, 0) + ' لكل البحور.'}</p>
         <p class="note">خرطوم الدروب: ${r.dropHose.enabled ? esc(r.dropHose.basis) : 'فقد الخرطوم والوصلة غير محسوب — خانة قطره الداخلي فارغة'}.</p>
         <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% (موجب صعود للخارج)، منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'بروفايل أبراج نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — رأس المنسوب 1.422 psi/م.</p>
@@ -3842,7 +3879,7 @@ if (typeof document !== 'undefined') {
       if (window.SaylShare) SaylShare.setResults(() => [
         'سَيل — إجماليات تصميم الفواني',
         'طول الجهاز: ' + f2(ms.lengthM, 1) + ' م (' + input.spans.length + ' بحور/أبراج)',
-        (input.baseP != null ? 'ضغط القاعدة المدخل عند أول الخط: ' : 'تحذير: ضغط قاعدة محسوب (غير مدخل): ') + press(r.Pp),
+        (input.baseP != null ? 'الضغط المدخل عند أول الخط: ' : 'تحذير: الضغط عند أول الخط محسوب (غير مدخل): ') + press(r.Pp),
         'مجموع الباقة أمامي: ' + flow(r.forward.Q) + ' (' + f2(ms.forwardDiffPct) + '% من الثابت)',
         'ضغط نهاية الأنبوب الفعلي عند آخر مخرج: ' + press(r.forward.pipeEnd),
         'مساحة مروية: ' + f2(ms.irrigatedAreaHa) + ' ها من ' + f2(ms.totalAreaHa) + ' ها كلية' +
@@ -4232,7 +4269,7 @@ if (typeof document !== 'undefined') {
         head.innerHTML = '<h2>سَيل — طباعة جزئية (المعروض فقط)</h2><p>' +
           esc($('basisLine') ? $('basisLine').textContent : '') +
           ' — ' + new Date().toLocaleDateString('ar-EG') + '</p>' +
-          (last.basePInput == null ? '<p><b>تحذير ضغط القاعدة:</b> خانة ضغط القاعدة فارغة، فالمقاسات مبنية على قاعدة محسوبة وليس على ضغط قاعدة مدخل حقيقي عند أول الخط.</p>' : '') +
+          (last.basePInput == null ? '<p><b>تحذير الضغط عند أول الخط:</b> خانة الضغط عند أول الخط فارغة، فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط وليس على ضغط مدخل حقيقي عند أول الخط.</p>' : '') +
           (visibleWarnings(last.warnings).length ? '<h3>التحذيرات</h3><ul>' +
             visibleWarnings(last.warnings)
               .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
