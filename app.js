@@ -1816,6 +1816,9 @@ function sanitizeState(st) {
      أما '' الصريحة فهي إزالة الحد وتبقى. وقيمة غير صالحة تُحذف للافتراضي. */
   if (!Object.prototype.hasOwnProperty.call(st, 'cap14')) delete out.cap14;
   else if (st.cap14 !== '' && out.cap14 === '') delete out.cap14;
+  /* غياب خانتي التشكيل في رابط/تصميم أقدم لا يتحول لقيمة فارغة ترث
+     قيمة الصفحة الحالية: تُحذف ليطبق الافتراضي، والصفر الصريح يبقى. */
+  ['shape', 'shapeFirst'].forEach(id => { if (out[id] === '') delete out[id]; });
   const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'], roundingMode: ['up97','nearest'],
     system: Object.keys(SYSTEMS), windFetchPeriodType: ['annual','seasonal'],
     windPeriodType: ['','annual','seasonal'] };
@@ -2342,6 +2345,10 @@ if (typeof document !== 'undefined') {
       });
     }
     else if (st.recipe) { try { spanBoxes = boxesFromSpans(parseSpansText(st.recipe)); } catch (e) { /* وصفة تالفة تُتجاهل */ } }
+    /* رابط/تصميم محفوظ أقدم من الخانتين: العدد يظهر افتراضيًا نصف
+       الأبراج والنسبة 10، لا قيمة متروكة من الصفحة الحالية. */
+    if (st.shape == null && $('shape')) $('shape').value = '10';
+    if (st.shapeFirst == null) shapeFirstManual = false;
     applyUnitLabels(); renderSpanBoxes(); syncRecipe();
   }
   function saveState() {
@@ -2959,6 +2966,10 @@ if (typeof document !== 'undefined') {
   }
   document.addEventListener('DOMContentLoaded', () => {
     fillFamilies();
+    /* صفحة جديدة: افتراضي النسبة 10 والعدد نصف الأبراج، قبل أن
+       يكتب فوقهما حفظ محلي أو رابط صريح (ولو بصفر صريح). */
+    if ($('shape')) $('shape').value = '10';
+    shapeFirstManual = false;
     renderSpanBoxes(); syncRecipe(); applyUnitLabels();
     loadState();
     if (importedFromLink || technicianMode) { hasCalculated = true; calcAttempted = true; }
