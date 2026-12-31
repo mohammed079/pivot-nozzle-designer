@@ -3,13 +3,18 @@
 // (لا رمادي ولا موسوم) حتى يتوثق فيظهر قابلًا للتصميم. البيانات هنا تبقى
 // كاملة داخليًا للبحث؛ الإخفاء في طبقة العرض (isFamilyVisible في app.js
 // ونفس الشرط في families.html)، فتوثيق عائلة = usable + مصدر + حالة موثقة.
+// مديان مختلفان لا يتناقضان: nozzle = مدى مقاسات العائلة المنشور (قد يتجاوز جدول التصرف،
+// مثل #6–26 أو #4–26)، وflowBasis.range = مدى جدول معاملات التصرف (#4–25 لUP3).
+// المقاس القابل للاختيار = تقاطع المدين فقط (i-Wob2: ‏#6–25؛ Super Spray: ‏#4–25)،
+// فلا يُختار #26 بلا معامل ولا مقاس دون حد العائلة. nozzle: null = مدى العائلة غير
+// معروف من مصدر منشور، فيحكم مدى جدول التصرف وحده مع تحذير «غير متحققة» القائم.
 const FAMILIES = [
  {
   "id": "senninger.super_spray",
   "brand": "Senninger",
   "name": "Super Spray UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    40
@@ -53,7 +58,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Single UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -74,7 +79,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Double 66-groove",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -95,7 +100,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Triple 99-groove",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -116,12 +121,12 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم؛ مدى مقاسات العائلة المنشور #6–26 ومدى جدول التصرف #4–25 فالقابل للاختيار تقاطعهما #6–25: لا #4/#5 لهذه العائلة ولا #26 بلا معامل جدول"},
   "psi": [
    6,
    15
   ],
-  "nozzle": null,
+  "nozzle": [6, 26],
   "spacingMaxM": null,
   "usable": true,
   "status": "manufacturer_published",
@@ -134,7 +139,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 Part-Circle",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -155,7 +160,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Part-Circle",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -780,7 +785,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xcel-Wobbler TOP UP3 (2024)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    10,
    10
@@ -822,7 +827,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xi-Wob UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -843,7 +848,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Mini Pad UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -864,7 +869,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Bubbler Pad UP3 (LEPA)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -885,7 +890,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Dynamic Drive (5 models)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    10,
    50
@@ -906,7 +911,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Wide Spray Bubbler/Bubble UP3 (LEPA, plate variant)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3 + كتالوج Senninger Pivot Irrigation Products (متري) ديسمبر 2026 ص6", "source": "https://www.hunterirrigation.com/sites/default/files/2026-12/senninger-pivot-irrigation-products-metric.pdf", "range": [4, 25], "text": "جدول Senninger UP3 نفسه؛ #4 و#5 والأنصاف #4.5–16.5 من كتالوج Senninger المتري ديسمبر 2026 ص6، وخارج #4–25 تقريبي موسوم"},
   "psi": [
    6,
    10
