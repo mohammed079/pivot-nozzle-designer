@@ -469,7 +469,7 @@ function resolveSprinklerSelection({ changed = 'family', systemId, familyId,
     nextMinSize = Math.max(1, Math.round(convertSize(previousSystem, nextSystem, +minSize).n));
   return { systemId: nextSystem, familyId: family.id, minSize: nextMinSize };
 }
-/* حارس المنظم: الدخول ≥ الضبط + ΔP الأدنى (5 psi لمعظم الموديلات المنشورة). */
+/* حارس المنظم: الدخول ≥ الضبط + ΔP المفترض للفحص (5 psi؛ انظر REGULATOR_MARGIN_BASIS). */
 function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange = null }) {
   const need = setPsi + deltaPMin, margin = inletPsi - need;
   const reasons = [];
@@ -487,6 +487,21 @@ function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange =
 const ELEVATION_MODES = ['flat', 'profile', 'slope'];
 const REGULATOR_POSITIONS = ['none', 'outlet', 'span'];
 const REGULATOR_SHORTFALL_BLOCK_PCT = 5;
+/* سرعة الماء في قطعة الأنبوب v=Q/A بالقطر الداخلي المدخل. حد 2.1 م/ث
+   حد فحص معتاد للتحذير فقط، لا حد مصنع عام ولا مانع تنفيذ ولا تغيير مقاسات. */
+const PIPE_VELOCITY_WARN_MPS = 2.1;
+function pipeVelocityMps(flowGpm, idMm) {
+  const areaM2 = Math.PI * (idMm / 1000) ** 2 / 4;
+  return areaM2 > 0 ? flowGpm * 3.785411784 / 60000 / areaM2 : null;
+}
+/* هامش دخول المنظم 5 psi فحص مفترض موحد في الأداة، لا مواصفة كل موديل:
+   Senninger PSR2 يشترط دخولًا أعلى من الخرج بـ5 psi حتى 11 gpm وبـ9 psi فوقها،
+   وNelson All-Flo يذكر 5 psi، وKomet KPR-X يذكر 0.35 bar (≈5.08 psi).
+   المصادر: https://www.senninger.com/sites/senninger.hunterindustries.com/files/psr2-spec-sheet.pdf
+   https://Nelsonirrigation.com/products/pressure-regulators/3-4-regulator
+   https://a.storyblok.com/f/290953902895530/4ef8984545/brochure-komet-kpr-x-a4-rif-502.pdf
+   لذلك لا يكفي اجتياز ضبط+5 وحده لإثبات موديل بعينه، خصوصًا فوق 11 gpm في PSR2. */
+const REGULATOR_MARGIN_BASIS = 'هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل: Senninger PSR2 يشترط 5 psi حتى 11 gpm و9 psi فوقها، وNelson All-Flo يذكر 5 psi، وKomet KPR-X يذكر 0.35 bar (≈5.08 psi)؛ تحقق من موديل المنظم وتصرفه وحد دخوله الأقصى قبل الاعتماد';
 function normalizeElevation(input, spanCount) {
   let mode = input.elevationMode || null;
   if (!mode) mode = Array.isArray(input.towerElevationsM) ? 'profile'
@@ -572,8 +587,8 @@ function mainStyleCumAt(points, outletR, outletQ, totalQ, C, IDm) {
 /* تحقق مدخلات قبل الحساب: رسالة عربية لكل حقل بمفتاحه، لعرضها تحت الحقل. */
 function validateInputs(v) {
   const e = {};
-  const num = (key, label, min, max, exclMin, integer = false, required = true) => {
-    const parsed = parseNumberInput(v[key], { required, label, min, max,
+  const num = (key, label, min, max, exclMin, integer = false, required = true, sourceKey = key) => {
+    const parsed = parseNumberInput(v[sourceKey], { required, label, min, max,
       exclusiveMin: exclMin, integer });
     if (parsed.error && (required || parsed.error !== 'empty')) e[key] = parsed.message;
     return parsed;
@@ -593,8 +608,8 @@ function validateInputs(v) {
   if (v.revHours100 != null && v.revHours100 !== '') num('revHours100', 'زمن اللفة عند 100%', 0, null, true);
   if (v.sectorAngleDeg != null && v.sectorAngleDeg !== '') num('sectorAngleDeg', 'زاوية دوران الجهاز', 0, 360, true);
   if (v.pcAngleDeg != null && v.pcAngleDeg !== '') num('pcAngleDeg', 'زاوية جزئي الدائرة', 0, 360, true);
-  if (v.pipeHeightM != null && v.pipeHeightM !== '') num('pipeH', 'ارتفاع الأنبوب عن الأرض', 0, null, false, false, false);
-  if (v.clearanceM != null && v.clearanceM !== '') num('clearance', 'خلوص الفوهة فوق الأرض', 0, null, false, false, false);
+  if (v.pipeHeightM != null && v.pipeHeightM !== '') num('pipeH', 'ارتفاع الأنبوب عن الأرض', 0, null, false, false, false, 'pipeHeightM');
+  if (v.clearanceM != null && v.clearanceM !== '') num('clearance', 'خلوص الفوهة فوق الأرض', 0, null, false, false, false, 'clearanceM');
   if (v.lastTowerR != null && v.lastTowerR !== '') num('lastTowerR', 'مسافة البرج الأخير من المركز', 1, null, false, false, false);
   if (v.windManual != null && v.windManual !== '') num('windManual', 'متوسط سرعة الرياح يدويًا', 0, null, false, false, false);
   if (v.elevationMode === 'slope') {
@@ -806,6 +821,35 @@ function design(input) {
     rem -= qReq[i];
   }
   const fric = cum[N - 1];
+  frictionSegments.forEach(seg => {
+    seg.velocityMps = pipeVelocityMps(seg.flowGpm, IDmm);
+    seg.velocityLimitMps = PIPE_VELOCITY_WARN_MPS;
+  });
+  const maxVelocitySegment = frictionSegments.reduce((best, seg) =>
+    !best || seg.velocityMps > best.velocityMps ? seg : best, null);
+  const pipeVelocity = maxVelocitySegment ? {
+    maxMps: maxVelocitySegment.velocityMps,
+    limitMps: PIPE_VELOCITY_WARN_MPS,
+    overLimit: maxVelocitySegment.velocityMps > PIPE_VELOCITY_WARN_MPS,
+    ratioToLimit: maxVelocitySegment.velocityMps / PIPE_VELOCITY_WARN_MPS,
+    segmentLabel: maxVelocitySegment.label,
+    fromM: maxVelocitySegment.fromM, toM: maxVelocitySegment.toM,
+    flowGpm: maxVelocitySegment.flowGpm, idMm: IDmm,
+    flowAtLimitGpm: maxVelocitySegment.flowGpm * PIPE_VELOCITY_WARN_MPS /
+      maxVelocitySegment.velocityMps,
+    idAtLimitMm: IDmm * Math.sqrt(maxVelocitySegment.velocityMps /
+      PIPE_VELOCITY_WARN_MPS),
+    basis: 'سرعة تصميمية في أقصى قطعة أنبوب v=Q/A بالقطر الداخلي المدخل وتصرف القطعة قبل أول مخرج؛ حد 2.1 م/ث فحص معتاد للتحذير فقط، لا حد مصنع عام ولا مانع تنفيذ'
+  } : null;
+  if (pipeVelocity && pipeVelocity.overLimit) warnings.push({
+    code: 'PIPE_VELOCITY_HIGH',
+    text: 'سرعة الماء في أقصى قطعة أنبوب (' + pipeVelocity.segmentLabel + '، ' +
+      pipeVelocity.fromM.toFixed(2) + '–' + pipeVelocity.toM.toFixed(2) + ' م) هي ' +
+      pipeVelocity.maxMps.toFixed(2) + ' م/ث عند تصرف ' + pipeVelocity.flowGpm.toFixed(2) +
+      ' جالون/دقيقة وقطر داخلي مدخل ' + IDmm.toFixed(2) + ' مم، أي ' +
+      pipeVelocity.ratioToLimit.toFixed(2) + '× حد الفحص المعتاد 2.10 م/ث. عند نفس القطر يقابل الحد ' +
+      pipeVelocity.flowAtLimitGpm.toFixed(2) + ' جالون/دقيقة، وعند نفس التصرف يقابله قطر داخلي نحو ' +
+      pipeVelocity.idAtLimitMm.toFixed(1) + ' مم؛ تحقق من القطر الداخلي الفعلي وحد الشركة/التصميم، فهذا تحذير لا مانع ولا يغيّر المقاسات.' });
   /* أساسا ضغط لا يجتمعان في الحكم: قاعدة مدخلة عند أول الخط تحسب كل مخرج
      بطرح احتكاكه التراكمي منها، وضغط النهاية عندها ناتج لا مدخل حاكم.
      وبلا قاعدة مدخلة يبقى ضغط النهاية هو الأساس وتُشتق القاعدة منه. */
@@ -1146,6 +1190,10 @@ function design(input) {
         ')، منسوب الطرف ' + elev.towerElevationsM[elev.towerElevationsM.length - 1].toFixed(2) + ' م نسبة للمركز'
       : 'مناسيب أبراج نسبة للمركز ' + elev.towerElevationsM.map(v => v.toFixed(2)).join('، ') + ' م') +
       '؛ رأس المنسوب 1.42233 psi/م يخصم عند الصعود ويضاف عند النزول لكل مخرج باستيفاء خطي بين الأبراج، والفارغ في البروفايل صفر' });
+  if (drySpans.length) warnings.push({ code: 'DRY_SPAN_RENORMALIZED',
+    text: 'بحر فارغ/مسدد كليًا (' + drySpans.map(m => m.span).join('، ') +
+      ') غير مروي ومستبعد من حلقات التوزيع، لكن التصرف التصميمي الكلي ' + Q.toFixed(2) +
+      ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، فلا ينخفض مجموع التصرف بنسبة مساحة البحر الجاف ويُحسب العمق على المساحة المروية فقط. إن كان السد الكامل غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
   let regulator = null;
   if (regSet != null) {
     const live = rows.filter(x => x.mark !== 'plug');
@@ -1167,6 +1215,7 @@ function design(input) {
       spanRegulators: regulatorPosition === 'span' ? spanReg : [],
       minMarginPsi: minMargin, minMarginInletPsi: minMargin,
       minMarginPipePsi: minPipeMargin, dropHeadPsi,
+      marginAssumption: REGULATOR_MARGIN_BASIS,
       marginBasis: regulatorPosition === 'span'
         ? 'أساس هامش دخول منظم مدخل البحر: ضغط الأنبوب عند مدخل البحر قبل التثبيت ≥ ضبط+5 (هامش المصنع/الحارس)؛ النموذج تثبيت ضغط لا مقاومة على التوالي، فلا يخصم تثبيت بحر من دخول التالي، وفقد المنظم نفسه غير محسوب منحنى، والجائع بداية بحره تقدير محافظ دخوله − 5 psi'
         : 'أساس هامش دخول المنظم المعتمد: ضغط الأنبوب عند المخرج + عمود النزول ' +
@@ -1184,6 +1233,7 @@ function design(input) {
     const deliveredNote = fwd.Q < Q
       ? '؛ التصرف المسلَّم أماميًا ' + fwd.Q.toFixed(2) + ' جالون/دقيقة مقابل التصرف التصميمي ' +
         Q.toFixed(2) + '، أي أقل بنسبة ' + Math.abs(forwardDiffPct).toFixed(2) +
+        '% (المقام: التصرف التصميمي؛ النسبة = (التصميمي − المسلَّم) ÷ التصميمي × 100) ' +
         '% عند ضبط ' + regSet + ' psi، فالتجويع مانع تنفيذ لا نقص صامت'
       : '؛ التصرف المسلَّم أماميًا ' + fwd.Q.toFixed(2) + ' جالون/دقيقة مقابل التصرف التصميمي ' +
         Q.toFixed(2) + ' (اختلاف ' + forwardDiffPct.toFixed(2) + '%) عند ضبط ' + regSet +
@@ -1205,7 +1255,7 @@ function design(input) {
       code: 'REGULATOR_SHORTFALL',
       text: 'تحذير نقص تصرف المنظم: التصرف المسلَّم أماميًا ' + fwd.Q.toFixed(2) +
         ' جالون/دقيقة أقل بنسبة ' + regulator.shortfallPct.toFixed(2) +
-        '% من التصرف التصميمي ' + Q.toFixed(2) + ' جالون/دقيقة عند ضبط ' +
+        '% من التصرف التصميمي ' + Q.toFixed(2) + ' جالون/دقيقة (المقام: التصرف التصميمي؛ النسبة = (التصميمي − المسلَّم) ÷ التصميمي × 100) عند ضبط ' +
         regSet + ' psi (' + regulator.positionLabel + ')، رغم ' +
         (starved.length ? 'وجود دخول جائع أيضًا' : 'اجتياز كل الدخول حارس ضبط+5') +
         '. هذا مانع تنفيذ لا رفض للحساب: راجع الضبط وضغط القاعدة والمقاسات قبل الشراء أو التركيب.' });
@@ -1236,7 +1286,11 @@ function design(input) {
   /* حارس بنية غير مؤكدة: بحر بتباعد شاذ عن وسيط الجهاز (>2.5×) يعني تعريف البحر/عدد
      مخارجه غير مؤكد، فتُحجب قائمة الشراء حتى يثبت التعريف — التصميم الهيدروليكي يعرض موسومًا فقط. */
   const sortedSp = [...sp].sort((a, b) => a - b);
-  const medianSpacing = sortedSp[Math.floor(N / 2)];
+  /* الوسيط الحقيقي: عند N زوجي متوسط القيمتين الوسطيين، لا العليا وحدها؛
+     أخذ العليا يرفع عتبة 2.5× ويخفي بحرًا شاذًا على الحد. */
+  const medianSpacing = N % 2
+    ? sortedSp[Math.floor(N / 2)]
+    : (sortedSp[N / 2 - 1] + sortedSp[N / 2]) / 2;
   const purchaseBlockReasons = geo.spanMeta
     .filter(x => x.outletStepM != null && x.outletStepM > 2.5 * medianSpacing)
     .map(x => 'بحر ' + x.span + ' بخطوة مخرج ' + x.outletStepM.toFixed(2) + ' م، أكثر من 2.5× وسيط خطوة مخارج الجهاز ' +
@@ -1263,7 +1317,7 @@ function design(input) {
     system: { ...sys, kBasis: flowBasis.text, source: flowBasis.source || sys.source },
     regulator, purchase, blockers: blockingWarnings(warnings),
     blocked: blockingWarnings(warnings).length > 0,
-    spans, Q, dropM, regulatorSetPsi: regSet, regulatorPosition,
+    spans, Q, dropM, IDmm, C, pipeVelocity, regulatorSetPsi: regSet, regulatorPosition,
     elevationMode: elevation.mode, slopePct: elevation.slopePct,
     towerElevationsM: elev.towerElevationsM, spanRegulators: spanReg,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
@@ -1558,8 +1612,14 @@ function materialsList(result, opts = {}) {
         basis: 'قائمة المواد محجوبة بمانع — لا أعداد شراء أو تركيب' },
       drops: { basis: 'قائمة المواد محجوبة بمانع — لا أعداد شراء أو تركيب', groups: [], totalM: 0 } };
   }
-  const pipeHeightM = opts.pipeHeightM == null || opts.pipeHeightM === '' ? null : numericValue(opts.pipeHeightM);
-  const clearanceM = opts.clearanceM == null || opts.clearanceM === '' ? null : numericValue(opts.clearanceM);
+  const pipeHeightParsed = opts.pipeHeightM == null || opts.pipeHeightM === '' ? null
+    : parseNumberInput(opts.pipeHeightM, { label: 'ارتفاع الأنبوب عن الأرض', min: 0 });
+  const clearanceParsed = opts.clearanceM == null || opts.clearanceM === '' ? null
+    : parseNumberInput(opts.clearanceM, { label: 'خلوص الفوهة فوق الأرض', min: 0 });
+  const pipeHeightM = pipeHeightParsed && !pipeHeightParsed.error ? pipeHeightParsed.value : null;
+  const clearanceM = clearanceParsed && !clearanceParsed.error ? clearanceParsed.value : null;
+  const dropInputErrors = [pipeHeightParsed, clearanceParsed]
+    .filter(x => x && x.error).map(x => x.message);
   const nozzles = Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]).map(([n, c]) => ({
     size: +n, count: c, color: sizeColor(result.system === undefined ? 'senninger_up3' : opts.systemId || 'senninger_up3', +n) }));
   const sprinklers = result.rows.reduce((a, r) => a + (r.mark === 'plug' ? 0 : r.mark === 'dual' ? 2 : 1), 0);
@@ -1573,7 +1633,10 @@ function materialsList(result, opts = {}) {
         ' م (طول موحد؛ تفاوت هيكل البحر غير منمذج — تحقق قبل التصنيع)',
       groups: [{ lengthM: len, count: sprinklers }], totalM: len * sprinklers };
   } else {
-    drops = { basis: 'غير محسوبة من خلوص: طول الدروب المدخل ' + result.dropM + ' م موحد لكل رشاش كما أُدخل',
+    drops = { basis: 'غير محسوبة من خلوص: طول الدروب المدخل ' + result.dropM + ' م موحد لكل رشاش كما أُدخل' +
+        (dropInputErrors.length ? '؛ ارتفاع/خلوص غير صالح لم يُستخدم: ' + dropInputErrors.join('؛ ') :
+          pipeHeightM != null && clearanceM != null
+            ? '؛ ارتفاع الأنبوب لا يزيد عن الخلوص فلا طول دروب موجب منهما' : ''),
       groups: [{ lengthM: result.dropM, count: sprinklers }], totalM: result.dropM * sprinklers };
   }
   return { blocked: false, blockers: [], blockReasons: [],
@@ -1866,6 +1929,7 @@ const RESULT_DEFS = [
   { id: 'sumArea', view: 'summary', label: 'مساحة مروية وغير مروية' },
   { id: 'sumCuh', view: 'summary', label: 'انتظام التوزيع الشعاعي النظري' },
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
+  { id: 'sumVelocity', view: 'summary', label: 'سرعة الماء في أقصى قطعة' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
   { id: 'rateStrip', view: 'hydraulics', label: 'شريط معدل الإضافة' },
@@ -1890,7 +1954,7 @@ const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
 const ASSUMPTION_CODES = ['DIAMETER_NULL'];
-const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN'];
+const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN', 'DRY_SPAN_RENORMALIZED'];
 function warningKind(w) {
   return BLOCKING_CODES.includes(w.code) ? 'blocking'
     : INFO_CODES.includes(w.code) ? 'info' : 'warn';
@@ -1917,7 +1981,7 @@ function warningTarget(w, result) {
   else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
   else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
     const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
-  else if (['SPACING_OVER_3M', 'FAMILY_SPACING', 'BASE_PRESSURE_HIGH'].includes(w.code)) {
+  else if (['SPACING_OVER_3M', 'FAMILY_SPACING', 'BASE_PRESSURE_HIGH', 'PIPE_VELOCITY_HIGH'].includes(w.code)) {
     view = 'hydraulics';
     if (result && result.spanMeta) {
       const worst = [...result.spanMeta].sort((a, b) => b.sprinklerSpacingM - a.sprinklerSpacingM)[0];
@@ -2063,6 +2127,10 @@ function neoPrintHTML(result, opts = {}) {
       ['القطر الداخلي للأنبوب / معامل C',
         (opts.IDmm ? n(opts.IDmm, 1) + ' مم' : '—') + ' / ' + (opts.C ? n(opts.C, 0) : '—')],
       ['طول الدروب', n(result.dropM) + ' م'],
+      ['سرعة الماء في أقصى قطعة أنبوب', n(result.pipeVelocity.maxMps) + ' م/ث في ' +
+        esc(result.pipeVelocity.segmentLabel) + ' عند ' + flow(result.pipeVelocity.flowGpm) +
+        ' وقطر داخلي ' + n(result.pipeVelocity.idMm, 1) + ' مم — حد فحص معتاد 2.10 م/ث' +
+        (result.pipeVelocity.overLimit ? ' (فوق الحد؛ تحذير لا مانع)' : '')],
       ['متوسط المقاس المختار / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
     ]) + warn +
     '<p class="neo-note">النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ. ' +
@@ -2963,6 +3031,8 @@ if (typeof document !== 'undefined') {
     FAMILY_NOT_DESIGNABLE: 'جدول أداء منشور صالح من مصنّع العائلة نفسها',
     END_OF_SYSTEM_DEVICE: 'جداول المصنّع المرتبطة لاختيار فوهة الطرف بالمليمتر (KPW في Rif. 597، وTwin Max في Rif. 622/623)',
     BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
+    PIPE_VELOCITY_HIGH: 'قياس القطر الداخلي الفعلي والتصرف أثناء التشغيل وحد سرعة شركة الأنبوب/التصميم',
+    DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
     SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
     COUNT_OVER_14: 'مراجعة توزيع المقاسات على بحور الجهاز الفعلية',
@@ -3259,6 +3329,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي على المساحة المروية عند تشغيل 24 ساعة</span></div>
           <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
           <div class="card" data-result="sumCuh"><b>${f2(ms.radialUniformityPct, 1)}%</b><span>انتظام التوزيع الشعاعي النظري — تصرفات فونية مرجحة بالبعد، بلا نمط/تراكب/رياح</span></div>
+          <div class="card" data-result="sumVelocity"><b>${f2(r.pipeVelocity.maxMps)} م/ث</b><span>سرعة الماء في أقصى قطعة (${esc(r.pipeVelocity.segmentLabel)}) — حد فحص معتاد 2.10 م/ث${r.pipeVelocity.overLimit ? ' — فوق الحد' : ''}</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
@@ -3272,7 +3343,7 @@ if (typeof document !== 'undefined') {
         <p class="note">${r.cap14 == null ? 'حد عدد القطع لكل مقاس مقفول (الخانة فارغة)، فلا توزيع زيادة.' :
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
-        ${r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} ${r.regulatorPosition === 'span' ? 'على مدخل كل بحر (تثبيت ضغط): يثبّت بداية البحر عند الضبط إن اجتاز دخوله هامش ضبط+5، ولا يخصم من دخول البحر التالي، ثم يخصم احتكاك البحر وفرق منسوبه' : 'على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول'} — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + (r.regulatorPosition === 'span' ? r.regulator.starvedSpanCount + ' بحرًا (' + r.regulator.starvedCount + ' رشاشًا)' : r.regulator.starvedCount + ' مخرجًا') + '، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع القاعدة ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب.</p>'}
+        ${r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} ${r.regulatorPosition === 'span' ? 'على مدخل كل بحر (تثبيت ضغط): يثبّت بداية البحر عند الضبط إن اجتاز دخوله هامش ضبط+5، ولا يخصم من دخول البحر التالي، ثم يخصم احتكاك البحر وفرق منسوبه' : 'على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول'} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + (r.regulatorPosition === 'span' ? r.regulator.starvedSpanCount + ' بحرًا (' + r.regulator.starvedCount + ' رشاشًا)' : r.regulator.starvedCount + ' مخرجًا') + '، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع القاعدة ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب.</p>'}
         <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% (موجب صعود للخارج)، منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'بروفايل أبراج نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — رأس المنسوب 1.422 psi/م.</p>
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${r.flowBasis.source || f.source}" target="_blank" rel="noopener">جدول تصرف ${esc(r.flowBasis.brand || f.brand)}${r.flowBasis.edition ? ' — ' + esc(r.flowBasis.edition) : ''}</a> — ${esc(r.system.kBasis)}.</p>` : ''}
         ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
@@ -3292,6 +3363,7 @@ if (typeof document !== 'undefined') {
           'حد عدد القطع لكل مقاس: ' + r.cap14 + ' — مخارج منقولة لفوق: ' +
           (r.capAdjustedCount ? r.capAdjustedOutlets.join('، ') : 'لا شيء'),
         'عمق إجمالي فعلي: ' + f2(ms.depthMmDay) + ' مم/يوم عند تشغيل 24 ساعة',
+        'سرعة الماء في أقصى قطعة: ' + f2(r.pipeVelocity.maxMps) + ' م/ث (حد فحص معتاد 2.10 م/ث)',
         r.pipeOutlets + ' موضع أنبوب، ' + r.sprinklerCount + ' رشاشًا' +
           (r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''),
         'احتكاك تصميمي حتى آخر مخرج: ' + press(r.fric) + ' — ضغط فوهة آخر مخرج بعد الدروب: ' + press(r.forward.pNozEnd),
@@ -3842,7 +3914,7 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
-  validateInputs, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
+  validateInputs, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };
