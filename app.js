@@ -515,10 +515,14 @@ function normalizeElevation(input, spanCount) {
 function elevationProfile(spans, elevation) {
   const bounds = [0]; let x = 0;
   spans.forEach(span => { x += normalizeSpan(span).len; bounds.push(x); });
-  const towerElevationsM = elevation.mode === 'profile' ? [...elevation.towerElevationsM]
-    : bounds.slice(1).map(r => elevation.mode === 'slope' ? r * elevation.slopePct / 100 : 0);
+  /* الصفر بأي صيغة مدخلة (0 أو '0' أو فراغ) صفر عددي، فيدخل مسار
+     المستوي الحرفي ولا يمر بمسار المنسوب العام ببقايا حدود البحور. */
+  const slopePct = elevation.mode === 'slope' ? Number(elevation.slopePct || 0) : null;
+  const towerElevationsM = elevation.mode === 'profile'
+    ? elevation.towerElevationsM.map(v => v === '' || v == null ? 0 : Number(v))
+    : bounds.slice(1).map(r => elevation.mode === 'slope' ? r * slopePct / 100 : 0);
   const at = r => {
-    if (elevation.mode === 'slope') return r * elevation.slopePct / 100;
+    if (elevation.mode === 'slope') return r * slopePct / 100;
     if (elevation.mode === 'flat') return 0;
     for (let i = 0; i < towerElevationsM.length; i++) {
       if (r <= bounds[i + 1] || i === towerElevationsM.length - 1) {
@@ -858,10 +862,12 @@ function design(input) {
         reg = checkRegulator({ setPsi: regSet, inletPsi: inletPipe });
         startPipe = reg.ok ? regSet : Math.max(0, inletPipe - 5);
       }
-      const spanLossPsi = (cumSpanEnd[si] - cumSpanStart[si]) +
-        (elev.spanEndElevM[si] - elev.spanStartElevM[si]) * PSI_PER_M;
-      const endPipeSpan = startPipe - spanLossPsi;
-      const unclampedEndPipePsi = inletPipe - spanLossPsi;
+      /* صيغة A−C لا A−B/C−B: مرجع بداية البحر مضافًا إليه احتكاكه
+         التراكمي ورأس منسوبه، ناقص التراكمي ورأس المنسوب عند النقطة؛
+         فلا بقايا طرح حدود بحر على المستوي/الصفر. */
+      const spanRefPsi = startPipe + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M;
+      const endPipeSpan = spanRefPsi - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M;
+      const unclampedEndPipePsi = Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M;
       spanReg.push({ span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
         endPipePsi: endPipeSpan, unclampedEndPipePsi,
         clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
@@ -874,8 +880,8 @@ function design(input) {
   const rows = r.map((ri, i) => {
     const si = spanOf[i] - 1, sr = spanReg[si];
     const pPipe = flatZeroMainPath && regulatorPosition !== 'span' ? Pp - cum[i]
-      : sr.startPipePsi - (cum[i] - cumSpanStart[si]) -
-        (elevAtOutlet[i] - elev.spanStartElevM[si]) * PSI_PER_M;
+      : (sr.startPipePsi + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M) -
+        cum[i] - elevAtOutlet[i] * PSI_PER_M;
     const pInlet = pPipe + dropM * PSI_PER_M;
     const mark = effectiveMarks[i] || null;
     const qSide = mark === 'dual' ? qReq[i] / 2 : qReq[i];
@@ -883,8 +889,8 @@ function design(input) {
        للضبط، حتى لو جاع بحر فعليًا؛ الجوع يظهر في الأمامي ومانعًا، كمنظم المخرج. */
     const pSize = regulatorPosition === 'outlet' ? regSet
       : regulatorPosition === 'span'
-        ? regSet - (cum[i] - cumSpanStart[si]) -
-          (elevAtOutlet[i] - elev.spanStartElevM[si]) * PSI_PER_M + dropM * PSI_PER_M
+        ? (regSet + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M) -
+          cum[i] - elevAtOutlet[i] * PSI_PER_M + dropM * PSI_PER_M
         : pInlet;
     if (mark !== 'plug' && !(pSize > 0)) throw new Error(
       'توقف الحساب: ضغط تحجيم المخرج ' + (i + 1) + ' صفر أو أقل (' + pSize.toFixed(2) +
@@ -1321,17 +1327,18 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
           regOk = reg.ok; marginPsi = reg.marginPsi;
           startPipe = reg.ok ? regSet : Math.max(0, inletPipe - 5);
         }
-        const spanLossPsi = cumSpanEnd[si] - cumSpanStart[si];
         return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
-          endPipePsi: startPipe - spanLossPsi,
-          unclampedEndPipePsi: inletPipe - spanLossPsi,
+          endPipePsi: (startPipe + cumSpanStart[si]) - cumSpanEnd[si],
+          unclampedEndPipePsi: Pp - cumSpanEnd[si],
           clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
           regOk, marginPsi,
           needPsi: regulatorPosition === 'span' ? regSet + 5 : null };
       });
+      /* اختصار المستوي في التمريرة الأمامية أيضًا بصيغة A−C حتى مع
+         منظم البحر: (بداية البحر + تراكمي بدايته) − تراكمي المخرج. */
       const nw = regulatorPosition === 'span'
-        ? rows.map((row, i) => spanReg[row.span - 1].startPipePsi -
-            (cum[i] - cumSpanStart[row.span - 1]) + dropM * PSI_PER_M)
+        ? rows.map((row, i) => (spanReg[row.span - 1].startPipePsi +
+            cumSpanStart[row.span - 1]) - cum[i] + dropM * PSI_PER_M)
         : cum.map(c => Pp - c + dropM * PSI_PER_M);
       pPipe = nw.map(v => v - dropM * PSI_PER_M);
       if (Math.max(...nw.map((v, i) => Math.abs(v - pInlet[i]))) < 1e-7) { pInlet = nw; break; }
@@ -1357,14 +1364,16 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
       }
       rows.forEach((row, i) => {
         if (row.span !== si + 1) return;
-        nextPipe[i] = startPipe - (cumFrictionPsi[i] - cumSpanStart[si]) -
-          (elevAtOutlet[i] - elev.spanStartElevM[si]) * PSI_PER_M;
+        nextPipe[i] = (startPipe + cumSpanStart[si] +
+          elev.spanStartElevM[si] * PSI_PER_M) - cumFrictionPsi[i] -
+          elevAtOutlet[i] * PSI_PER_M;
       });
-      const spanLossPsi = (cumSpanEnd[si] - cumSpanStart[si]) +
-        (elev.spanEndElevM[si] - elev.spanStartElevM[si]) * PSI_PER_M;
-      const endPipeSpan = startPipe - spanLossPsi;
+      const endPipeSpan = (startPipe + cumSpanStart[si] +
+        elev.spanStartElevM[si] * PSI_PER_M) - cumSpanEnd[si] -
+        elev.spanEndElevM[si] * PSI_PER_M;
       spanReg.push({ span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
-        endPipePsi: endPipeSpan, unclampedEndPipePsi: inletPipe - spanLossPsi,
+        endPipePsi: endPipeSpan,
+        unclampedEndPipePsi: Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M,
         clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
         regOk, marginPsi,
         needPsi: regulatorPosition === 'span' ? regSet + 5 : null });
