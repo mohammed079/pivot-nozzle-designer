@@ -548,6 +548,23 @@ function cumFrictionAt(points, outletR, outletQ, totalQ, C, IDm) {
   });
 }
 
+/* احتكاك تراكمي بأسلوب main حرفيًا: قطعة قطعة بين المخارج بتصرف متبقٍ
+   متناقص تسلسليًا، وجزء أخير حتى حد البحر إن طُلب؛ بلا إعادة جمع التصرفات
+   عند كل نقطة كما في cumFrictionAt، فلا بقايا تقريب على مسار المستوي/الصفر
+   سواء كان الأساس ضغط قاعدة مدخلًا أو ضغط نهاية، وبأي مكان منظم. */
+function mainStyleCumAt(points, outletR, outletQ, totalQ, C, IDm) {
+  const out = [];
+  let t = 0, prev = 0, rem = totalQ, idx = 0;
+  for (const x of points) {
+    while (idx < outletR.length && outletR[idx] < x) {
+      t += hwPsi(rem, outletR[idx] - prev, C, IDm);
+      prev = outletR[idx]; rem -= outletQ[idx]; idx++;
+    }
+    out.push(t + hwPsi(rem, x - prev, C, IDm));
+  }
+  return out;
+}
+
 /* تحقق مدخلات قبل الحساب: رسالة عربية لكل حقل بمفتاحه، لعرضها تحت الحقل. */
 function validateInputs(v) {
   const e = {};
@@ -789,10 +806,14 @@ function design(input) {
      بطرح احتكاكه التراكمي منها، وضغط النهاية عندها ناتج لا مدخل حاكم.
      وبلا قاعدة مدخلة يبقى ضغط النهاية هو الأساس وتُشتق القاعدة منه. */
   const elev = elevationProfile(spans, elevation);
-  const flatZeroMainPath = elev.isZero && regulatorPosition !== 'span';
+  const flatZeroMainPath = elev.isZero;
   const elevAtOutlet = r.map(ri => elev.at(ri));
-  const cumSpanStart = cumFrictionAt(elev.bounds.slice(0, -1), r, qReq, Q, C, IDm);
-  const cumSpanEnd = cumFrictionAt(elev.bounds.slice(1), r, qReq, Q, C, IDm);
+  const cumSpanStart = flatZeroMainPath
+    ? mainStyleCumAt(elev.bounds.slice(0, -1), r, qReq, Q, C, IDm)
+    : cumFrictionAt(elev.bounds.slice(0, -1), r, qReq, Q, C, IDm);
+  const cumSpanEnd = flatZeroMainPath
+    ? mainStyleCumAt(elev.bounds.slice(1), r, qReq, Q, C, IDm)
+    : cumFrictionAt(elev.bounds.slice(1), r, qReq, Q, C, IDm);
   if (regulatorPosition === 'span' && baseP == null) throw new Error(
     'منظم مدخل البحر يحتاج ضغط قاعدة مدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول منظمات البحور، فاكتب ضغط القاعدة الفعلي.');
   /* ضغط نهاية الأنبوب عند آخر مخرج: بلا منظم بحر يخصم الاحتكاك ورأس
@@ -852,7 +873,7 @@ function design(input) {
   }
   const rows = r.map((ri, i) => {
     const si = spanOf[i] - 1, sr = spanReg[si];
-    const pPipe = flatZeroMainPath ? Pp - cum[i]
+    const pPipe = flatZeroMainPath && regulatorPosition !== 'span' ? Pp - cum[i]
       : sr.startPipePsi - (cum[i] - cumSpanStart[si]) -
         (elevAtOutlet[i] - elev.spanStartElevM[si]) * PSI_PER_M;
     const pInlet = pPipe + dropM * PSI_PER_M;
@@ -1281,7 +1302,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
     return row.mark === 'dual' ? 2 * one : one;
   };
   let cumFrictionPsi = Array(N).fill(0);
-  const flatZeroMainPath = elev.isZero && regulatorPosition !== 'span';
+  const flatZeroMainPath = elev.isZero;
   for (let it = 0; it < 200; it++) {
     q = rows.map((_, i) => flow(i)); const Q = q.reduce((a, c) => a + c, 0);
     if (flatZeroMainPath) {
@@ -1290,16 +1311,28 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
       const cum = []; let t = hwPsi(Q, r[0], C, IDm); cum.push(t); let rem = Q - q[0];
       for (let i = 1; i < N; i++) { t += hwPsi(rem, r[i] - r[i - 1], C, IDm); cum.push(t); rem -= q[i]; }
       cumFrictionPsi = cum;
-      const cumSpanStart = cumFrictionAt(elev.bounds.slice(0, -1), r, q, Q, C, IDm);
-      const cumSpanEnd = cumFrictionAt(elev.bounds.slice(1), r, q, Q, C, IDm);
+      const cumSpanStart = mainStyleCumAt(elev.bounds.slice(0, -1), r, q, Q, C, IDm);
+      const cumSpanEnd = mainStyleCumAt(elev.bounds.slice(1), r, q, Q, C, IDm);
       spanReg = spans.map((_, si) => {
         const inletPipe = Pp - cumSpanStart[si];
-        const endPipeSpan = Pp - cumSpanEnd[si];
-        return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: inletPipe,
-          endPipePsi: endPipeSpan, unclampedEndPipePsi: endPipeSpan, clampModel: null,
-          regOk: null, marginPsi: null, needPsi: null };
+        let startPipe = inletPipe, regOk = null, marginPsi = null;
+        if (regulatorPosition === 'span') {
+          const reg = checkRegulator({ setPsi: regSet, inletPsi: inletPipe });
+          regOk = reg.ok; marginPsi = reg.marginPsi;
+          startPipe = reg.ok ? regSet : Math.max(0, inletPipe - 5);
+        }
+        const spanLossPsi = cumSpanEnd[si] - cumSpanStart[si];
+        return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
+          endPipePsi: startPipe - spanLossPsi,
+          unclampedEndPipePsi: inletPipe - spanLossPsi,
+          clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
+          regOk, marginPsi,
+          needPsi: regulatorPosition === 'span' ? regSet + 5 : null };
       });
-      const nw = cum.map(c => Pp - c + dropM * PSI_PER_M);
+      const nw = regulatorPosition === 'span'
+        ? rows.map((row, i) => spanReg[row.span - 1].startPipePsi -
+            (cum[i] - cumSpanStart[row.span - 1]) + dropM * PSI_PER_M)
+        : cum.map(c => Pp - c + dropM * PSI_PER_M);
       pPipe = nw.map(v => v - dropM * PSI_PER_M);
       if (Math.max(...nw.map((v, i) => Math.abs(v - pInlet[i]))) < 1e-7) { pInlet = nw; break; }
       pInlet = nw.map((v, i) => 0.5 * v + 0.5 * pInlet[i]);
@@ -1345,7 +1378,8 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
   const pNoz = pInlet.map((_, i) => pSprinkler(i));
   if (flatZeroMainPath) {
     pPipe = pInlet.map(v => v - dropM * PSI_PER_M);
-    cumFrictionPsi = pInlet.map(p => Pp + dropM * PSI_PER_M - p);
+    if (regulatorPosition !== 'span')
+      cumFrictionPsi = pInlet.map(p => Pp + dropM * PSI_PER_M - p);
   }
   const segmentLossPsi = cumFrictionPsi.map((c, i) =>
     c - (i ? cumFrictionPsi[i - 1] : 0));
