@@ -1995,7 +1995,7 @@ if (typeof document !== 'undefined') {
   function applyUnitLabels() {
     const m = units === 'metric';
     $('QLabel').textContent = m ? 'التصرف الثابت (م³/ساعة)' : 'التصرف الثابت (GPM)';
-    if ($('basePLabel')) $('basePLabel').textContent = m ? 'ضغط القاعدة عند أول الخط (بار، اختياري)' : 'ضغط القاعدة عند أول الخط (psi، اختياري)';
+    if ($('basePLabel')) $('basePLabel').textContent = m ? 'الضغط عند أول الخط (بار، اختياري)' : 'الضغط عند أول الخط (psi، اختياري)';
     $('endPLabel').textContent = m ? 'ضغط النهاية (بار)' : 'ضغط النهاية (psi)';
     $('regSetLabel').textContent = m ? 'ضبط المنظم (بار، اختياري)' : 'ضبط المنظم (psi، اختياري)';
     $('regSet').placeholder = m ? 'مثال 0.41' : 'مثال 6';
