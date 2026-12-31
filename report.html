@@ -71,7 +71,7 @@
 <input id="marks">
 <select id="system"><option value="senninger_up3" selected>Senninger UP3 — n/64</option><option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option><option value="komet_rapid_fit">Komet Rapid Fit — n/128</option></select>
 <select id="family"></select><input id="autosys" type="checkbox" checked>
-<input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5"><select id="roundingMode"><option value="up97" selected>لأعلى 97%</option><option value="nearest">أقرب</option></select><input id="allowHalfSizes" type="checkbox"><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14"><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0">
+<input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="6"><select id="roundingMode"><option value="nearest" selected>أقرب</option><option value="up97">لأعلى 97%</option></select><input id="allowHalfSizes" type="checkbox"><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="" placeholder="مقفول"><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0">
 <input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
 <input id="placeName"><input id="windManual" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12"><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="sectorAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="360"><input id="pcAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="180">
 <p id="err-Q" hidden></p><p id="err-IDmm" hidden></p><p id="err-C" hidden></p><p id="err-dropM" hidden></p>
@@ -115,7 +115,7 @@
 <li>الشدة اللحظية لا تُعرض تبعًا لقطر الابتلال، ومعدل الإضافة المعروض متوسط عمق على مساحة الحلقة.</li>
 <li>البحر هو المسافة التي يحملها البرج، وعدد كل بحر <b>مواضع أنبوب</b> والسدادات مواضع بلا رشاش. تباعد الرشاشات مسافة فعلية بين رشاشين متتاليين، وحدود حلقة كل رشاش من منتصفات المسافات، والبحر الفارغ أو المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية.</li>
 <li>المسافات غير المتساوية قطاعات مجموعها طول البحر، وموضع كل مخرج في منتصف قطاعه.</li>
-<li>المقاس افتراضيًا كامل بلا أنصاف ولأعلى بحد تصرف 97% (لا ينزل للأصغر إلا إذا أعطى 97% على الأقل من المطلوب)، مع خيار أقرب، وخيار أنصاف مقاسات مطفأ افتراضيًا بخطوات 0.5 لمطابقة جداول مثل SENNPAQ؛ تصرف فوهة UP3 بمعامل كل مقاس #6–25 من جدول SENNPAQ II ‏(q=K(n)·√P)، والأنصاف باستيفاء K/n² بين الجارين، وخارج المدى K=0.0071·n². وبرتابة مشروطة بالطلب: لا نزول ما دام المطلوب لا يقل، فإذا قلّ الطلب لقلة التباعد نزل المقاس تبعًا للمستمر بدل تكديس أكبر مقاس.</li>
+<li>المقاس افتراضيًا كامل بلا أنصاف ولأقرب مقاس موجود، بلا إجبار تدرج بين المخارج، مع خيار لأعلى بحد تصرف 97%. أنصاف المقاسات مطفأة افتراضيًا ولSenninger UP3 فقط بخطوات 0.5 لمطابقة SENNPAQ؛ ولا أنصاف لNelson أو Komet أو RainTek RVN. الاختيار محصور في تقاطع مدى العائلة المنشور ومدى جدول التصرف المنشور، فلا مقاس مستنتج خارج الجدول ولا دون أوله. حد عدد القطع لكل مقاس مقفول افتراضيًا ولا يعمل إلا بإدخال رقم.</li>
 <li>طول الجهاز المدخل هو نصف قطر الري، فالجزء الأخير غير المزروع لا يدخل في الطول.</li>
 <li>CUh بطريقة Heermann–Hein مرجح بالبعد عن المركز، وانحراف كل مخرج عن تصرفه المطلوب معروض منفصلًا.</li>
 <li>تحت الحد الأدنى لضغط العائلة التصرف تقدير موسوم.</li>
@@ -140,7 +140,7 @@
 </nav>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-family-range1"></script>
-<script src="app.js?v=20261231-fix1-pc-valve-note"></script>
+<script src="app.js?v=20261231-fix2-existing-sizes"></script>
 <script src="pwa.js"></script>
 </body>
 </html>

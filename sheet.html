@@ -155,16 +155,16 @@
       <small>تغيير النوع يبدّل نظام المقاس ويعيد الحساب.</small></div>
     <div class="field"><label class="check" for="autosys"><input id="autosys" type="checkbox" checked> طابِق نظام المقاس مع العائلة تلقائيًا</label>
       <small>إلغاؤه يفعّل بوابة رفض خلط نظامي المقاسات.</small></div>
-    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="5" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
+    <div class="field"><label for="minSize">أصغر مقاس بداية</label><input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="6" min="1" step="1"><p class="err" id="err-minSize" hidden></p></div>
     <div class="field"><label for="roundingMode">تقريب المقاس</label>
       <select id="roundingMode">
-        <option value="up97" selected>لأعلى بحد تصرف 97% (افتراضي)</option>
-        <option value="nearest">أقرب مقاس</option>
-      </select><small>لأعلى: الأصغر فقط لو أعطى 97% على الأقل.</small></div>
+        <option value="nearest" selected>أقرب مقاس موجود (افتراضي)</option>
+        <option value="up97">لأعلى بحد تصرف 97%</option>
+      </select><small>بلا إجبار تدرج بين المخارج.</small></div>
     <div class="field"><label class="check" for="allowHalfSizes"><input id="allowHalfSizes" type="checkbox"> أنصاف المقاسات</label>
-      <small>مطفأة افتراضيًا؛ تفعيلها خطوة 0.5 مثل #7.5.</small></div>
-    <div class="field"><label for="cap14">حد عدد القطع لكل مقاس</label><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14" min="1" step="1">
-      <small>افتراضي 14؛ إفراغ الخانة يزيل الحد.</small><p class="err" id="err-cap14" hidden></p></div>
+      <small id="allowHalfSizesHint">مطفأة افتراضيًا؛ Senninger UP3 فقط، خطوة 0.5 مثل #7.5.</small></div>
+    <div class="field"><label for="cap14">حد عدد القطع لكل مقاس</label><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="" placeholder="مقفول" min="1" step="1">
+      <small>مقفول افتراضيًا؛ اكتب رقمًا لتفعيله.</small><p class="err" id="err-cap14" hidden></p></div>
     <div class="field"><label for="shape">نسبة تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0" min="0" max="30" step="1">
       <small>ميل خطي من المركز للطرف، والمجموع ثابت بعد إعادة التطبيع.</small><p class="err" id="err-shape" hidden></p></div>
     <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 0.41" min="0" step="any">
@@ -336,7 +336,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-family-range1"></script>
-<script src="app.js?v=20261231-fix1-pc-valve-note"></script>
+<script src="app.js?v=20261231-fix2-existing-sizes"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
