@@ -999,7 +999,9 @@ function design(input) {
     endNozzleDesign: endPipe + dropM * PSI_PER_M,
     rows, counts, warnings, family, familyId, minSize, effectiveMinSize, selectableRange, flowBasis,
     system: { ...sys, kBasis: flowBasis.text, source: flowBasis.source || sys.source },
-    regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
+    regulator, purchase, blockers: blockingWarnings(warnings),
+    blocked: blockingWarnings(warnings).length > 0,
+    spans, Q, dropM, regulatorSetPsi: regSet,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
@@ -1067,10 +1069,22 @@ function verifyInstallation(rows, installed) {
   return { ok: mismatches.length === 0, mismatches, reversedSuspected: reversed,
     note: 'طابِق رقم اللوحة مخرجًا بمخرج؛ CU وحده لا يكشف تبديل منتصف/طرف أو انعكاس الترتيب' };
 }
+/* مانع واحد يوقف كل مخرجات التنفيذ/الشراء: شيت التركيب وقائمة المواد وCSV والطباعة.
+   الملخص والتحذيرات والهيدروليكا التشخيصية على الشاشة تبقى ليعرف المستخدم ما يصلحه. */
+function outputBlockers(result) {
+  const blockers = result && Array.isArray(result.blockers)
+    ? [...result.blockers] : blockingWarnings(result && result.warnings);
+  if (result && result.purchase && result.purchase.blocked &&
+      !blockers.some(w => w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED'))
+    blockers.push({ code: 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED',
+      text: 'قائمة الشراء محجوبة: ' + result.purchase.reasons.join('؛ ') });
+  return [...new Map(blockers.map(w => [w.code + '|' + w.text, w])).values()];
+}
 function toCSV(result, meta) {
-  if (result.purchase && result.purchase.blocked) {
-    return ['# PURCHASE BLOCKED - قائمة الشراء محجوبة، لا مقاسات ولا أعداد للشراء',
-      '# ' + result.purchase.reasons.join('؛ ')].join('\n');
+  const blockers = outputBlockers(result);
+  if (blockers.length) {
+    return ['# BLOCKED / PURCHASE BLOCKED - مانع يوقف الشيت وقائمة المواد وCSV والطباعة، لا مقاسات ولا أعداد',
+      ...blockers.map(w => '# ' + w.code + ': ' + w.text)].join('\n');
   }
   const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','regulator_inlet_pipe_plus_drop_head_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full','size_before_cap','cap_adjusted'];
   const lines = [head.join(',')];
@@ -1185,12 +1199,15 @@ function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: r
 }
 /* قائمة مواد بالأعداد. الدروبات: من خلوص معلن إن أُعطي ارتفاع أنبوب وخلوص، وإلا طول مدخل موحد موسوم. */
 function materialsList(result, opts = {}) {
-  if (result.purchase && result.purchase.blocked) {
-    return { purchaseBlocked: true, purchaseBlockReasons: result.purchase.reasons,
+  const blockers = outputBlockers(result);
+  if (blockers.length) {
+    const reasons = blockers.map(w => w.text);
+    return { blocked: true, blockers, blockReasons: reasons,
+      purchaseBlocked: true, purchaseBlockReasons: reasons,
       nozzles: [], sprinklers: 0, plugs: 0, partCircle: 0, dual: 0,
       regulators: { count: 0, setPsi: result.regulatorSetPsi,
-        basis: 'قائمة الشراء محجوبة لبنية بحر غير مؤكدة — لا أعداد شراء' },
-      drops: { basis: 'قائمة الشراء محجوبة لبنية بحر غير مؤكدة — لا أعداد شراء', groups: [], totalM: 0 } };
+        basis: 'قائمة المواد محجوبة بمانع — لا أعداد شراء أو تركيب' },
+      drops: { basis: 'قائمة المواد محجوبة بمانع — لا أعداد شراء أو تركيب', groups: [], totalM: 0 } };
   }
   const pipeHeightM = opts.pipeHeightM == null || opts.pipeHeightM === '' ? null : numericValue(opts.pipeHeightM);
   const clearanceM = opts.clearanceM == null || opts.clearanceM === '' ? null : numericValue(opts.clearanceM);
@@ -1210,7 +1227,8 @@ function materialsList(result, opts = {}) {
     drops = { basis: 'غير محسوبة من خلوص: طول الدروب المدخل ' + result.dropM + ' م موحد لكل رشاش كما أُدخل',
       groups: [{ lengthM: result.dropM, count: sprinklers }], totalM: result.dropM * sprinklers };
   }
-  return { purchaseBlocked: false, purchaseBlockReasons: [], nozzles, sprinklers, plugs, partCircle, dual,
+  return { blocked: false, blockers: [], blockReasons: [],
+    purchaseBlocked: false, purchaseBlockReasons: [], nozzles, sprinklers, plugs, partCircle, dual,
     regulators: result.regulatorSetPsi != null
       ? { count: sprinklers, setPsi: result.regulatorSetPsi, basis: 'افتراض معلن: منظم لكل رشاش بالضبط المدخل' }
       : { count: 0, setPsi: null, basis: 'لا ضبط منظم مدخل — بلا منظمات' },
@@ -1553,7 +1571,10 @@ function warningTarget(w, result) {
     }
   }
   if (outlet != null) { const r = rows[outlet - 1]; if (r) span = r.span; }
-  const href = outlet != null ? '#outlet-' + outlet
+  const outputsBlocked = result && outputBlockers(result).length > 0;
+  const href = outputsBlocked && ['install', 'materials'].includes(view)
+    ? '#' + ({ install: 'installSection', materials: 'materialsSection' }[view])
+    : outlet != null ? '#outlet-' + outlet
     : span != null ? '#span-' + span
     : '#' + ({ summary: 'summary', install: 'installSection', materials: 'materialsSection',
         hydraulics: 'hydraulicsSection', timing: 'timingSection' }[view]);
@@ -1609,6 +1630,18 @@ function neoPrintHTML(result, opts = {}) {
   const head = title => '<div class="neo-head"><span class="neo-brand">سَيل</span>' +
     '<span class="neo-title">' + title + '</span>' +
     '<span class="neo-credit">إعداد: م. محمد أحمد نوح</span></div>';
+  const blockers = outputBlockers(result);
+  if (blockers.length || opts.installBlocked) {
+    const reasons = blockers.length ? blockers.map(w => w.text)
+      : ['مانع يوقف شيت التركيب وقائمة المواد وCSV والطباعة'];
+    const blockedPage = '<section class="neo-page">' + head('المخرجات محجوبة بمانع') +
+      '<p class="neo-warn"><b>تحذير مانع: ورق التركيب محجوب، وقائمة المواد وCSV والطباعة محجوبة أيضًا</b> ' +
+      'حتى يزول المانع. لا مقاسات ولا أعداد شراء أو تركيب في هذه الطباعة:</p>' +
+      '<ul class="neo-warn">' + reasons.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></section>';
+    const staleStamp = opts.stale ? '<section class="neo-page neo-stale"><p class="neo-warn"><b>قديم — غير محدث:</b> ' +
+      'المدخلات الحالية بها خطأ أو عُدّلت بعد هذا التصميم، فلا يُستخدم للشراء أو التركيب حتى إعادة الحساب بنجاح.</p></section>' : '';
+    return runningStyle + staleStamp + blockedPage;
+  }
   const kv = rows => '<table class="neo-kv"><tbody>' + rows.map(r =>
     '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</tbody></table>';
   /* عنوان القسم داخل thead نفسه فيتكرر مع رأس الجدول في كل صفحة امتداد،
@@ -1775,15 +1808,9 @@ function neoPrintHTML(result, opts = {}) {
             (ci ? ' — تابع' : ''), 'neo-outlet-chunk')).join('');
     }).join('') +
     '<p class="neo-note">ترتيب التركيب مخرجًا بمخرج من المركز للخارج — طابِق رقم اللوحة عند كل مخرج.</p></section>';
-  const blockers = blockingWarnings(result.warnings);
-  const installBlocked = opts.installBlocked != null ? opts.installBlocked : blockers.length > 0;
-  const blockedPage = '<section class="neo-page">' + head('ورق التركيب محجوب') +
-    '<p class="neo-warn"><b>تحذير مانع: لا تُطبع جداول التركيب</b> حتى يزول المانع: ' +
-    esc(blockers.map(w => w.text).join('؛ ')) + '</p></section>';
   const staleStamp = opts.stale ? '<section class="neo-page neo-stale"><p class="neo-warn"><b>قديم — غير محدث:</b> ' +
     'المدخلات الحالية بها خطأ أو عُدّلت بعد هذا التصميم، فلا يُستخدم للشراء أو التركيب حتى إعادة الحساب بنجاح.</p></section>' : '';
-  return runningStyle + staleStamp + page1 + page2 + page3 + page4 + page5 +
-    (installBlocked ? blockedPage : page6);
+  return runningStyle + staleStamp + page1 + page2 + page3 + page4 + page5 + page6;
 }
 
 
@@ -2897,6 +2924,7 @@ if (typeof document !== 'undefined') {
         tm.targets.map(t => t.possible ? `<tr><td data-label="عمق مم">${t.depthMm}</td><td data-label="مؤقت %">${f2(t.timerPct, 1)}</td><td data-label="زمن لفة ساعة">${f2(t.revHours, 1)}</td><td data-label="سرعة برج أخير م/دقيقة">${f2(t.lastTowerSpeedMMin)}</td></tr>` : `<tr><td data-label="عمق مم">${t.depthMm}</td><td colspan="3">غير ممكن — يحتاج مؤقت فوق 100%</td></tr>`).join('') +
         '</tbody></table>';
 
+      const outputBlocked = outputBlockers(r);
       let prevSpan = 0;
       const zeroSep = m => `<tr class="tower-sep"><td colspan="13">بحر ${m.span} (برج ${m.span}) — طول البحر ${f2(m.lengthM, 1)} م · بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا مسافات ولا توزيع</td></tr>`;
       const sheetRows = r.rows.map(x => {
@@ -2921,7 +2949,11 @@ if (typeof document !== 'undefined') {
           <td data-label="ضغط أنبوب عند المخرج / ضغط رشاش ${pUnit}">${pv(x.pPipe)} / ${pv(x.pNozActual)}</td>
           <td data-label="تصرف مطلوب/فعلي ${qUnit}">${qv(x.qReq)} / ${qv(x.qActual)}</td><td data-label="انحراف عن المطلوب %">${isPlug ? '—' : f2(x.deviationPct, 1)}</td></tr>`;
       }).join('') + r.spanMeta.filter(m => m.pipeOutlets === 0 && m.span > prevSpan).map(zeroSep).join('');
-      $('sheet').innerHTML = '<p class="note">طول الدروب موحّد لكل المخارج: ' + f2(input.dropM) + ' م (ملاحظة لا عمود مكرر).</p>' +
+      $('sheet').innerHTML = outputBlocked.length
+        ? '<p class="warn" role="alert"><b>شيت التركيب محجوب بمانع</b> — لا مقاسات تركيب حتى يزول المانع: ' +
+          esc(outputBlocked.map(w => w.text).join('؛ ')) +
+          '. قائمة المواد وCSV والطباعة محجوبة أيضًا؛ الملخص والهيدروليكا أعلاه للتشخيص فقط.</p>'
+        : '<p class="note">طول الدروب موحّد لكل المخارج: ' + f2(input.dropM) + ' م (ملاحظة لا عمود مكرر).</p>' +
         '<table class="sheet-table"><thead><tr><th>مخرج جهاز</th><th>موضع داخل البحر</th><th>رشاش شغال</th><th>مسافة من المركز م</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>مقاس ولون توضيحي</th><th>قطر فتحة</th><th>علامة</th><th>منظم</th><th>ضغط أنبوب عند المخرج / ضغط رشاش ' + (m ? 'بار' : 'psi') + '</th><th>تصرف مطلوب/فعلي ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>انحراف عن المطلوب %</th></tr></thead><tbody>' +
         sheetRows + '</tbody></table>';
 
@@ -2929,8 +2961,9 @@ if (typeof document !== 'undefined') {
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
         clearanceM: $('clearance').value === '' ? null : fieldValue('clearance') });
       $('materials').innerHTML = mat.purchaseBlocked
-        ? '<p class="warn"><b>قائمة الشراء محجوبة</b> — ' + esc(mat.purchaseBlockReasons.join('؛ ')) +
-          '. التصميم أعلاه هيدروليكي موسوم فقط، فأثبت بنية البحر وعدد مخارجه من الملف أو الميدان قبل أي شراء.</p>'
+        ? '<p class="warn" role="alert"><b>قائمة المواد محجوبة بمانع</b> — لا أعداد شراء أو تركيب: ' +
+          esc(mat.purchaseBlockReasons.join('؛ ')) +
+          '. شيت التركيب وCSV والطباعة محجوبة أيضًا حتى يزول المانع.</p>'
         : '<table><thead><tr><th>بند</th><th>مواصفة</th><th>عدد</th></tr></thead><tbody>' +
         mat.nozzles.map(nz => `<tr><td data-label="بند">فوهة</td><td data-label="مواصفة"><span class="chip" style="background:${nz.color.css}"></span>#${nz.size} — قطر ${f2(nz.color.diameterMm)} مم (لون توضيحي)</td><td data-label="عدد"><b>${nz.count}</b></td></tr>`).join('') +
         `<tr><td data-label="بند">رشاشات</td><td data-label="مواصفة">${f ? esc(f.brand) + ' ' + esc(f.name) : 'عائلة غير محددة'}${mat.partCircle ? ' — منها جزئي الدائرة: ' + mat.partCircle : ''}${mat.dual ? ' — مخارج مزدوجة: ' + mat.dual : ''}</td><td data-label="عدد"><b>${mat.sprinklers}</b></td></tr>` +
@@ -3176,6 +3209,12 @@ if (typeof document !== 'undefined') {
     const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
     on('csv', 'click', () => {
       if (!last) return;
+      const blockers = outputBlockers(last);
+      if (blockers.length) {
+        alert('CSV محجوب بمانع — لا مقاسات ولا أعداد حتى يزول المانع:\n' +
+          blockers.map(w => w.text).join('\n'));
+        return;
+      }
       const blob = new Blob(['\ufeff' + toCSV(last, lastMeta)], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'pivot-nozzle-sheet.csv'; a.click(); URL.revokeObjectURL(a.href);
@@ -3191,7 +3230,7 @@ if (typeof document !== 'undefined') {
       if (msg) {
         msg.hidden = !lastBlockers.length;
         msg.textContent = lastBlockers.length
-          ? 'تحذير مانع: ورق التركيب لن يُطبع حتى يزول المانع (' +
+          ? 'تحذير مانع: الشيت وقائمة المواد وCSV والطباعة محجوبة حتى يزول المانع؛ الطباعة ستخرج إشعار المانع فقط (' +
             lastBlockers.map(w => w.code).join('، ') + ').' : '';
       }
       pc.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -3201,7 +3240,7 @@ if (typeof document !== 'undefined') {
       if (!editingInputs) run(false); else stampPrintStale();
       document.body.classList.toggle('print-full', mode === 'full');
       document.body.classList.toggle('print-partial', mode === 'partial');
-      document.body.classList.toggle('print-block-install', mode === 'partial' && lastBlockers.length > 0);
+      document.body.classList.toggle('print-blocked', lastBlockers.length > 0);
       const head = $('partialPrintHead');
       if (head && last) {
         /* سطر الأساس ينتهي أصلًا بـ«إصدار N» فلا يُلحق به إصدار ثانٍ، التاريخ فقط */
@@ -3212,7 +3251,7 @@ if (typeof document !== 'undefined') {
           (visibleWarnings(last.warnings).length ? '<h3>التحذيرات</h3><ul>' +
             visibleWarnings(last.warnings)
               .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
-          (lastBlockers.length ? '<p><b>تحذير مانع: ورق التركيب محجوب من هذه الطباعة.</b></p>' : '') +
+          (lastBlockers.length ? '<p><b>تحذير مانع: الشيت وقائمة المواد وCSV والطباعة محجوبة؛ لا مقاسات ولا أعداد في هذه الطباعة.</b></p>' : '') +
           (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '') +
           '<p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
       }
@@ -3367,6 +3406,7 @@ if (typeof document !== 'undefined') {
         document.body.classList.add('print-full');
       if (!editingInputs) run(false); /* معلومات الجهاز ونوع الرشاش بأحدث قيم قبل الطباعة */
       else stampPrintStale();
+      document.body.classList.toggle('print-blocked', lastBlockers.length > 0);
       if (!last) stampPrintStale();
       if (printFolded.length) return;
       printFolded = Array.from(document.querySelectorAll('details:not([open])'));
@@ -3385,6 +3425,6 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
-  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, warningTarget,
+  VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };

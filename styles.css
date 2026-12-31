@@ -366,7 +366,8 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
 @media print{
   .calc-gate .view-panel,.calc-gate .view-line,.print-choice,.inputs-line,.mobile-bar{display:none!important}
   body.sheet-page.print-partial main>*:not(#neoPrint){display:block!important}
-  body.sheet-page.print-partial.print-block-install #installSection{display:none!important}
+  body.sheet-page.print-partial.print-blocked main>*:not(.partial-print-head){display:none!important}
+  body.sheet-page.print-partial.print-blocked .partial-print-head{display:block!important}
   body.sheet-page.print-partial #neoPrint{display:none!important}
   body.sheet-page.print-partial .partial-print-head{display:block;border-bottom:3px solid #146C7E;margin-bottom:6mm}
   body.sheet-page.print-partial [data-view][hidden]{display:none!important}
