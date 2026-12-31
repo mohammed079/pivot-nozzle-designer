@@ -20,7 +20,7 @@ if (typeof PSI_TO_BAR === 'undefined' && typeof require !== 'undefined') {
 const PSI_PER_M = 1.42233; // رأس ماء: 1 م ≈ 1.42233 psi
 const SYSTEMS = {
   senninger_up3: { label: 'Senninger UP3 — المقاس n/64 بوصة', denominator: 64, k: 0.0071,
-    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #6–25 من جدول SENNPAQ II (جالون/psi)، والأنصاف باستيفاء K/n² بين الجارين داخل #6–25 فقط، ولا يُختار مقاس خارج مدى الجدول',
+    kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #5–25: #6–25 من جدول SENNPAQ II، و#5 بمعامل K=0.1752 مشتق بملاءمة q/√P من جدول Senninger UP3 Nozzle Flow Chart المنشور عند 6–50 psi (جالون/psi)، والأنصاف باستيفاء K/n² بين الجارين داخل #5–25 فقط، ولا يُختار مقاس خارج مدى الجدول',
     source: 'https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0' },
   nelson_3tn_3nv: { label: 'Nelson 3TN/3NV — المقاس n/128 بوصة', denominator: 128, k: 0.00174,
     kBasis: 'معامل كل مقاس K(n) في q=K(n)·√P للمقاسات #9–50 مشتقًا بملاءمة q/√P من جدول Nelson 3TN/3NV الرسمي طبعة 6/23، ولا أنصاف لهذا النظام، ولا يُختار مقاس خارج #9–50',
@@ -37,7 +37,7 @@ const SYSTEMS = {
    RainTek RVN من عمود 15 psi الموثق في كتالوج RainTek 2024 ص17 وحده،
    لا من جدول Nelson. الأنصاف لSenninger UP3 فقط داخل مدى جدوله باستيفاء K/n² بين الجارين؛
    ولا يُختار مقاس خارج مدى الجدول المنشور للعائلة. */
-const UP3_SIZE_K = { 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
+const UP3_SIZE_K = { 5: 0.1752, 6: 0.2527, 7: 0.3452, 8: 0.452, 9: 0.5734, 10: 0.7085,
   11: 0.8596, 12: 1.0243, 13: 1.2033, 14: 1.398, 15: 1.6051, 16: 1.8277,
   17: 2.0641, 18: 2.3145, 19: 2.5774, 20: 2.8534, 21: 3.1412, 22: 3.4409,
   23: 3.7532, 24: 4.0729, 25: 4.4102 };
@@ -46,7 +46,7 @@ const KOMET_SIZE_K = { 8: 0.0991, 9: 0.1399, 10: 0.1757, 11: 0.2102, 12: 0.2506,
 const RAINTEK_RVN_SIZE_K = { 9: 0.1368, 10: 0.1704, 11: 0.2040, 12: 0.2479, 13: 0.2918, 14: 0.3331, 15: 0.3899, 16: 0.4415, 17: 0.4983, 18: 0.5525, 19: 0.6223, 20: 0.6946, 21: 0.7514, 22: 0.8340, 23: 0.9037, 24: 0.9966, 25: 1.0767, 26: 1.1696, 27: 1.2548, 28: 1.3659, 29: 1.4614, 30: 1.5647, 31: 1.6551, 32: 1.7790, 33: 1.8978, 34: 2.0165, 35: 2.1250, 36: 2.2334, 37: 2.3858, 38: 2.5226, 39: 2.6620, 40: 2.7989, 41: 2.9641, 42: 3.1010, 43: 3.2507, 44: 3.4005, 45: 3.5631, 46: 3.7206, 47: 3.9091, 48: 4.0666, 49: 4.2086, 50: 4.3971 };
 const FLOW_TABLES = {
   senninger_up3: { id: 'senninger_up3', brand: 'Senninger', table: 'SENNPAQ II — UP3',
-    edition: 'جدول SENNPAQ II — UP3', range: [6, 25], coefficients: UP3_SIZE_K,
+    edition: 'جدول SENNPAQ II — UP3 + جدول Senninger UP3 المنشور لمقاس #5', range: [5, 25], coefficients: UP3_SIZE_K,
     fallbackK: 0.0071, source: SYSTEMS.senninger_up3.source,
     text: SYSTEMS.senninger_up3.kBasis },
   nelson_3tn_3nv: { id: 'nelson_3tn_3nv', brand: 'Nelson', table: '3TN/3NV Nozzle Chart',
@@ -3422,7 +3422,7 @@ if (typeof document !== 'undefined') {
       const m = units === 'metric';
       const vals = { Q: m ? '227.1247' : '1000', IDmm: '150', C: '150', dropM: '1.8',
         baseP: '', endP: m ? '1.0342' : '15', endBasis: 'pipe', marks: '', system: 'senninger_up3',
-        family: 'senninger.super_spray', minSize: '6', shape: '0', roundingMode: 'nearest', cap14: '', regSet: '',
+        family: 'senninger.super_spray', minSize: '5', shape: '0', roundingMode: 'nearest', cap14: '', regSet: '',
         regulatorPosition: 'none', elevationMode: 'flat', slopePct: '', pipeH: '',
         clearance: '', revH100: '12', lastTowerR: '', sectorAngle: '360', pcAngle: '180' };
       Object.entries(vals).forEach(([id, v]) => { if ($(id)) $(id).value = v; });
