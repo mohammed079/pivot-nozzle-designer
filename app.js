@@ -760,6 +760,9 @@ function validateInputs(v) {
   if (v.pipeHeightM != null && v.pipeHeightM !== '') num('pipeH', 'ارتفاع الأنبوب عن الأرض', 0, null, false, false, false, 'pipeHeightM');
   if (v.clearanceM != null && v.clearanceM !== '') num('clearance', 'خلوص الفوهة فوق الأرض', 0, null, false, false, false, 'clearanceM');
   if (v.lastTowerR != null && v.lastTowerR !== '') num('lastTowerR', 'مسافة البرج الأخير من المركز', 1, null, false, false, false);
+  if (v.maxTowerSpeedMMin != null && v.maxTowerSpeedMMin !== '') num('maxTowerSpeed', 'حد سرعة البرج الأخير', 0, 20, true, false, false, 'maxTowerSpeedMMin');
+  if (v.soilInfiltrationMmH != null && v.soilInfiltrationMmH !== '') num('soilInfiltration', 'حد رشح التربة/الشدة', 0, 200, true, false, false, 'soilInfiltrationMmH');
+  if (v.wettedDiameterM != null && v.wettedDiameterM !== '') num('wettedDiameter', 'قطر ابتلال آخر رشاش', 0, 60, true, false, false, 'wettedDiameterM');
   if (v.windManual != null && v.windManual !== '') num('windManual', 'متوسط سرعة الرياح يدويًا', 0, null, false, false, false);
   if (v.elevationMode === 'slope') {
     const parsedSlope = parseNumberInput(v.slopePct, { required: true, label: 'انحدار الأرض',
@@ -841,7 +844,9 @@ function design(input) {
     regulatorSetPsi = null, regulatorPosition = null, regulatorModel = 'auto',
     regulatorFlowMinGpm = null, regulatorFlowMaxGpm = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'nearest',
     allowHalfSizes = false, cap14 = null,
-    dropHoseIdMm = null, dropHoseLengthM = null, dropHoseC = null, dropFittingK = null } = input;
+    dropHoseIdMm = null, dropHoseLengthM = null, dropHoseC = null, dropFittingK = null,
+    revHours100 = null, lastTowerR = null, maxTowerSpeedMMin = null,
+    soilInfiltrationMmH = null, wettedDiameterM = null } = input;
   const parsedDesign = {};
   [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','نسبة تشكيل التوزيع'],
@@ -854,6 +859,19 @@ function design(input) {
     });
   Q = parsedDesign.Q; dropM = parsedDesign.dropM;
   const dropHose = normalizeDropHose({ dropHoseIdMm, dropHoseLengthM, dropHoseC, dropFittingK }, dropM);
+  /* تحذيرات السرعة والشدة: حدود اختيارية يدخلها المهندس من وثيقة الجهاز/التربة؛
+     فارغ = غير مفحوص، ولا حد عام مفترض، ولا تغيير مقاسات ولا مانع تنفيذ. */
+  const optNum = (raw, label, max) => {
+    if (raw == null || raw === '') return null;
+    const parsed = parseNumberInput(raw, { label, min: 0, max, exclusiveMin: true });
+    if (parsed.error) throw new Error(parsed.message);
+    return parsed.value;
+  };
+  revHours100 = optNum(revHours100, 'زمن اللفة عند 100%', null);
+  lastTowerR = optNum(lastTowerR, 'مسافة البرج الأخير من المركز', null);
+  maxTowerSpeedMMin = optNum(maxTowerSpeedMMin, 'حد سرعة البرج الأخير', 20);
+  soilInfiltrationMmH = optNum(soilInfiltrationMmH, 'حد رشح التربة/الشدة', 200);
+  wettedDiameterM = optNum(wettedDiameterM, 'قطر ابتلال آخر رشاش', 60);
   const hasBaseP = baseP != null && baseP !== '';
   if (hasBaseP) {
     const parsedBase = parseNumberInput(baseP, { required: true, label: 'ضغط القاعدة', min: 0, exclusiveMin: true });
@@ -1595,6 +1613,46 @@ function design(input) {
   const irrigatedAreaM2 = Math.PI * sectorFrac * liveRows.reduce((a, x) =>
     a + (x.b1 ** 2 - x.b0 ** 2), 0);
   const areaM2 = irrigatedAreaM2; /* العمق ومعدل المساحة على المروي فقط */
+  /* سرعة البرج الأخير عند مؤقت 100% من زمن اللفة المدخل، وشدة آخر رشاش
+     متوسطة على دائرة ابتلال قطرها مدخل من وثيقة/قياس؛ ذروة النمط أعلى من
+     المتوسط، فتجاوز المتوسط حد الرشح تجاوز مؤكد، ودونه لا يضمن الذروة. */
+  const lastLiveRow = [...rows].reverse().find(x => x.mark !== 'plug');
+  const towerR = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
+  const speed100MMin = revHours100 != null ? 2 * Math.PI * towerR / (revHours100 * 60) : null;
+  const avgRateMmH = irrigatedAreaM2 > 0 ? fwd.Q * GPM_TO_M3H / irrigatedAreaM2 * 1000 : null;
+  const lastSprinklerQGpm = lastLiveRow
+    ? lastLiveRow.qActual / (lastLiveRow.mark === 'dual' ? 2 : 1) : null;
+  const lastIntensityMmH = wettedDiameterM != null && lastSprinklerQGpm != null
+    ? lastSprinklerQGpm * GPM_TO_M3H / (Math.PI * (wettedDiameterM / 2) ** 2) * 1000 : null;
+  const speedIntensity = { revHours100, lastTowerR: towerR, speed100MMin,
+    maxTowerSpeedMMin, soilInfiltrationMmH, wettedDiameterM, avgRateMmH,
+    lastOutlet: lastLiveRow ? lastLiveRow.i : null, lastSprinklerQGpm, lastIntensityMmH,
+    maxTimerPctForSpeed: speed100MMin != null && maxTowerSpeedMMin != null && speed100MMin > 0
+      ? maxTowerSpeedMMin / speed100MMin * 100 : null,
+    basis: 'سرعة برج أخير عند مؤقت 100% = 2πR÷(زمن اللفة×60)؛ شدة آخر رشاش متوسطة على دائرة ابتلال مدخلة القطر من وثيقة المصنّع/قياس، وذروة النمط أعلى منها؛ الحدود مدخلة من المهندس لا حد عام مفترض' };
+  if (speed100MMin != null && maxTowerSpeedMMin != null && speed100MMin > maxTowerSpeedMMin)
+    warnings.push({ code: 'TOWER_SPEED_HIGH',
+      text: 'سرعة البرج الأخير عند مؤقت 100% هي ' + speed100MMin.toFixed(2) +
+        ' م/دقيقة (برج عند ' + towerR.toFixed(1) + ' م، لفة ' + revHours100 +
+        ' ساعة) فوق حدك المدخل ' + maxTowerSpeedMMin + ' م/دقيقة بنسبة ' +
+        ((speed100MMin / maxTowerSpeedMMin - 1) * 100).toFixed(1) +
+        '%؛ المؤقت عند الحد أو دونه ≤' + speedIntensity.maxTimerPctForSpeed.toFixed(1) +
+        '% (لفة ≥' + (revHours100 * 100 / speedIntensity.maxTimerPctForSpeed).toFixed(2) +
+        ' ساعة). تحذير لا مانع ولا يغيّر المقاسات؛ راجع حد شركة الجهاز/العجلات.' });
+  if (soilInfiltrationMmH != null && lastIntensityMmH != null && lastIntensityMmH > soilInfiltrationMmH)
+    warnings.push({ code: 'APPLICATION_INTENSITY_HIGH',
+      text: 'شدة آخر رشاش (مخرج ' + speedIntensity.lastOutlet + '، تصرف ' +
+        lastSprinklerQGpm.toFixed(2) + ' جالون/دقيقة) متوسطة على دائرة ابتلال قطرها ' +
+        wettedDiameterM + ' م هي ' + lastIntensityMmH.toFixed(2) +
+        ' مم/ساعة، فوق حد رشح التربة المدخل ' + soilInfiltrationMmH + ' مم/ساعة بنسبة ' +
+        ((lastIntensityMmH / soilInfiltrationMmH - 1) * 100).toFixed(1) +
+        '%، وذروة نمط الرش أعلى من هذا المتوسط؛ خطر جريان سطحي عند الطرف. تحذير لا مانع ولا يغيّر المقاسات: راجع قطر الابتلال الموثّق ورشح التربة الفعلي وبقايا المحصول/الانحدار، وخفض العمق باللفة لا يخفض الشدة اللحظية.' });
+  else if (soilInfiltrationMmH != null && wettedDiameterM == null)
+    warnings.push({ code: 'APPLICATION_INTENSITY_UNCHECKED',
+      text: 'حد رشح التربة مدخل (' + soilInfiltrationMmH +
+        ' مم/ساعة) لكن الشدة اللحظية غير مفحوصة لعدم إدخال قطر ابتلال آخر رشاش من وثيقة المصنّع/قياس؛ معدل الإضافة المتوسط ' +
+        (avgRateMmH == null ? '—' : avgRateMmH.toFixed(2)) +
+        ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
     plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta,
@@ -1607,7 +1665,7 @@ function design(input) {
     regulator, purchase, blockers: blockingWarnings(warnings),
     blocked: blockingWarnings(warnings).length > 0,
     spans, Q, dropM, dropHose, IDmm, C, spanPipeSpecs: pipe.specs, pipeVaries: pipe.varies,
-    pipeVelocity, regulatorSetPsi: regSet, regulatorPosition,
+    pipeVelocity, speedIntensity, regulatorSetPsi: regSet, regulatorPosition,
     regulatorModel: regulatorModelResolved, regulatorFlowMinGpm, regulatorFlowMaxGpm,
     elevationMode: elevation.mode, slopePct: elevation.slopePct,
     towerElevationsM: elev.towerElevationsM, spanRegulators: spanReg,
@@ -2257,6 +2315,7 @@ const RESULT_DEFS = [
   { id: 'sumCuh', view: 'summary', label: 'انتظام التوزيع الشعاعي النظري' },
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
   { id: 'sumVelocity', view: 'summary', label: 'سرعة الماء في أقصى قطعة' },
+  { id: 'sumSpeedIntensity', view: 'summary', label: 'سرعة البرج الأخير وشدة آخر رشاش' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
   { id: 'rateStrip', view: 'hydraulics', label: 'شريط معدل الإضافة' },
@@ -2462,6 +2521,18 @@ function neoPrintHTML(result, opts = {}) {
         esc(result.pipeVelocity.segmentLabel) + ' عند ' + flow(result.pipeVelocity.flowGpm) +
         ' وقطر داخلي ' + n(result.pipeVelocity.idMm, 1) + ' مم — حد فحص معتاد 2.10 م/ث' +
         (result.pipeVelocity.overLimit ? ' (فوق الحد؛ تحذير لا مانع)' : '')],
+      ['سرعة البرج الأخير عند مؤقت 100% / شدة آخر رشاش', result.speedIntensity
+        ? (result.speedIntensity.speed100MMin == null ? 'سرعة غير مفحوصة (لا زمن لفة مدخل)'
+            : n(result.speedIntensity.speed100MMin) + ' م/دقيقة عند برج ' + n(result.speedIntensity.lastTowerR, 1) +
+              ' م ولفة ' + n(result.speedIntensity.revHours100, 1) + ' ساعة' +
+              (result.speedIntensity.maxTowerSpeedMMin != null ? '، حد مدخل ' + n(result.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : '، بلا حد مدخل')) +
+          '؛ الشدة ' + (result.speedIntensity.lastIntensityMmH == null
+            ? 'غير مفحوصة بلا قطر ابتلال موثّق مدخل'
+            : n(result.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' +
+              n(result.speedIntensity.wettedDiameterM, 1) + ' م (ذروة النمط أعلى)') +
+          (result.speedIntensity.soilInfiltrationMmH != null
+            ? '؛ حد رشح مدخل ' + n(result.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : '')
+        : 'غير مفحوصة'],
       ['متوسط المقاس المختار / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
     ]) + warn +
     '<p class="neo-note">النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ. ' +
@@ -2673,7 +2744,7 @@ function sanitizeState(st) {
   };
   const textFields = ['metaProject','metaClient','metaFarm','metaLocation','metaDevice','metaCrop','metaNotes','placeName','windPeriodDate','marks','recipe','transferredFrom'];
   textFields.forEach(id => { const v = str(st[id], id === 'recipe' ? 10000 : 500); if (v != null) out[id] = v; });
-  const numFields = ['Q','IDmm','C','dropM','dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK','baseP','endP','minSize','shape','cap14','regSet','regFlowMin','regFlowMax','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle','slopePct'];
+  const numFields = ['Q','IDmm','C','dropM','dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK','baseP','endP','minSize','shape','cap14','regSet','regFlowMin','regFlowMax','pipeH','clearance','revH100','lastTowerR','maxTowerSpeed','soilInfiltration','wettedDiameter','windManual','windLat','windLon','sectorAngle','pcAngle','slopePct'];
   numFields.forEach(id => {
     const v = numStr(st[id], { integer: id === 'minSize' || id === 'shape' || id === 'cap14',
       allowNegative: id === 'windLat' || id === 'windLon' || id === 'slopePct',
@@ -3179,7 +3250,7 @@ if (typeof document !== 'undefined') {
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK',
     'baseP', 'endP', 'endBasis', 'elevationMode', 'slopePct', 'marks', 'system', 'family', 'minSize', 'shape', 'roundingMode', 'cap14', 'regSet', 'regulatorPosition', 'regulatorModel', 'regFlowMin', 'regFlowMax', 'pipeH', 'clearance',
-    'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
+    'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked,
@@ -3227,6 +3298,8 @@ if (typeof document !== 'undefined') {
     if (st.cap14 == null && $('cap14')) $('cap14').value = ''; /* غياب الحد = مقفول افتراضيًا */
     ['dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK'].forEach(id => {
       if (st[id] == null && $(id)) $(id).value = ''; /* حالة أقدم: فقد الخرطوم غير محسوب */ });
+    ['maxTowerSpeed','soilInfiltration','wettedDiameter'].forEach(id => {
+      if (st[id] == null && $(id)) $(id).value = ''; /* حالة أقدم: السرعة/الشدة غير مفحوصة */ });
     if (st.elevationMode == null && $('elevationMode')) $('elevationMode').value = 'flat';
     if (st.slopePct == null && $('slopePct')) $('slopePct').value = '';
     if (st.regulatorPosition == null && $('regulatorPosition'))
@@ -3295,7 +3368,7 @@ if (typeof document !== 'undefined') {
       if (errorsVisibleFor(id)) visible[id] = msg;
     });
     const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK', 'baseP', 'endP', 'slopePct', 'minSize', 'shape', 'regSet',
-      'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR',
+      'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter',
       'sectorAngle', 'pcAngle', 'marks', 'spans'];
     spanBoxes.forEach((b, i) => {
       errorIds.push('spanLen' + i, 'spanCnt' + i, 'spanOffset' + i, 'spanMarks' + i, 'spanElev' + i, 'spanPipeId' + i, 'spanPipeC' + i);
@@ -3380,6 +3453,9 @@ if (typeof document !== 'undefined') {
     END_OF_SYSTEM_DEVICE: 'جداول المصنّع المرتبطة لاختيار فوهة الطرف بالمليمتر (KPW في Rif. 597، وTwin Max في Rif. 622/623)',
     BASE_PRESSURE_HIGH: 'قياس ضغط القاعدة والتصرف الفعلي أثناء التشغيل',
     PIPE_VELOCITY_HIGH: 'قياس القطر الداخلي الفعلي والتصرف أثناء التشغيل وحد سرعة شركة الأنبوب/التصميم',
+    TOWER_SPEED_HIGH: 'زمن لفة مقاس عند مؤقت معروف وحد سرعة شركة الجهاز/العجلات',
+    APPLICATION_INTENSITY_HIGH: 'قطر ابتلال موثّق لآخر رشاش عند ضغطه وارتفاعه ورشح تربة مقاس/موثّق',
+    APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
     SPACING_OVER_3M: 'قياس التباعد الفعلي بين الرشاشات وارتفاع الفوهة عن المحصول',
@@ -3587,6 +3663,9 @@ if (typeof document !== 'undefined') {
       pipeHeightM: $('pipeH') ? $('pipeH').value : '',
       clearanceM: $('clearance') ? $('clearance').value : '',
       lastTowerR: $('lastTowerR') ? $('lastTowerR').value : '',
+      maxTowerSpeedMMin: $('maxTowerSpeed') ? $('maxTowerSpeed').value : '',
+      soilInfiltrationMmH: $('soilInfiltration') ? $('soilInfiltration').value : '',
+      wettedDiameterM: $('wettedDiameter') ? $('wettedDiameter').value : '',
       windManual: $('windManual') ? $('windManual').value : '' });
     /* الخانة نفسها تحكم رسالتها: فارغة مطلوبة أو غير مقروءة، قبل تحويل الوحدات */
     const fieldSpecs = [
@@ -3614,6 +3693,9 @@ if (typeof document !== 'undefined') {
       ['windManual', 'متوسط سرعة الرياح يدويًا', { min: 0 }],
       ['revH100', 'زمن اللفة عند 100%', { required: true, min: 0, exclusiveMin: true }],
       ['lastTowerR', 'مسافة البرج الأخير من المركز', { min: 1 }],
+      ['maxTowerSpeed', 'حد سرعة البرج الأخير', { min: 0, max: 20, exclusiveMin: true }],
+      ['soilInfiltration', 'حد رشح التربة/الشدة', { min: 0, max: 200, exclusiveMin: true }],
+      ['wettedDiameter', 'قطر ابتلال آخر رشاش', { min: 0, max: 60, exclusiveMin: true }],
       ['sectorAngle', 'زاوية دوران الجهاز', { required: true, min: 0, max: 360, exclusiveMin: true }],
       ['pcAngle', 'زاوية جزئي الدائرة', { required: true, min: 0, max: 360, exclusiveMin: true }]];
     fieldSpecs.forEach(([id, label, opts]) => {
@@ -3694,7 +3776,12 @@ if (typeof document !== 'undefined') {
         slopePct: $('slopePct') ? $('slopePct').value : '',
         towerElevationsM: spanBoxes.map(b => b.elev == null ? '' : b.elev),
         sectorAngleDeg: $('sectorAngle') && $('sectorAngle').value !== '' ? fieldValue('sectorAngle') : 360,
-        pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? fieldValue('pcAngle') : 180 };
+        pcAngleDeg: $('pcAngle') && $('pcAngle').value !== '' ? fieldValue('pcAngle') : 180,
+        revHours100: $('revH100') ? $('revH100').value : '',
+        lastTowerR: $('lastTowerR') ? $('lastTowerR').value : '',
+        maxTowerSpeedMMin: $('maxTowerSpeed') ? $('maxTowerSpeed').value : '',
+        soilInfiltrationMmH: $('soilInfiltration') ? $('soilInfiltration').value : '',
+        wettedDiameterM: $('wettedDiameter') ? $('wettedDiameter').value : '' };
       const r = last = design(input);
       lastMeta = 'Q=' + input.Q.toFixed(1) + 'GPM spans=' + spansToRecipe(spans).replace(/\n/g, ' ') +
         ' ID=' + input.IDmm + 'mm C=' + input.C +
@@ -3731,6 +3818,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
           <div class="card" data-result="sumCuh"><b>${f2(ms.radialUniformityPct, 1)}%</b><span>انتظام التوزيع الشعاعي النظري — تصرفات فونية مرجحة بالبعد، بلا نمط/تراكب/رياح</span></div>
           <div class="card" data-result="sumVelocity"><b>${f2(r.pipeVelocity.maxMps)} م/ث</b><span>سرعة الماء في أقصى قطعة (${esc(r.pipeVelocity.segmentLabel)}) — حد فحص معتاد 2.10 م/ث${r.pipeVelocity.overLimit ? ' — فوق الحد' : ''}</span></div>
+          <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ شدة آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م' : 'غير مفحوصة بلا قطر ابتلال موثّق'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
@@ -3767,6 +3855,8 @@ if (typeof document !== 'undefined') {
           (r.capAdjustedCount ? r.capAdjustedOutlets.join('، ') : 'لا شيء'),
         'عمق إجمالي فعلي: ' + f2(ms.depthMmDay) + ' مم/يوم عند تشغيل 24 ساعة',
         'سرعة الماء في أقصى قطعة: ' + f2(r.pipeVelocity.maxMps) + ' م/ث (حد فحص معتاد 2.10 م/ث)',
+        'سرعة البرج الأخير عند 100%: ' + (r.speedIntensity.speed100MMin == null ? 'غير مفحوصة' : f2(r.speedIntensity.speed100MMin) + ' م/دقيقة') +
+          ' — شدة آخر رشاش: ' + (r.speedIntensity.lastIntensityMmH == null ? 'غير مفحوصة بلا قطر ابتلال موثّق' : f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على دائرة الابتلال المدخلة'),
         r.pipeOutlets + ' موضع أنبوب، ' + r.sprinklerCount + ' رشاشًا' +
           (r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''),
         'احتكاك تصميمي حتى آخر مخرج: ' + press(r.fric) + ' — ضغط فوهة آخر مخرج بعد الدروب: ' + press(r.forward.pNozEnd),

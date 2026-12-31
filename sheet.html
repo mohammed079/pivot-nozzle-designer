@@ -255,6 +255,9 @@
   <div class="grid">
     <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
     <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الجهاز" min="1" step="any"><p class="err" id="err-lastTowerR" hidden></p></div>
+    <div class="field"><label for="maxTowerSpeed">حد سرعة البرج الأخير (م/دقيقة، اختياري)</label><input id="maxTowerSpeed" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = غير مفحوصة"><small>من وثيقة شركة الجهاز/العجلات؛ فوقه تحذير لا مانع.</small><p class="err" id="err-maxTowerSpeed" hidden></p></div>
+    <div class="field"><label for="soilInfiltration">حد رشح التربة/الشدة (مم/ساعة، اختياري)</label><input id="soilInfiltration" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = غير مفحوصة"><small>رشح تربتك الفعلي؛ يقارن بشدة آخر رشاش.</small><p class="err" id="err-soilInfiltration" hidden></p></div>
+    <div class="field"><label for="wettedDiameter">قطر ابتلال آخر رشاش (م، اختياري)</label><input id="wettedDiameter" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = الشدة غير مفحوصة"><small>من وثيقة المصنّع عند ضغطه وارتفاعه أو قياس عينة.</small><p class="err" id="err-wettedDiameter" hidden></p></div>
   </div>
 
   <p class="note">المثال الافتراضي عام محايد للتجربة فقط — أدخل فعليات جهازك (بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة) قبل أي شراء.
@@ -369,7 +372,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20261231-drop-hose-loss-v1"></script>
+<script src="app.js?v=20261231-speed-intensity-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
