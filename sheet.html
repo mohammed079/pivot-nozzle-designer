@@ -92,7 +92,7 @@
     <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
     <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
     <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
-    <div class="field"><label for="baseP" id="basePLabel">ضغط القاعدة عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
+    <div class="field"><label for="baseP" id="basePLabel">الضغط عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>الضغط عند أول الخط — عمود Pivot Pressure في شيت Valley، مش Base Pressure. لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
     <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
     <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
       <select id="endBasis">
@@ -335,8 +335,8 @@
 <div class="mobile-bar" id="mobileBar"><span class="mobile-name">سَيل</span><span id="mobileBlockers">موانع: 0</span><button type="button" id="calcMobile">احسب</button></div>
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
-<script src="families.js?v=20261231-family-range1"></script>
-<script src="app.js?v=20261231-fix4-radial-uniformity"></script>
+<script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
+<script src="app.js?v=20261231-pivot-pressure-label"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
