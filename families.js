@@ -9,7 +9,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Super Spray UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    40
@@ -53,7 +53,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Single UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -74,7 +74,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Double 66-groove",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -95,7 +95,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Triple 99-groove",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -116,7 +116,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -134,7 +134,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "i-Wob2 Part-Circle",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -155,7 +155,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Part-Circle",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    15
@@ -595,7 +595,7 @@ const FAMILIES = [
   "id": "raintek.d3000",
   "brand": "RainTek",
   "name": "D3000 (RTSP-NE-DB/DG/DBG3000)",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    6,
@@ -616,7 +616,7 @@ const FAMILIES = [
   "id": "raintek.iwob",
   "brand": "RainTek",
   "name": "I-Wob RTSP-SE-IWOB",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    6,
@@ -637,7 +637,7 @@ const FAMILIES = [
   "id": "raintek.ldn",
   "brand": "RainTek",
   "name": "LDN single/double/triple RTSP-SE-LDNS/LDND/LDNT",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
@@ -652,7 +652,7 @@ const FAMILIES = [
   "id": "raintek.super_spray",
   "brand": "RainTek",
   "name": "Super Spray RTSP-SE-SS",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
@@ -667,7 +667,7 @@ const FAMILIES = [
   "id": "raintek.r3000",
   "brand": "RainTek",
   "name": "R3000 RTSP-R3BR/WT/OR/GN",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": [
@@ -685,7 +685,7 @@ const FAMILIES = [
   "id": "raintek.xcel",
   "brand": "RainTek",
   "name": "Xcel Wobbler",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": [
    10,
@@ -706,7 +706,7 @@ const FAMILIES = [
   "id": "raintek.rt7025",
   "brand": "RainTek",
   "name": "RT7025RD-1",
-  "system": "raintek_3tn_up3",
+  "system": null,
   "flowBasis": {"kind": "none", "table": null, "edition": null, "source": null, "range": null, "text": "لا جدول تصرف رسمي مستقل وجدته الدراسة لهذه العائلة؛ المعادلة الحالية تقريبية موسومة ولا تستعير جدول شركة أخرى"},
   "psi": null,
   "nozzle": null,
@@ -780,7 +780,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xcel-Wobbler TOP UP3 (2024)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    10
@@ -822,7 +822,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "Xi-Wob UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    15
@@ -843,7 +843,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Mini Pad UP3",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -864,7 +864,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Bubbler Pad UP3 (LEPA)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    20
@@ -885,7 +885,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Dynamic Drive (5 models)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    10,
    50
@@ -906,7 +906,7 @@ const FAMILIES = [
   "brand": "Senninger",
   "name": "LDN Wide Spray Bubbler/Bubble UP3 (LEPA, plate variant)",
   "system": "senninger_up3",
-  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II كما حدده محمد", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
+  "flowBasis": {"kind": "table", "tableId": "senninger_up3", "table": "SENNPAQ II — UP3", "edition": "جدول SENNPAQ II — UP3", "source": "https://www.hunterirrigation.com/irrigation-product/spray-nozzles/super-sprayr-0", "range": [6, 25], "text": "جدول Senninger UP3 نفسه؛ خارج #6–25 تقريبي موسوم"},
   "psi": [
    6,
    10

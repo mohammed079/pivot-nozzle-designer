@@ -31,7 +31,7 @@ const SYSTEMS = {
 };
 
 /* جداول تصرف كل شركة/عائلة على حدة — ممنوع خلط معامل شركة بأخرى.
-   Senninger أولًا بمعاملات SENNPAQ II كما حددها محمد. Nelson وKomet:
+   Senninger أولًا بمعاملات جدول SENNPAQ II — UP3. Nelson وKomet:
    K(n) ملاءمة أقل مربعات لصيغة q=K(n)·√P على خلايا جدول المصنّع الرسمي
    (Nelson طبعة 6/23 عند 6–50 psi؛ Komet الصفحة الحية عند 6/10/15/20 psi).
    RainTek RVN من عمود 15 psi الموثق في كتالوج RainTek 2024 ص17 وحده،
@@ -46,7 +46,7 @@ const KOMET_SIZE_K = { 8: 0.0991, 9: 0.1399, 10: 0.1757, 11: 0.2102, 12: 0.2506,
 const RAINTEK_RVN_SIZE_K = { 9: 0.1368, 10: 0.1704, 11: 0.2040, 12: 0.2479, 13: 0.2918, 14: 0.3331, 15: 0.3899, 16: 0.4415, 17: 0.4983, 18: 0.5525, 19: 0.6223, 20: 0.6946, 21: 0.7514, 22: 0.8340, 23: 0.9037, 24: 0.9966, 25: 1.0767, 26: 1.1696, 27: 1.2548, 28: 1.3659, 29: 1.4614, 30: 1.5647, 31: 1.6551, 32: 1.7790, 33: 1.8978, 34: 2.0165, 35: 2.1250, 36: 2.2334, 37: 2.3858, 38: 2.5226, 39: 2.6620, 40: 2.7989, 41: 2.9641, 42: 3.1010, 43: 3.2507, 44: 3.4005, 45: 3.5631, 46: 3.7206, 47: 3.9091, 48: 4.0666, 49: 4.2086, 50: 4.3971 };
 const FLOW_TABLES = {
   senninger_up3: { id: 'senninger_up3', brand: 'Senninger', table: 'SENNPAQ II — UP3',
-    edition: 'جدول SENNPAQ II كما حدده محمد', range: [6, 25], coefficients: UP3_SIZE_K,
+    edition: 'جدول SENNPAQ II — UP3', range: [6, 25], coefficients: UP3_SIZE_K,
     fallbackK: 0.0071, source: SYSTEMS.senninger_up3.source,
     text: SYSTEMS.senninger_up3.kBasis + ' — تقريبي خارج #6–25' },
   nelson_3tn_3nv: { id: 'nelson_3tn_3nv', brand: 'Nelson', table: '3TN/3NV Nozzle Chart',
@@ -430,8 +430,10 @@ function convertSize(fromSystem, toSystem, n) {
 }
 /* اختيار الرشاش يطبق في الاتجاهين عند المطابقة التلقائية:
    تغيير العائلة يبدّل نظام المقاس، وتغيير نظام المقاس/الماركة يبدّل العائلة
-   لعائلة ظاهرة متوافقة بدل إلغاء اختيار المستخدم بصمت. أصغر مقاس يحوّل
-   بما يكافئ قطر فتحته (#5 في n/64 = #10 في n/128). إلغاء المطابقة يبقي
+   لعائلة ظاهرة متوافقة بدل إلغاء اختيار المستخدم بصمت. عند تغيير العائلة
+   يصبح أصغر مقاس هو أدنى مقاس منشور للعائلة الجديدة؛ فإن كان مداها غير
+   معروف بقي أصغر مقاس محوّلًا بقطر فتحته بين النظامين. مزامنة التحميل
+   (convertMinSize=false) لا تمس قيمة محفوظة. إلغاء المطابقة يبقي
    الاختيارين كما اختارهما المستخدم لتظهر بوابة الخلط، لا يعيدهما خفية. */
 const DEFAULT_FAMILY_BY_SYSTEM = {
   senninger_up3: 'senninger.super_spray',
@@ -452,7 +454,8 @@ function resolveSprinklerSelection({ changed = 'family', systemId, familyId,
     nextSystem = family.system;
   }
   let nextMinSize = minSize;
-  if (autosys && convertMinSize && previousSystem !== nextSystem &&
+  if (autosys && convertMinSize && family.nozzle) nextMinSize = family.nozzle[0];
+  else if (autosys && convertMinSize && previousSystem !== nextSystem &&
       SYSTEMS[previousSystem] && SYSTEMS[nextSystem] && isFinite(+minSize) && +minSize > 0)
     nextMinSize = Math.max(1, Math.round(convertSize(previousSystem, nextSystem, +minSize).n));
   return { systemId: nextSystem, familyId: family.id, minSize: nextMinSize };
@@ -529,7 +532,8 @@ function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSiz
 }
 function design(input) {
   const { spans, endBasis = 'pipe',
-    systemId = 'senninger_up3', familyId = null, marks = {} } = input;
+    systemId = 'senninger_up3', marks = {} } = input;
+  let { familyId = null } = input;
   let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
     regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'up97',
     allowHalfSizes = false, cap14 = 14 } = input;
@@ -581,8 +585,19 @@ function design(input) {
   if (!(pcAngleDeg > 0 && pcAngleDeg <= 360)) throw new Error('زاوية جزئي الدائرة يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   const sectorFrac = sectorAngleDeg / 360, pcFrac = pcAngleDeg / 360;
   const sys = SYSTEMS[systemId]; if (!sys) throw new Error('نظام فوهة غير معروف: ' + systemId);
-  const family = familyId ? FAMILIES_DATA.find(f => f.id === familyId) : null;
-  if (family) assertSameSystem(family.system, systemId);
+  if (familyId == null || familyId === '') familyId = DEFAULT_FAMILY_BY_SYSTEM[systemId];
+  const family = FAMILIES_DATA.find(f => f.id === familyId) || null;
+  if (!family) throw new Error('عائلة رشاش غير معروفة: ' + familyId);
+  assertSameSystem(family.system, systemId);
+  /* مدى المقاسات المنشور للعائلة حاكم للاختيار: لا مقاس خارجه أبدًا.
+     أصغر مقاس يدخله المستخدم قد يرفع الحد الأدنى، ولا يخفضه تحت منشور العائلة. */
+  const familyRange = Array.isArray(family.nozzle) ? family.nozzle : null;
+  if (familyRange && minSize > familyRange[1]) throw new Error(
+    'توقف الحساب: أصغر مقاس بداية #' + minSize + ' أكبر من أكبر مقاس منشور لعائلة ' +
+    family.brand + ' ' + family.name + ' وهو #' + familyRange[1] +
+    ' (المدى المنشور #' + familyRange[0] + '–#' + familyRange[1] +
+    ')، فلا مقاس صالح داخل المدى. خفّض أصغر مقاس بداية أو غيّر العائلة.');
+  const effectiveMinSize = familyRange ? Math.max(minSize, familyRange[0]) : minSize;
   const warnings = [];
   if (family && !family.usable) warnings.push({ code: 'FAMILY_NOT_DESIGNABLE',
     text: family.name + ': غير قابلة للتصميم، حالتها ' + statusAr(family.status) + '، فالنتائج هيدروليكية عامة فقط.' });
@@ -691,8 +706,21 @@ function design(input) {
   let prevFull = null, prevQ = null;
   for (const row of rows) {
     if (row.mark === 'plug') { row.nFull = null; continue; }
-    const rounded = roundNozzleSize(row.nCont, roundingMode, minSize, allowHalfSizes, systemId, familyId);
+    if (familyRange && row.nCont > familyRange[1] + 1e-9) {
+      const maxFlow = nozzleCoeff(systemId, familyRange[1], familyId) *
+        Math.sqrt(Math.max(row.pNoz, 0.01));
+      throw new Error('توقف الحساب: التصرف المطلوب عند المخرج ' + row.i +
+        ' هو ' + row.qSide.toFixed(2) + ' جالون/دقيقة للفوهة الواحدة، وأكبر مقاس منشور لعائلة ' +
+        family.brand + ' ' + family.name + ' هو #' + familyRange[1] +
+        ' وتصرفه عند ضغط التحجيم ' + maxFlow.toFixed(2) +
+        ' جالون/دقيقة فقط (المدى المنشور #' + familyRange[0] + '–#' + familyRange[1] +
+        ')، فالتصرف المطلوب لا يتحقق داخل مدى العائلة. غيّر العائلة أو التصرف أو الضغط أو التباعد.');
+    }
+    const rounded = roundNozzleSize(row.nCont, roundingMode, effectiveMinSize, allowHalfSizes, systemId, familyId);
     row.nFull = (prevFull != null && row.qSide >= prevQ) ? Math.max(prevFull, rounded) : rounded;
+    if (familyRange && row.nFull > familyRange[1]) throw new Error(
+      'توقف الحساب: اختيار المخرج ' + row.i + ' خرج عن مدى عائلة ' +
+      family.brand + ' ' + family.name + ' المنشور #' + familyRange[0] + '–#' + familyRange[1] + '.');
     prevFull = row.nFull; prevQ = row.qSide; /* الرتابة على تصرف الفوهة الواحدة: المزدوج نصفه لكل فوهة */
   }
   /* توزيع زيادة حد العدد لفوق فقط فوق تقريب المقاس: كل نقلة لمقاس أكبر
@@ -765,6 +793,14 @@ function design(input) {
   const capAdjustedRows = rows.filter(row => row.capAdjusted);
   // أمامي بالمقاسات الكاملة عند ضغط القاعدة
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId, regulatorSetPsi: regSet });
+  const forwardDiffPct = (fwd.Q - Q) / Q * 100;
+  if (!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) throw new Error(
+    'توقف الحساب: الحساب الأمامي غير صالح — ضغط نهاية الأنبوب ' +
+    fwd.pipeEnd.toFixed(2) + ' psi' + (fwd.pipeEnd > 0 ? '' : ' (صفر أو أقل)') +
+    '، وتصرف الباقة الأمامي ' + fwd.Q.toFixed(2) + ' جالون/دقيقة باختلاف ' +
+    forwardDiffPct.toFixed(2) + '% عن التصرف الثابت ' + Q.toFixed(2) +
+    (Math.abs(forwardDiffPct) > 15 ? ' (أكثر من 15%)' : '') +
+    '. راجع العائلة والمقاسات والتصرف والضغوط والقطر قبل اعتماد أي مقاس.');
   rows.forEach((row, i) => { row.nozzleK = row.nFull == null ? null : nozzleCoeff(systemId, row.nFull, familyId);
     row.flowCoeffApproximate = row.nFull == null ? false : flowCoeffApproximate(systemId, row.nFull, familyId); row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
@@ -796,8 +832,8 @@ function design(input) {
     maxAbsPct: Math.max(...liveRows.map(x => Math.abs(x.deviationPct || 0))),
     meanPct: liveRows.reduce((a, x, i) =>
       a + reqWeights[i] * (x.deviationPct || 0), 0) / reqWeightSum,
-    forcedMinCount: liveRows.filter(x => x.nCont < minSize).length,
-    unforcedMaxAbsPct: Math.max(0, ...liveRows.filter(x => x.nCont >= minSize)
+    forcedMinCount: liveRows.filter(x => x.nCont < effectiveMinSize).length,
+    unforcedMaxAbsPct: Math.max(0, ...liveRows.filter(x => x.nCont >= effectiveMinSize)
       .map(x => Math.abs(x.deviationPct || 0))),
     basis: 'انحراف تصرف فعلي عن مطلوب لكل مخرج شغال، مرجح بالتصرف المطلوب' };
 
@@ -836,6 +872,9 @@ function design(input) {
     if (bad.length) warnings.push({ code: 'FAMILY_SIZE',
       text: bad.length + ' مخرجًا بمقاس خارج مدى ' + family.name + ' المنشور #' + family.nozzle.join('–#') + '.' });
   }
+  if (family && !family.nozzle) warnings.push({ code: 'FAMILY_SIZE_RANGE_UNKNOWN',
+    text: 'مدى مقاسات عائلة ' + family.brand + ' ' + family.name +
+      ' غير معروف من مصدر منشور، فالحساب مستمر لكن المقاسات المختارة غير متحققة داخل مدى عائلة منشور؛ تحقق من وثيقة المصنّع قبل الشراء أو التركيب.' });
   if (family && family.endOfSystem) warnings.push({ code: 'END_OF_SYSTEM_DEVICE',
     text: family.name + ' جهاز نهاية نظام بفوهات مليمتر، لا يُحجَّم كباقة مخارج؛ اختره عند الطرف من جداول المصنّع المرتبطة.' });
   if (family && family.diameterBasis) warnings.push({ code: 'DIAMETER_NULL',
@@ -905,7 +944,7 @@ function design(input) {
     L, fric, Pp, basePInput: baseP, pressureBasis: baseP != null ? 'base' : 'end',
     endPInput: endP, endBasis, endPipeDesign: endPipe,
     endNozzleDesign: endPipe + dropM * PSI_PER_M,
-    rows, counts, warnings, family, flowBasis,
+    rows, counts, warnings, family, familyId, minSize, effectiveMinSize, flowBasis,
     system: { ...sys, kBasis: flowBasis.text, source: flowBasis.source || sys.source },
     regulator, purchase, spans, Q, dropM, regulatorSetPsi: regSet,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
@@ -914,7 +953,7 @@ function design(input) {
     capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments, cuhPct, requiredDeviation,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
-    forward: fwd, forwardDiffPct: (fwd.Q - Q) / Q * 100,
+    forward: fwd, forwardDiffPct,
     grossDepthMmDay: fwd.Q * 3.78541 * 60 * 24 / 1000 / areaM2 * 1000,
     gpmPerAcre: Q / (areaM2 / 4046.86),
     lastSpan: { qAvg: lastSpanRows.length
