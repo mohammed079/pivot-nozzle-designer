@@ -486,6 +486,7 @@ function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange =
    = صفر لكل الأبراج، فتبقى النتيجة الحالية حرفيًا. الاستيفاء خطي بين الأبراج. */
 const ELEVATION_MODES = ['flat', 'profile', 'slope'];
 const REGULATOR_POSITIONS = ['none', 'outlet', 'span'];
+const REGULATOR_SHORTFALL_BLOCK_PCT = 5;
 function normalizeElevation(input, spanCount) {
   let mode = input.elevationMode || null;
   if (!mode) mode = Array.isArray(input.towerElevationsM) ? 'profile'
@@ -1166,12 +1167,22 @@ function design(input) {
           starvedSpans.map(x => x.span).join('، ') + '): دخول أنبوبه أقل من ' +
           (regSet + 5).toFixed(2) + ' psi (ضبط ' + regSet + '+5)، فيتأثر ' +
           starved.length + ' رشاشًا؛ أدنى هامش دخول ' + minMargin.toFixed(2) +
-          ' psi؛ بداية البحر الجائع تقدير محافظ دخوله − 5 psi لا الضبط، وهو مانع رغم أن التثبيت لا يخصم من دخول البحور التالية' + deliveredNote
+          ' psi؛ بداية البحر الجائع تقدير محافظ دخوله − 5 psi لا الضبط، وهو مانع رغم أن التثبيت لا يخصم من دخول البحور التالية' +
+          (regulator.shortfallPct >= REGULATOR_SHORTFALL_BLOCK_PCT ? '' : deliveredNote)
         : starved.length + ' رشاشًا بمنظم جائع على أساس الدخول (أنبوب + عمود نزول): دخوله أقل من ' + (regSet + 5).toFixed(2) +
           ' psi (ضبط ' + regSet + '+5) — مواضع أنبوب ' + starved[0].i + '–' + starved[starved.length - 1].i +
           '، أدنى هامش دخول ' + minMargin.toFixed(2) + ' psi وأدنى هامش أنبوب وحده ' + minPipeMargin.toFixed(2) +
-          ' psi؛ تصرفها المعروض فعلي تقديري عند الضغط المتاح لا عند الضبط' + deliveredNote });
-    else warnings.push({ code: 'REGULATOR_MARGIN',
+          ' psi؛ تصرفها المعروض فعلي تقديري عند الضغط المتاح لا عند الضبط' +
+          (regulator.shortfallPct >= REGULATOR_SHORTFALL_BLOCK_PCT ? '' : deliveredNote) });
+    if (regulator.shortfallPct >= REGULATOR_SHORTFALL_BLOCK_PCT) warnings.push({
+      code: 'REGULATOR_SHORTFALL',
+      text: 'تحذير نقص تصرف المنظم: التصرف المسلَّم أماميًا ' + fwd.Q.toFixed(2) +
+        ' جالون/دقيقة أقل بنسبة ' + regulator.shortfallPct.toFixed(2) +
+        '% من التصرف التصميمي ' + Q.toFixed(2) + ' جالون/دقيقة عند ضبط ' +
+        regSet + ' psi (' + regulator.positionLabel + ')، رغم ' +
+        (starved.length ? 'وجود دخول جائع أيضًا' : 'اجتياز كل الدخول حارس ضبط+5') +
+        '. هذا مانع تنفيذ لا رفض للحساب: راجع الضبط وضغط القاعدة والمقاسات قبل الشراء أو التركيب.' });
+    else if (!starved.length) warnings.push({ code: 'REGULATOR_MARGIN',
       text: regulatorPosition === 'span'
         ? 'منظم مدخل بحر ضبط ' + regSet + ' psi: كل البحور تجتاز حارس الدخول — ' + regulator.marginLabel
         : 'منظم ضبط ' + regSet + ' psi: كل المخارج تجتاز حارس الدخول (أنبوب + عمود نزول) — ' + regulator.marginLabel });
@@ -1832,7 +1843,7 @@ function withDefaultResults(results, sumAreaOptOut) {
   return list;
 }
 const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
-  'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'FAMILY_SIZE'];
+  'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'REGULATOR_SHORTFALL', 'FAMILY_SIZE'];
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
 const ASSUMPTION_CODES = ['DIAMETER_NULL'];
@@ -2916,6 +2927,7 @@ if (typeof document !== 'undefined') {
     FAMILY_SIZE: 'وثيقة المصنّع لمدى مقاسات العائلة',
     DIAMETER_NULL: 'وثيقة المصنّع لقطر الابتلال أو قياس عينة',
     REGULATOR_STARVED: 'قياس ضغط دخول المنظم عند المخارج الجائعة أثناء التشغيل',
+    REGULATOR_SHORTFALL: 'قياس التصرف وضغط دخول المنظم أثناء التشغيل ومراجعة الضبط وضغط القاعدة',
     REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
     STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان' };
 
