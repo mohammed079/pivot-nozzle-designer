@@ -89,8 +89,8 @@
   <h2><span class="step">1</span> مدخلات النظام</h2>
   <div class="grid">
     <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="227.1247" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
-    <div class="field"><label for="IDmm">القطر الداخلي للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
-    <div class="field"><label for="C">معامل الاحتكاك C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150.</small><p class="err" id="err-C" hidden></p></div>
+    <div class="field"><label for="IDmm">القطر الداخلي العام للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
+    <div class="field"><label for="C">معامل الاحتكاك العام C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150. قطر/C خاص ببحر من مربعه، والفارغ يرث العام.</small><p class="err" id="err-C" hidden></p></div>
     <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
     <div class="field"><label for="baseP" id="basePLabel">الضغط عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>الضغط عند أول الخط — عمود Pivot Pressure في شيت Valley، مش Base Pressure. لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
     <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
@@ -114,7 +114,7 @@
   </div>
 
   <h2><span class="step">2</span> البحور — كل بحر مسافة برج</h2>
-  <p class="note">البحر هو المسافة التي يحملها البرج؛ والسدادات باللمس على أرقام المواضع.</p>
+  <p class="note">البحر هو المسافة التي يحملها البرج؛ قطر/C خاص بالبحر اختياري في مربعه والفارغ يرث العام؛ والسدادات باللمس على أرقام المواضع.</p>
   <div id="spanRuler" class="span-ruler" role="group" aria-label="مسطرة البحور من المركز للطرف"></div>
   <div id="spanBoxes"></div>
   <p class="err" id="err-spans" hidden></p>
@@ -137,7 +137,7 @@
 50x25
 50x25
 50x25</textarea>
-      <small>نمط سدادات بعد البحر مثل <span dir="ltr">plug:1-8+alt</span> و<span dir="ltr">offset:12.8</span> لبعد أول رشاش.
+      <small>نمط سدادات بعد البحر مثل <span dir="ltr">plug:1-8+alt</span> و<span dir="ltr">offset:12.8</span> لبعد أول رشاش، و<span dir="ltr">id:121.4 c:140</span> لقطر/C البحر.
       العدد مواضع أنبوب لا رشاشات، والأرقام العربية وعلامة × مقبولة، والتحليل يظهر مباشرة تحت الحقل.</small>
       <p class="recipe-live" id="recipeLive" aria-live="polite"></p>
       <p class="err" id="err-recipe" hidden></p>
@@ -365,7 +365,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20261231-regulator-flow-range-v1"></script>
+<script src="app.js?v=20261231-pipe-per-span-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
