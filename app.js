@@ -255,6 +255,19 @@ function formatOutletMarks(input, cnt = null) {
   }
   return parts.join(', ');
 }
+/* سد بالتناوب يضيف الزوجي إلى السدادات الموجودة ولا يستبدلها:
+   plug القديمة كلها تبقى، وpc/dual تبقى على الفردي فقط لأن الزوجي صار مسدودًا. */
+function addAlternatePlugs(cnt, existingPlugs, marksText) {
+  const plugs = new Set((existingPlugs || []).filter(n => Number.isInteger(n) && n >= 1));
+  for (let n = 2; n <= cnt; n += 2) plugs.add(n);
+  let marks = marksText || '';
+  try {
+    const all = parseOutletMarks(marks);
+    marks = formatOutletMarks(Object.fromEntries(Object.entries(all)
+      .filter(([n, mark]) => mark === 'plug' || +n % 2 === 1)));
+  } catch (e) { /* نص غير مقروء يبقى لرسالة الخطأ، لا يُستبدل بصمت */ }
+  return { plugs: [...plugs].sort((a, b) => a - b), marks };
+}
 function normalizeSpan(span) {
   let len, cnt, opts = {};
   if (Array.isArray(span)) { [len, cnt, opts = {}] = span; }
@@ -994,53 +1007,41 @@ function design(input) {
       : (r[idx] + r[sprIdx[k + 1]]) / 2;
     if (k === 0) {
       const leading = drySpans.filter(m => m.endM <= r[idx]);
-      if (leading.length) b0 = Math.max(...leading.map(m => m.endM));
+      if (leading.length) b0 = Math.max(b0, ...leading.map(m => m.endM));
     } else {
       const dry = dryBetween(sprIdx[k - 1], idx);
       if (dry.length) b0 = Math.max(...dry.map(m => m.endM));
     }
     if (k === sprIdx.length - 1) {
       const trailing = drySpans.filter(m => m.startM >= r[idx]);
-      if (trailing.length) b1 = Math.min(...trailing.map(m => m.startM));
+      if (trailing.length) b1 = Math.min(b1, ...trailing.map(m => m.startM));
     } else {
       const dry = dryBetween(idx, sprIdx[k + 1]);
       if (dry.length) b1 = Math.min(...dry.map(m => m.startM));
     }
     bounds[idx] = [b0, b1];
   });
-  /* تشغيل مسدود يلامس أول بحر شغال أو طرفه الخارجي: منطقته غير مروية
-     كنفس مسار البحر الجاف، لا تُحمَّل على جار قبل حد البحر أو بعده.
-     b0 أول شغال بعد تشغيل أول البحر ينتقل للحافة الخارجية للتشغيل،
-     وb1 آخر شغال قبل تشغيل الطرف الخارجي يرجع لحافته الداخلية،
-     والجار على الناحية الأخرى يُقص عند الحافة المقابلة. السد الداخلي
-     الذي لا يلامس طرف بحر يبقى بحدود منتصفات المسافات كما هو. */
-  const spanEdgePlugRuns = [];
-  geo.spanMeta.forEach(m => {
-    if (!m.pipeOutlets || !m.sprinklers) return; /* الجاف كليًا مساره قائم */
-    const idxs = r.map((_, i) => i).filter(i => spanOf[i] === m.span);
-    let lead = 0; while (lead < idxs.length && isPlug(idxs[lead])) lead++;
-    if (lead > 0) spanEdgePlugRuns.push({ span: m.span, side: 'lead', count: lead,
-      fromM: r[idxs[0]] - sp[idxs[0]] / 2, toM: r[idxs[lead - 1]] + sp[idxs[lead - 1]] / 2,
-      firstLiveOutlet: idxs[lead] + 1 });
-    let trail = 0;
-    while (trail < idxs.length && isPlug(idxs[idxs.length - 1 - trail])) trail++;
-    if (trail > 0) spanEdgePlugRuns.push({ span: m.span, side: 'trail', count: trail,
-      fromM: r[idxs[idxs.length - trail]] - sp[idxs[idxs.length - trail]] / 2,
-      toM: r[idxs[idxs.length - 1]] + sp[idxs[idxs.length - 1]] / 2,
-      lastLiveOutlet: idxs[idxs.length - trail - 1] + 1 });
-  });
-  spanEdgePlugRuns.forEach(run => {
-    if (run.side === 'lead') {
-      const firstLive = run.firstLiveOutlet - 1, k = sprIdx.indexOf(firstLive);
-      bounds[firstLive][0] = Math.max(bounds[firstLive][0], run.toM);
-      if (k > 0) bounds[sprIdx[k - 1]][1] = Math.min(bounds[sprIdx[k - 1]][1], run.fromM);
-    } else {
-      const lastLive = run.lastLiveOutlet - 1, k = sprIdx.indexOf(lastLive);
-      bounds[lastLive][1] = Math.min(bounds[lastLive][1], run.fromM);
-      if (k < sprIdx.length - 1)
-        bounds[sprIdx[k + 1]][0] = Math.max(bounds[sprIdx[k + 1]][0], run.toM);
-    }
-  });
+  /* التشغيل المسدود الجاف طرفي للجهاز فقط: مواضع مسدودة قبل أول شغال
+     في الجهاز كله أو بعد آخر شغال فيه منطقتها غير مروية كنفس مسار البحر
+     الجاف، وحد أول/آخر شغال قطاع موضعه نفسه. أما تشغيل مسدود عند أول
+     بحر شغال داخلي أو طرفه الخارجي فليس جافًا: حد البحر حد إداري لا حد
+     ري، والحلقة بين الجارين الشغالين على ناحيتيه بمنتصف المسافة بينهما
+     كما في السد الداخلي. البحر الجاف كليًا مساره القائم وحده بلا تكرار. */
+  const drySpanNos = new Set(drySpans.map(m => m.span));
+  const deviceEdgePlugRuns = [];
+  const firstLiveIdx = sprIdx[0], lastLiveIdx = sprIdx[sprIdx.length - 1];
+  const leadPlugs = r.map((_, i) => i)
+    .filter(i => i < firstLiveIdx && isPlug(i) && !drySpanNos.has(spanOf[i]));
+  if (leadPlugs.length) deviceEdgePlugRuns.push({ side: 'lead', count: leadPlugs.length,
+    span: spanOf[firstLiveIdx], fromM: Math.max(0, ...drySpans.filter(m => m.endM <= r[firstLiveIdx]).map(m => m.endM), 0),
+    toM: bounds[firstLiveIdx][0], firstLiveOutlet: firstLiveIdx + 1 });
+  const trailPlugs = r.map((_, i) => i)
+    .filter(i => i > lastLiveIdx && isPlug(i) && !drySpanNos.has(spanOf[i]));
+  if (trailPlugs.length) deviceEdgePlugRuns.push({ side: 'trail', count: trailPlugs.length,
+    span: spanOf[lastLiveIdx], fromM: bounds[lastLiveIdx][1],
+    toM: Math.min(L, ...drySpans.filter(m => m.startM >= r[lastLiveIdx]).map(m => m.startM), L),
+    lastLiveOutlet: lastLiveIdx + 1 });
+  const spanEdgePlugRuns = deviceEdgePlugRuns; /* اسم قديم للتوافق، والمعنى طرف الجهاز فقط */
   /* تشكيل خطي حرفي كما قبل الخطوات: عامل كل مخرج يميل تدريجيًا
      من المركز للطرف بحسب بعده ri من طول الجهاز L، ثم إعادة
      التطبيع على التصرف الكلي الثابت عند قسمة الأوزان على مجموعها. */
@@ -1431,6 +1432,36 @@ function design(input) {
   if (pcRows.length) warnings.push({ code: 'PART_CIRCLE_COVERAGE',
     text: pcRows.length + ' مخرجًا جزئي الدائرة pc بقوس ' + pcAngleDeg + '°: الفونية محسوبة بتصرف حلقتها الكامل لأن القوس يدور مع الجهاز طوال اللفة، لا بنسبة القوس؛ الشدة اللحظية داخل القوس أعلى بنحو ×' +
       (360 / pcAngleDeg).toFixed(2) + ' من كامل الدائرة بنفس التصرف، واتجاه القطاع الجاف يحدد التغطية الفعلية. الأداة لا تحسب قطاع فالف مغلق: المخرج المغلق بنسبة f من اللفة يحتاج q/(1−f) وقت الفتح، وتقيسه على الحلقة الكاملة يعطي (1−f) فقط من المطلوب؛ المخرج المسدود يُعلَّم plug لا جزئي pc.' });
+  /* أول مخرج شغال ليس صغيرًا: مطلوبه ضعف متوقع قطاع موضعه فأكثر، أو
+     انحراف فعليه عن مطلوبه كبير وهو فوق أصغر مقاس فلا يفسره قيد الأصغر.
+     تحذير مراجعة لا مانع ولا يغيّر المقاسات؛ يكشف تحميل مساحة مركز/تشغيل
+     مسدود على أول فوهة أو تباعدًا/إزاحة أولى شاذة قبل الاعتماد. */
+  const firstLiveRow = liveRows[0], nextLiveRow = liveRows[1] || null;
+  /* متوقع أول شغال لو حلقته قطاع موضعه وحده (r±sp/2)، بنفس تشكيل وتطبيع
+     التصرف الكلي؛ نسبته لمطلوبه تكشف تحميل مساحة لا تخصه ولو بقي أصغر
+     من جاره الخارجي لأن المطلوب يكبر مع البعد عن المركز أصلًا. */
+  const sectorWeight = x => (Math.min(L, x.r + x.outletStep / 2) ** 2 -
+    Math.max(0, x.r - x.outletStep / 2) ** 2) * (1 + s * (2 * x.r / L - 1));
+  const sectorWeightSum = liveRows.reduce((a, x) => a + sectorWeight(x), 0);
+  const firstSectorExpectedQ = sectorWeightSum > 0
+    ? Q * sectorWeight(firstLiveRow) / sectorWeightSum : null;
+  const firstReqRatio = firstSectorExpectedQ > 0
+    ? firstLiveRow.qReq / firstSectorExpectedQ : null;
+  const firstDevLarge = firstLiveRow.deviationPct != null &&
+    Math.abs(firstLiveRow.deviationPct) >= 25 && firstLiveRow.nFull > effectiveMinSize;
+  if (firstLiveRow && ((firstReqRatio != null && firstReqRatio >= 2) || firstDevLarge))
+    warnings.push({ code: 'FIRST_OUTLET_DEVIATION_HIGH',
+      text: 'أول مخرج شغال (مخرج ' + firstLiveRow.i + ' عند ' + firstLiveRow.r.toFixed(2) +
+        ' م، مقاس #' + firstLiveRow.nFull + ') ليس صغيرًا: مطلوبه للفوهة ' +
+        firstLiveRow.qSide.toFixed(2) + ' جالون/دقيقة' +
+        ' مقابل ' + firstSectorExpectedQ.toFixed(2) + ' متوقعًا لو حلقته قطاع موضعه وحده' +
+        (firstReqRatio != null ? '، أي ×' + firstReqRatio.toFixed(2) : '') +
+        (nextLiveRow ? '، والجار الشغال التالي (مخرج ' + nextLiveRow.i + ') مطلوبه للفوهة ' +
+          nextLiveRow.qSide.toFixed(2) : '') +
+        '، وفعليه ' + firstLiveRow.qActual.toFixed(2) + ' بانحراف ' +
+        (firstLiveRow.deviationPct >= 0 ? '+' : '') + firstLiveRow.deviationPct.toFixed(1) +
+        '% عن مطلوبه، وحلقته ' + firstLiveRow.b0.toFixed(2) + '–' + firstLiveRow.b1.toFixed(2) +
+        ' م. تحذير لا مانع ولا يغيّر المقاسات: راجع السدادات قبل أول شغال وتباعده وإزاحته الأولى قبل الاعتماد، فأول فوهة بهذا الحجم قد تحمل مساحة لا تخصها.' });
   const flowBasis = flowBasisFor(systemId, familyId);
   const approxRows = rows.filter(x => x.nFull != null && x.flowCoeffApproximate);
   if (approxRows.length) warnings.push({ code: 'FLOW_COEFF_APPROXIMATE',
@@ -1488,15 +1519,15 @@ function design(input) {
     text: 'بحر فارغ/مسدد كليًا (' + drySpans.map(m => m.span).join('، ') +
       ') غير مروي ومستبعد من حلقات التوزيع، لكن التصرف التصميمي الكلي ' + Q.toFixed(2) +
       ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، فلا ينخفض مجموع التصرف بنسبة مساحة البحر الجاف ويُحسب العمق على المساحة المروية فقط. إن كان السد الكامل غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
-  if (spanEdgePlugRuns.length) warnings.push({ code: 'EDGE_PLUGS_UNIRRIGATED',
-    text: spanEdgePlugRuns.map(run =>
-      'بحر ' + run.span + ': ' + run.count + ' موضعًا مسدودًا في ' +
-      (run.side === 'lead' ? 'أول البحر قبل أول رشاش شغال فيه (مخرج ' + run.firstLiveOutlet + ')'
-        : 'الطرف الخارجي للبحر بعد آخر رشاش شغال فيه (مخرج ' + run.lastLiveOutlet + ')') +
+  if (deviceEdgePlugRuns.length) warnings.push({ code: 'EDGE_PLUGS_UNIRRIGATED',
+    text: deviceEdgePlugRuns.map(run =>
+      run.count + ' موضعًا مسدودًا في ' +
+      (run.side === 'lead' ? 'أول الجهاز قبل أول رشاش شغال فيه (مخرج ' + run.firstLiveOutlet + ')'
+        : 'طرف الجهاز بعد آخر رشاش شغال فيه (مخرج ' + run.lastLiveOutlet + ')') +
       '، المنطقة ' + run.fromM.toFixed(2) + '–' + run.toM.toFixed(2) +
-      ' م من المركز غير مروية ومستبعدة من حلقات الجيران، لا محمَّلة عليهم').join('؛ ') +
+      ' م من المركز غير مروية ومستبعدة من حلقة أول/آخر شغال، لا محمَّلة عليه').join('؛ ') +
       '. التصرف التصميمي الكلي ' + Q.toFixed(2) +
-      ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، والعمق على المساحة المروية فقط؛ إن كان السد غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
+      ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، والعمق على المساحة المروية فقط؛ إن كان السد غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه. تشغيل مسدود عند حد بحر داخلي ليس جافًا وحلقته بمنتصف المسافة بين الجارين الشغالين.' });
   if (dropHose.enabled) {
     const liveHose = rows.filter(x => x.mark !== 'plug');
     warnings.push({ code: 'DROP_HOSE_LOSS',
@@ -1707,7 +1738,7 @@ function design(input) {
         ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
-    plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta, spanEdgePlugRuns,
+    plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta, spanEdgePlugRuns, deviceEdgePlugRuns,
     maxSprinklerSpacingM: geo.maxSprinklerSpacingM,
     L, fric, Pp, basePInput: baseP, pressureBasis: baseP != null ? 'base' : 'end',
     endPInput: endP, endBasis, endPipeDesign: endPipe,
@@ -2417,6 +2448,7 @@ function warningTarget(w, result) {
     outlet = f && f.nozzle ? first(r => r.nFull != null && (r.nFull < f.nozzle[0] || r.nFull > f.nozzle[1])) : null; }
   else if (w.code === 'COUNT_OVER_14') { view = 'install';
     const m = /#(\d+(?:\.\d+)?)/.exec(w.text); outlet = m ? first(r => r.nFull === +m[1]) : null; }
+  else if (w.code === 'FIRST_OUTLET_DEVIATION_HIGH') { view = 'install'; outlet = first(r => r.mark !== 'plug'); }
   else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
   else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
     const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
@@ -3163,10 +3195,10 @@ if (typeof document !== 'undefined') {
             b.distances = autoDistances(+b.len || 0, Math.max(1, b.cnt || 1)); b.distAuto = true;
           }
         } else if (btn.dataset.act === 'alt') {
-          /* التناوب يستبدل السدادات الموجودة لا يضيف عليها: علامات plug
-             القديمة كلها تتمسح، وpc/dual تبقى على الفردي الشغال فقط */
-          rewriteSpanMarks(b, (n, mark) => mark !== 'plug' && n % 2 === 1);
-          b.plugs = []; for (let n = 2; n <= b.cnt; n += 2) b.plugs.push(n);
+          /* التناوب يضيف الزوجي إلى الموجودة ولا يستبدلها: plug القديمة
+             كلها تبقى، وpc/dual تبقى على الفردي فقط لأن الزوجي صار مسدودًا */
+          const alt = addAlternatePlugs(+b.cnt || 0, b.plugs, b.marks);
+          b.plugs = alt.plugs; b.marks = alt.marks;
         } else if (btn.dataset.act === 'clearPlugs') {
           b.plugs = []; rewriteSpanMarks(b, (n, mark) => mark !== 'plug');
         }
@@ -3511,7 +3543,8 @@ if (typeof document !== 'undefined') {
     APPLICATION_INTENSITY_HIGH: 'قطر ابتلال موثّق لآخر رشاش عند ضغطه وارتفاعه ورشح تربة مقاس/موثّق',
     APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
-    EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول البحر وطرفه الخارجي والتصرف الكلي المقصود قبل الاعتماد',
+    EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول الجهاز وطرفه والتصرف الكلي المقصود قبل الاعتماد',
+    FIRST_OUTLET_DEVIATION_HIGH: 'مراجعة السدادات قبل أول مخرج شغال وتباعده وإزاحته الأولى وقياس ضغطه وتصرفه قبل الاعتماد',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
     FAMILY_SPACING_UNCHECKED: 'وثيقة العائلة لحد التباعد وقياس التباعد الفعلي وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
@@ -4462,7 +4495,7 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
   DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
-  parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
+  parsePlugPattern, parseOutletMarks, formatOutletMarks, addAlternatePlugs, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
