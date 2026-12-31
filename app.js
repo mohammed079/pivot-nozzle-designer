@@ -1432,36 +1432,47 @@ function design(input) {
   if (pcRows.length) warnings.push({ code: 'PART_CIRCLE_COVERAGE',
     text: pcRows.length + ' مخرجًا جزئي الدائرة pc بقوس ' + pcAngleDeg + '°: الفونية محسوبة بتصرف حلقتها الكامل لأن القوس يدور مع الجهاز طوال اللفة، لا بنسبة القوس؛ الشدة اللحظية داخل القوس أعلى بنحو ×' +
       (360 / pcAngleDeg).toFixed(2) + ' من كامل الدائرة بنفس التصرف، واتجاه القطاع الجاف يحدد التغطية الفعلية. الأداة لا تحسب قطاع فالف مغلق: المخرج المغلق بنسبة f من اللفة يحتاج q/(1−f) وقت الفتح، وتقيسه على الحلقة الكاملة يعطي (1−f) فقط من المطلوب؛ المخرج المسدود يُعلَّم plug لا جزئي pc.' });
-  /* أول مخرج شغال ليس صغيرًا: مطلوبه ضعف متوقع قطاع موضعه فأكثر، أو
-     انحراف فعليه عن مطلوبه كبير وهو فوق أصغر مقاس فلا يفسره قيد الأصغر.
-     تحذير مراجعة لا مانع ولا يغيّر المقاسات؛ يكشف تحميل مساحة مركز/تشغيل
-     مسدود على أول فوهة أو تباعدًا/إزاحة أولى شاذة قبل الاعتماد. */
+  /* أول مخرج شغال: الحارس على التصرف المسلَّم مقابل المطلوب، بأي مقاس
+     مختار. لا يُشترط أن يكون المختار فوق أصغر مقاس؛ فالحالة الشائعة عند
+     المركز أن المطلوب صغير جدًا والمختار هو الأصغر نفسه ومع ذلك يسلّم
+     أضعاف المطلوب. يظهر التحذير إذا كان حتى أصغر مقاس متاح/مسموح هنا
+     يسلّم للفوهة الواحدة 25% فأكثر فوق مطلوبها عند ضغط الفوهة الفعلي
+     الأمامي؛ عندها أي مقاس أكبر مختار يسلّم أكثر أيضًا. تحذير مراجعة
+     لا مانع ولا يغيّر المقاسات. */
   const firstLiveRow = liveRows[0], nextLiveRow = liveRows[1] || null;
-  /* متوقع أول شغال لو حلقته قطاع موضعه وحده (r±sp/2)، بنفس تشكيل وتطبيع
-     التصرف الكلي؛ نسبته لمطلوبه تكشف تحميل مساحة لا تخصه ولو بقي أصغر
-     من جاره الخارجي لأن المطلوب يكبر مع البعد عن المركز أصلًا. */
-  const sectorWeight = x => (Math.min(L, x.r + x.outletStep / 2) ** 2 -
-    Math.max(0, x.r - x.outletStep / 2) ** 2) * (1 + s * (2 * x.r / L - 1));
-  const sectorWeightSum = liveRows.reduce((a, x) => a + sectorWeight(x), 0);
-  const firstSectorExpectedQ = sectorWeightSum > 0
-    ? Q * sectorWeight(firstLiveRow) / sectorWeightSum : null;
-  const firstReqRatio = firstSectorExpectedQ > 0
-    ? firstLiveRow.qReq / firstSectorExpectedQ : null;
-  const firstDevLarge = firstLiveRow.deviationPct != null &&
-    Math.abs(firstLiveRow.deviationPct) >= 25 && firstLiveRow.nFull > effectiveMinSize;
-  if (firstLiveRow && ((firstReqRatio != null && firstReqRatio >= 2) || firstDevLarge))
+  const firstSides = firstLiveRow && firstLiveRow.mark === 'dual' ? 2 : 1;
+  const firstDeliveredPerNozzle = firstLiveRow ? firstLiveRow.qActual / firstSides : null;
+  const firstSmallestDeliveredPerNozzle = firstLiveRow && firstLiveRow.pNozActual > 0
+    ? nozzleCoeff(systemId, effectiveMinSize, familyId) * Math.sqrt(firstLiveRow.pNozActual)
+    : null;
+  const firstSmallestExcessPct = firstLiveRow && firstLiveRow.qSide > 0 &&
+      firstSmallestDeliveredPerNozzle != null
+    ? (firstSmallestDeliveredPerNozzle / firstLiveRow.qSide - 1) * 100 : null;
+  const firstOutletCheck = firstLiveRow ? {
+    outlet: firstLiveRow.i, distanceM: firstLiveRow.r, size: firstLiveRow.nFull,
+    requiredPerNozzleGpm: firstLiveRow.qSide,
+    deliveredPerNozzleGpm: firstDeliveredPerNozzle,
+    deliveredDeviationPct: firstLiveRow.deviationPct,
+    smallestSize: effectiveMinSize,
+    smallestDeliveredPerNozzleGpm: firstSmallestDeliveredPerNozzle,
+    smallestExcessPct: firstSmallestExcessPct, thresholdPct: 25,
+    warning: firstSmallestExcessPct != null && firstSmallestExcessPct >= 25 } : null;
+  if (firstOutletCheck && firstOutletCheck.warning)
     warnings.push({ code: 'FIRST_OUTLET_DEVIATION_HIGH',
       text: 'أول مخرج شغال (مخرج ' + firstLiveRow.i + ' عند ' + firstLiveRow.r.toFixed(2) +
-        ' م، مقاس #' + firstLiveRow.nFull + ') ليس صغيرًا: مطلوبه للفوهة ' +
-        firstLiveRow.qSide.toFixed(2) + ' جالون/دقيقة' +
-        ' مقابل ' + firstSectorExpectedQ.toFixed(2) + ' متوقعًا لو حلقته قطاع موضعه وحده' +
-        (firstReqRatio != null ? '، أي ×' + firstReqRatio.toFixed(2) : '') +
-        (nextLiveRow ? '، والجار الشغال التالي (مخرج ' + nextLiveRow.i + ') مطلوبه للفوهة ' +
-          nextLiveRow.qSide.toFixed(2) : '') +
-        '، وفعليه ' + firstLiveRow.qActual.toFixed(2) + ' بانحراف ' +
+        ' م، مقاس مختار #' + firstLiveRow.nFull + ') تصرفه المسلَّم للفوهة ' +
+        firstDeliveredPerNozzle.toFixed(2) + ' جالون/دقيقة مقابل مطلوب ' +
+        firstLiveRow.qSide.toFixed(2) + '، بانحراف ' +
         (firstLiveRow.deviationPct >= 0 ? '+' : '') + firstLiveRow.deviationPct.toFixed(1) +
-        '% عن مطلوبه، وحلقته ' + firstLiveRow.b0.toFixed(2) + '–' + firstLiveRow.b1.toFixed(2) +
-        ' م. تحذير لا مانع ولا يغيّر المقاسات: راجع السدادات قبل أول شغال وتباعده وإزاحته الأولى قبل الاعتماد، فأول فوهة بهذا الحجم قد تحمل مساحة لا تخصها.' });
+        '%؛ وحتى أصغر مقاس متاح/مسموح هنا #' + effectiveMinSize +
+        ' بيسلّم ' + firstSmallestDeliveredPerNozzle.toFixed(2) +
+        ' جالون/دقيقة، أي أكتر من المطلوب بـ' + firstSmallestExcessPct.toFixed(1) +
+        '% عند ضغط فوهة فعلي ' + firstLiveRow.pNozActual.toFixed(2) + ' psi' +
+        (nextLiveRow ? '، والجار الشغال التالي (مخرج ' + nextLiveRow.i +
+          ') مطلوبه للفوهة ' + nextLiveRow.qSide.toFixed(2) : '') +
+        '، وحلقة أول شغال ' + firstLiveRow.b0.toFixed(2) + '–' +
+        firstLiveRow.b1.toFixed(2) + ' م. تحذير لا مانع ولا يغيّر المقاسات: ' +
+        'أول فوهة لا تتحجّم صغيرًا كفاية لهذا المطلوب، فراجع سد أول موضع/المواضع الأولى أو خفض أصغر مقاس بداية إن وُجد مقاس منشور أصغر أو تغيير العائلة قبل الاعتماد.' });
   const flowBasis = flowBasisFor(systemId, familyId);
   const approxRows = rows.filter(x => x.nFull != null && x.flowCoeffApproximate);
   if (approxRows.length) warnings.push({ code: 'FLOW_COEFF_APPROXIMATE',
@@ -1756,7 +1767,7 @@ function design(input) {
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
     capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments,
-    radialUniformityPct, cuhPct: radialUniformityPct, requiredDeviation,
+    radialUniformityPct, cuhPct: radialUniformityPct, requiredDeviation, firstOutletCheck,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
     forward: fwd, forwardDiffPct,
@@ -3544,7 +3555,7 @@ if (typeof document !== 'undefined') {
     APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
     EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول الجهاز وطرفه والتصرف الكلي المقصود قبل الاعتماد',
-    FIRST_OUTLET_DEVIATION_HIGH: 'مراجعة السدادات قبل أول مخرج شغال وتباعده وإزاحته الأولى وقياس ضغطه وتصرفه قبل الاعتماد',
+    FIRST_OUTLET_DEVIATION_HIGH: 'مراجعة سد أول موضع/المواضع الأولى أو خفض أصغر مقاس بداية إن وُجد مقاس منشور أصغر أو تغيير العائلة، لأن أصغر مقاس متاح يسلّم أكثر من مطلوب أول مخرج شغال',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
     FAMILY_SPACING_UNCHECKED: 'وثيقة العائلة لحد التباعد وقياس التباعد الفعلي وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
