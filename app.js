@@ -583,7 +583,7 @@ function design(input) {
   if (!(Q > 0) || !spans.length) throw new Error('تصرف وبحور لازمة');
   if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   if (!(pcAngleDeg > 0 && pcAngleDeg <= 360)) throw new Error('زاوية جزئي الدائرة يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
-  const sectorFrac = sectorAngleDeg / 360, pcFrac = pcAngleDeg / 360;
+  const sectorFrac = sectorAngleDeg / 360;
   const sys = SYSTEMS[systemId]; if (!sys) throw new Error('نظام فوهة غير معروف: ' + systemId);
   if (familyId == null || familyId === '') familyId = DEFAULT_FAMILY_BY_SYSTEM[systemId];
   const family = FAMILIES_DATA.find(f => f.id === familyId) || null;
@@ -638,12 +638,17 @@ function design(input) {
      التطبيع على التصرف الكلي الثابت عند قسمة الأوزان على مجموعها. */
   const s = shapePct / 100;
   const shapeFactor = r.map(ri => 1 + s * (2 * ri / L - 1));
-  const markFactor = i => effectiveMarks[i] === 'pc' ? pcFrac : 1; /* جزئي الدائرة يروي قطاعه فقط، فتصرفه المطلوب بنسبة زاويته */
-  const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i] * markFactor(i)));
+  /* جزئي الدائرة pc يعمل طوال اللفة وقوسه يدور مع الجهاز، ففونيةُه تُحجَّم
+     بتصرف حلقته الكامل لا بنسبة القوس؛ تصغيرها بنسبة القوس يترك عجز عمق
+     بنفس النسبة في حلقتها. القوس يؤثر في الشدة اللحظية والتغطية فقط.
+     الأداة لا تحسب قطاع فالف مغلق: المغلق بنسبة f من اللفة يحتاج
+     q/(1−f) وقت الفتح، وتقيسه على الحلقة الكاملة يعطي (1−f) فقط
+     من المطلوب؛ المخرج المسدود يُعلَّم plug لا جزئي pc. */
+  const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i]));
   const sw = w.reduce((a, c) => a + c, 0);
   const qReq = w.map(wi => Q * wi / sw);
   const qBase = (() => { // بلا تشكيل، لعرض الأثر عدديًا
-    const wb = r.map((ri, i) => isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * markFactor(i));
+    const wb = r.map((ri, i) => isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2));
     const sb = wb.reduce((a, c) => a + c, 0); return wb.map(wi => Q * wi / sb);
   })();
 
@@ -848,8 +853,7 @@ function design(input) {
   /* CUh بطريقة Heermann–Hein: عمق/معدل كل رشاش مرجح ببعده عن المركز.
      وانحراف المطلوب منفصل: فعلي مقابل مطلوب لكل مخرج، مرجح بتصرفه المطلوب. */
   const liveRows = rows.filter(x => x.mark !== 'plug' && x.b0 != null && x.b1 > x.b0);
-  const rateOf = (x, q) => q / ((x.b1 ** 2 - x.b0 ** 2) *
-    (x.mark === 'pc' ? pcFrac : 1));
+  const rateOf = (x, q) => q / (x.b1 ** 2 - x.b0 ** 2);
   const cuhMean = liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0) /
     liveRows.reduce((a, x) => a + x.r, 0);
   const cuhPct = 100 * (1 - liveRows.reduce((a, x) =>
@@ -872,6 +876,10 @@ function design(input) {
 
   const counts = {};
   rows.forEach(row => { if (row.nFull != null) counts[row.nFull] = (counts[row.nFull] || 0) + (row.mark === 'dual' ? 2 : 1); });
+  const pcRows = rows.filter(x => x.mark === 'pc');
+  if (pcRows.length) warnings.push({ code: 'PART_CIRCLE_COVERAGE',
+    text: pcRows.length + ' مخرجًا جزئي الدائرة pc بقوس ' + pcAngleDeg + '°: الفونية محسوبة بتصرف حلقتها الكامل لأن القوس يدور مع الجهاز طوال اللفة، لا بنسبة القوس؛ الشدة اللحظية داخل القوس أعلى بنحو ×' +
+      (360 / pcAngleDeg).toFixed(2) + ' من كامل الدائرة بنفس التصرف، واتجاه القطاع الجاف يحدد التغطية الفعلية. الأداة لا تحسب قطاع فالف مغلق: المخرج المغلق بنسبة f من اللفة يحتاج q/(1−f) وقت الفتح، وتقيسه على الحلقة الكاملة يعطي (1−f) فقط من المطلوب؛ المخرج المسدود يُعلَّم plug لا جزئي pc.' });
   const flowBasis = flowBasisFor(systemId, familyId);
   const approxRows = rows.filter(x => x.nFull != null && x.flowCoeffApproximate);
   if (approxRows.length) warnings.push({ code: 'FLOW_COEFF_APPROXIMATE',
@@ -968,7 +976,7 @@ function design(input) {
   const annulusAreaM2 = Math.PI * liveRows.reduce((a, x) =>
     a + (x.b1 ** 2 - x.b0 ** 2), 0);
   const irrigatedAreaM2 = Math.PI * sectorFrac * liveRows.reduce((a, x) =>
-    a + (x.b1 ** 2 - x.b0 ** 2) * (x.mark === 'pc' ? pcFrac : 1), 0);
+    a + (x.b1 ** 2 - x.b0 ** 2), 0);
   const areaM2 = irrigatedAreaM2; /* العمق ومعدل المساحة على المروي فقط */
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
