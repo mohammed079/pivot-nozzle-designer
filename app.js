@@ -488,7 +488,6 @@ function validateInputs(v) {
   if (!hasBaseP) num('endP', 'ضغط النهاية', 0, null, true);
   if (v.minSize != null && v.minSize !== '') num('minSize', 'أصغر مقاس بداية', 1, null, false, true);
   if (v.shapePct != null && v.shapePct !== '') num('shapePct', 'نسبة تشكيل التوزيع', 0, 30, false, true);
-  if (v.shapeFirstSpans != null && v.shapeFirstSpans !== '') num('shapeFirstSpans', 'عدد الأبراج الأولى الأقل', 0, null, false, true);
   if (v.cap14 != null && v.cap14 !== '') num('cap14', 'حد عدد القطع لكل مقاس', 1, null, false, true, false);
   if (v.regulatorSetPsi != null && v.regulatorSetPsi !== '') num('regulatorSetPsi', 'ضبط المنظم', 0, null, true);
   if (v.revHours100 != null && v.revHours100 !== '') num('revHours100', 'زمن اللفة عند 100%', 0, null, true);
@@ -531,7 +530,7 @@ function roundNozzleSize(nCont, roundingMode = 'up97', minSize = 5, allowHalfSiz
 function design(input) {
   const { spans, endBasis = 'pipe',
     systemId = 'senninger_up3', familyId = null, marks = {} } = input;
-  let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0, shapeFirstSpans = null,
+  let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
     regulatorSetPsi = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'up97',
     allowHalfSizes = false, cap14 = 14 } = input;
   const parsedDesign = {};
@@ -559,12 +558,6 @@ function design(input) {
   } else endP = 15;
   C = parsedDesign.C; IDmm = parsedDesign.IDmm; minSize = parsedDesign.minSize;
   shapePct = parsedDesign.shapePct; sectorAngleDeg = parsedDesign.sectorAngleDeg;
-  if (shapeFirstSpans != null && shapeFirstSpans !== '') {
-    const parsedFirst = parseNumberInput(shapeFirstSpans,
-      { label: 'عدد الأبراج الأولى الأقل', min: 0, integer: true });
-    if (parsedFirst.error) throw new Error(parsedFirst.message);
-    shapeFirstSpans = parsedFirst.value;
-  } else shapeFirstSpans = null; /* غيابه = الافتراضي floor(عدد الأبراج/2) */
   pcAngleDeg = parsedDesign.pcAngleDeg;
   if (regulatorSetPsi != null && regulatorSetPsi !== '') {
     const parsedReg = parseNumberInput(regulatorSetPsi, { label: 'ضبط المنظم', min: 0, exclusiveMin: true });
@@ -625,18 +618,11 @@ function design(input) {
     }
     bounds[idx] = [b0, b1];
   });
-  /* تشكيل عام بالخطوات لا بالميل التدريجي: أول shapeFirstSpans برج
-     بعدّ الأبراج من المركز للطرف بعامل (1−s)، وكل الأبراج الباقية
-     بعامل (1+s)، حيث s = shapePct/100. الافتراضي عند غياب العدد
-     floor(كل الأبراج/2). البرج بلا فواني عاملة (صفر أو مسدد كليًا)
-     يُعدّ في ترتيبه من المركز لكن معامله محايد فلا يتأثر. العدد 0
-     أو كل الأبراج يجعل المعامل موحدًا فيلغيه إعادة التطبيع، فيبقى
-     التوزيع متساويًا والمجموع الكلي ثابتًا بلا قسمة على صفر. */
+  /* تشكيل خطي حرفي كما قبل الخطوات: عامل كل مخرج يميل تدريجيًا
+     من المركز للطرف بحسب بعده ri من طول الجهاز L، ثم إعادة
+     التطبيع على التصرف الكلي الثابت عند قسمة الأوزان على مجموعها. */
   const s = shapePct / 100;
-  const shapeFirstCount = Math.min(spans.length,
-    shapeFirstSpans == null ? Math.floor(spans.length / 2) : shapeFirstSpans);
-  const shapeFactor = r.map((ri, i) => geo.spanMeta[spanOf[i] - 1].dry ? 1
-    : spanOf[i] <= shapeFirstCount ? 1 - s : 1 + s);
+  const shapeFactor = r.map(ri => 1 + s * (2 * ri / L - 1));
   const markFactor = i => effectiveMarks[i] === 'pc' ? pcFrac : 1; /* جزئي الدائرة يروي قطاعه فقط، فتصرفه المطلوب بنسبة زاويته */
   const w = r.map((ri, i) => (isPlug(i) ? 0 : (bounds[i][1] ** 2 - bounds[i][0] ** 2) * shapeFactor[i] * markFactor(i)));
   const sw = w.reduce((a, c) => a + c, 0);
@@ -934,7 +920,7 @@ function design(input) {
     lastSpan: { qAvg: lastSpanRows.length
         ? lastSpanRows.reduce((a, x) => a + x.qReq, 0) / lastSpanRows.length : null,
       intensityNote: 'شدة محور آخر بحر غير محسوبة لعدم نشر قطر ابتلال للعائلة والارتفاع' },
-    shapePct, shapeFirstSpans: shapeFirstCount,
+    shapePct,
     shapeEffect: { firstSpanFactor: shapeFactor[sprIdx[0]],
       lastSpanFactor: shapeFactor[sprIdx[sprIdx.length - 1]],
       firstOutletQChangePct: qBase[sprIdx[0]] ? (qReq[sprIdx[0]] / qBase[sprIdx[0]] - 1) * 100 : 0,
@@ -1804,11 +1790,11 @@ function sanitizeState(st) {
   };
   const textFields = ['metaProject','metaClient','metaFarm','metaLocation','metaDevice','metaCrop','metaNotes','placeName','windPeriodDate','marks','recipe','transferredFrom'];
   textFields.forEach(id => { const v = str(st[id], id === 'recipe' ? 10000 : 500); if (v != null) out[id] = v; });
-  const numFields = ['Q','IDmm','C','dropM','baseP','endP','minSize','shape','shapeFirst','cap14','regSet','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle'];
+  const numFields = ['Q','IDmm','C','dropM','baseP','endP','minSize','shape','cap14','regSet','pipeH','clearance','revH100','lastTowerR','windManual','windLat','windLon','sectorAngle','pcAngle'];
   numFields.forEach(id => {
-    const v = numStr(st[id], { integer: id === 'minSize' || id === 'shape' || id === 'shapeFirst' || id === 'cap14',
+    const v = numStr(st[id], { integer: id === 'minSize' || id === 'shape' || id === 'cap14',
       allowNegative: id === 'windLat' || id === 'windLon',
-      min: id === 'cap14' ? 1 : id === 'shapeFirst' ? 0 : id === 'windLat' ? -90 : id === 'windLon' ? -180 : null,
+      min: id === 'cap14' ? 1 : id === 'windLat' ? -90 : id === 'windLon' ? -180 : null,
       max: id === 'windLat' ? 90 : id === 'windLon' ? 180 : null });
     if (v != null) out[id] = v;
   });
@@ -1816,9 +1802,10 @@ function sanitizeState(st) {
      أما '' الصريحة فهي إزالة الحد وتبقى. وقيمة غير صالحة تُحذف للافتراضي. */
   if (!Object.prototype.hasOwnProperty.call(st, 'cap14')) delete out.cap14;
   else if (st.cap14 !== '' && out.cap14 === '') delete out.cap14;
-  /* غياب خانتي التشكيل في رابط/تصميم أقدم لا يتحول لقيمة فارغة ترث
-     قيمة الصفحة الحالية: تُحذف ليطبق الافتراضي، والصفر الصريح يبقى. */
-  ['shape', 'shapeFirst'].forEach(id => { if (out[id] === '') delete out[id]; });
+  /* غياب نسبة التشكيل في رابط/تصميم أقدم لا يتحول لقيمة فارغة ترث
+     قيمة الصفحة الحالية: تُحذف ليطبق الافتراضي 0، والصفر الصريح يبقى.
+     أي عدد أبراج أولى قديم غير مدرج أصلًا في الحقول فيُسقط من الحفظ والرابط. */
+  if (out.shape === '') delete out.shape;
   const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'], roundingMode: ['up97','nearest'],
     system: Object.keys(SYSTEMS), windFetchPeriodType: ['annual','seasonal'],
     windPeriodType: ['','annual','seasonal'] };
@@ -1828,7 +1815,6 @@ function sanitizeState(st) {
   });
   if (typeof st.family === 'string' && /^[a-z0-9_.-]+$/i.test(st.family)) out.family = st.family;
   if (typeof st.autosys === 'boolean') out.autosys = st.autosys;
-  if (typeof st.shapeFirstManual === 'boolean') out.shapeFirstManual = st.shapeFirstManual;
   if (typeof st.allowHalfSizes === 'boolean') out.allowHalfSizes = st.allowHalfSizes;
   else if (st.allowHalfSizes === 1 || st.allowHalfSizes === '1' || st.allowHalfSizes === 'true')
     out.allowHalfSizes = true;
@@ -1939,14 +1925,6 @@ if (typeof document !== 'undefined') {
   let spanBoxes = Array.from({ length: 6 }, () => ({ len: 50, cnt: 25, plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '' }));
   /* مراجعات المربعات مقابل نص الوصفة: النص لا يكتب فوق مربعات أحدث منه بصمت */
   let boxesRev = 0, recipeRev = 0, recipeStaleError = null, recipeEditedWhileStale = false;
-  /* عدد الأبراج الأولى الأقل: افتراضيه floor(كل الأبراج/2) ويتحدث
-     تلقائيًا مع عدد الأبراج، فإذا عدّله المستخدم يدويًا ثبت ولم يعد
-     يتغير إلا بتعديله هو. */
-  let shapeFirstManual = false;
-  function syncShapeFirstAuto() {
-    const el = $('shapeFirst');
-    if (el && !shapeFirstManual) el.value = String(Math.floor(spanBoxes.length / 2));
-  }
   function touchBoxes() { boxesRev++; recipeEditedWhileStale = false; }
   /* السدادات والمسافات مخزنة كاملة، والفعلي منها بقدر العدد الحالي فقط،
      فكتابة 25 ثم 3 ثم 30 لا تمسح تعديلات المواضع الأعلى أثناء الكتابة */
@@ -2074,7 +2052,6 @@ if (typeof document !== 'undefined') {
     }));
   }
   function renderSpanBoxes() {
-    syncShapeFirstAuto();
     if (openSpan >= spanBoxes.length) openSpan = Math.max(0, spanBoxes.length - 1);
     renderSpanRuler();
     $('spanBoxes').innerHTML = spanBoxes.map((b, i) => {
@@ -2286,11 +2263,11 @@ if (typeof document !== 'undefined') {
     renderDeviceRecord();
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM',
-    'baseP', 'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shapeFirst', 'shape', 'roundingMode', 'cap14', 'regSet', 'pipeH', 'clearance',
+    'baseP', 'endP', 'endBasis', 'marks', 'system', 'family', 'minSize', 'shape', 'roundingMode', 'cap14', 'regSet', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
-    const st = { units, spanBoxes, autosys: $('autosys').checked, shapeFirstManual,
+    const st = { units, spanBoxes, autosys: $('autosys').checked,
       allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
       views: selectedViews, results: selectedResults, sumAreaOptOut };
     FIELD_IDS.forEach(id => {
@@ -2321,8 +2298,7 @@ if (typeof document !== 'undefined') {
     if (st.transferredFrom) transferredFrom = st.transferredFrom;
     if (st.version != null) linkVersion = st.version;
     if (st.units && st.units !== units) { units = st.units; }
-    shapeFirstManual = !!st.shapeFirstManual;
-    const REQUIRED_DEFAULTS = ['Q','IDmm','C','dropM','endP','minSize','shapeFirst','shape','revH100','sectorAngle','pcAngle'];
+    const REQUIRED_DEFAULTS = ['Q','IDmm','C','dropM','endP','minSize','shape','revH100','sectorAngle','pcAngle'];
     FIELD_IDS.forEach(id => {
       if (st[id] != null && $(id) && !(st[id] === '' && REQUIRED_DEFAULTS.includes(id)))
         $(id).value = st[id];
@@ -2345,10 +2321,9 @@ if (typeof document !== 'undefined') {
       });
     }
     else if (st.recipe) { try { spanBoxes = boxesFromSpans(parseSpansText(st.recipe)); } catch (e) { /* وصفة تالفة تُتجاهل */ } }
-    /* رابط/تصميم محفوظ أقدم من الخانتين: العدد يظهر افتراضيًا نصف
-       الأبراج والنسبة 10، لا قيمة متروكة من الصفحة الحالية. */
-    if (st.shape == null && $('shape')) $('shape').value = '10';
-    if (st.shapeFirst == null) shapeFirstManual = false;
+    /* رابط/تصميم محفوظ أقدم من نسبة التشكيل: الافتراضي 0،
+       لا قيمة متروكة من الصفحة الحالية. */
+    if (st.shape == null && $('shape')) $('shape').value = '0';
     applyUnitLabels(); renderSpanBoxes(); syncRecipe();
   }
   function saveState() {
@@ -2397,7 +2372,7 @@ if (typeof document !== 'undefined') {
     Object.entries(errors).forEach(([id, msg]) => {
       if (errorsVisibleFor(id)) visible[id] = msg;
     });
-    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'baseP', 'endP', 'minSize', 'shapeFirst', 'shape', 'regSet',
+    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'baseP', 'endP', 'minSize', 'shape', 'regSet',
       'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR',
       'sectorAngle', 'pcAngle', 'marks', 'spans'];
     spanBoxes.forEach((b, i) => {
@@ -2571,8 +2546,7 @@ if (typeof document !== 'undefined') {
       (r && r.allowHalfSizes ? ' — أنصاف مقاسات مفعّلة بخطوات 0.5' : ' — مقاسات كاملة بلا أنصاف') +
       (r ? (r.cap14 == null ? ' — حد عدد القطع لكل مقاس مزال' :
         ' — حد عدد القطع لكل مقاس ' + r.cap14 + '، الزيادة لفوق فقط وبالتسلسل، منقول ' + r.capAdjustedCount + ' مخرجًا معلَّمًا') : '') +
-      (r ? ' — تشكيل بالخطوات: أول ' + r.shapeFirstSpans + ' برج من المركز أقل ' +
-        r.shapePct + '% والباقي أكثر بنفس النسبة، والبرج بلا فواني يُعدّ ولا يتأثر' : '') +
+      (r ? ' — تشكيل خطي ' + r.shapePct + '% من المركز للطرف مع إعادة التطبيع على التصرف الكلي' : '') +
       (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية' : '') +
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
       ' — إصدار ' + currentVersion();
@@ -2645,7 +2619,7 @@ if (typeof document !== 'undefined') {
     const errors = validateInputs({ Q: inputQgpm(), IDmm: $('IDmm').value, C: $('C').value,
       dropM: $('dropM').value, baseP: inputBasePsi(), endP: inputEndPsi(), endBasis: $('endBasis').value,
       minSize: $('minSize').value, shapePct: $('shape').value,
-      shapeFirstSpans: $('shapeFirst') ? $('shapeFirst').value : '', cap14: $('cap14') ? $('cap14').value : '14',
+      cap14: $('cap14') ? $('cap14').value : '14',
       regulatorSetPsi: inputRegPsi(), revHours100: $('revH100').value,
       sectorAngleDeg: $('sectorAngle') ? $('sectorAngle').value : 360,
       pcAngleDeg: $('pcAngle') ? $('pcAngle').value : 180,
@@ -2662,7 +2636,6 @@ if (typeof document !== 'undefined') {
       ['baseP', 'ضغط القاعدة', { min: 0, exclusiveMin: true }],
       ['endP', 'ضغط النهاية', { required: !($('baseP') && $('baseP').value.trim() !== ''), min: 0, exclusiveMin: true }],
       ['minSize', 'أصغر مقاس بداية', { required: true, integer: true, min: 1 }],
-      ['shapeFirst', 'عدد الأبراج الأولى الأقل', { required: true, integer: true, min: 0 }],
       ['shape', 'نسبة تشكيل التوزيع', { required: true, integer: true, min: 0, max: 30 }],
       ['cap14', 'حد عدد القطع لكل مقاس', { integer: true, min: 1 }],
       ['regSet', 'ضبط المنظم', { min: 0, exclusiveMin: true }],
@@ -2680,7 +2653,7 @@ if (typeof document !== 'undefined') {
       else if (parsed.error && (opts.required || parsed.error !== 'empty')) errors[id] = parsed.message;
       else if (!['endP','baseP'].includes(id) || !/سالب|لا يكفي/.test(errors[id] || '')) delete errors[id];
     });
-    delete errors.regulatorSetPsi; delete errors.shapePct; delete errors.shapeFirstSpans; delete errors.revHours100;
+    delete errors.regulatorSetPsi; delete errors.shapePct; delete errors.revHours100;
     delete errors.sectorAngleDeg; delete errors.pcAngleDeg;
     let spans = null, marks = {};
     spanBoxes.forEach((b, i) => {
@@ -2718,7 +2691,7 @@ if (typeof document !== 'undefined') {
       const input = { Q: inputQgpm(), spans, IDmm: fieldValue('IDmm'), C: fieldValue('C'),
         dropM: fieldValue('dropM'), baseP: inputBasePsi(), endBasis: $('endBasis').value, endP: inputEndPsi(),
         systemId: sysSel.value, familyId: famSel.value, minSize: fieldValue('minSize'),
-        shapePct: fieldValue('shape'), shapeFirstSpans: fieldValue('shapeFirst'), roundingMode: $('roundingMode') ? $('roundingMode').value : 'up97',
+        shapePct: fieldValue('shape'), roundingMode: $('roundingMode') ? $('roundingMode').value : 'up97',
         cap14: $('cap14') ? $('cap14').value : '14',
         allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
         marks, regulatorSetPsi: inputRegPsi(),
@@ -2729,7 +2702,7 @@ if (typeof document !== 'undefined') {
         ' ID=' + input.IDmm + 'mm C=' + input.C + ' drop=' + input.dropM + 'm ' +
         (input.baseP != null ? 'base=' + input.baseP.toFixed(2) + 'psi'
           : 'end=' + input.endP.toFixed(2) + 'psi(' + input.endBasis + ')') + ' system=' + input.systemId +
-        ' family=' + input.familyId + ' shapeFirst=' + input.shapeFirstSpans + ' shape=' + input.shapePct + '% rounding=' + input.roundingMode +
+        ' family=' + input.familyId + ' shape=' + input.shapePct + '% rounding=' + input.roundingMode +
         ' halfSizes=' + (input.allowHalfSizes ? 'on' : 'off') +
         ' cap=' + (r.cap14 == null ? 'none' : r.cap14) + ' capAdjusted=' + r.capAdjustedCount;
       const f = r.family, ms = metricSummary(r), m = units === 'metric';
@@ -2760,7 +2733,7 @@ if (typeof document !== 'undefined') {
           f2(ms.imperial.gpmPerAcre) + ' gpm/acre.'
           : 'مرجع متري منفصل: قاعدة ' + f2(ms.baseBar) + ' بار — أمامي ' + f2(ms.forwardM3h, 1) +
           ' م³/ساعة — نهاية أنبوب ' + f2(ms.endPipeBar) + ' بار.'}</p>
-        <p class="note">التشكيل بالخطوات: أول ${r.shapeFirstSpans} برج من المركز أقل ${input.shapePct}% وكل الأبراج الباقية أكثر بنفس النسبة، والبرج بلا فواني يُعدّ في ترتيبه ولا يتأثر؛ فعليًا أول مخرج عامل ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم بعد إعادة التطبيع، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
+        <p class="note">التشكيل خطي ${input.shapePct}%: عامل كل مخرج يميل تدريجيًا من المركز للطرف بحسب بعده، فعليًا أول مخرج عامل ${f2(r.shapeEffect.firstOutletQChangePct, 1)}% وآخر مخرج ${f2(r.shapeEffect.lastOutletQChangePct, 1)}% مقابل التوزيع المنتظم بعد إعادة التطبيع على التصرف الكلي، والمجموع ثابت. ${r.lastSpan.intensityNote}.</p>
         <p class="note">${r.cap14 == null ? 'حد عدد القطع لكل مقاس مزال (الخانة فارغة)، فلا توزيع زيادة.' :
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
@@ -2966,10 +2939,9 @@ if (typeof document !== 'undefined') {
   }
   document.addEventListener('DOMContentLoaded', () => {
     fillFamilies();
-    /* صفحة جديدة: افتراضي النسبة 10 والعدد نصف الأبراج، قبل أن
-       يكتب فوقهما حفظ محلي أو رابط صريح (ولو بصفر صريح). */
-    if ($('shape')) $('shape').value = '10';
-    shapeFirstManual = false;
+    /* صفحة جديدة: افتراضي نسبة التشكيل الخطي 0، قبل أن يكتب
+       فوقها حفظ محلي أو رابط صريح. */
+    if ($('shape')) $('shape').value = '0';
     renderSpanBoxes(); syncRecipe(); applyUnitLabels();
     loadState();
     if (importedFromLink || technicianMode) { hasCalculated = true; calcAttempted = true; }
@@ -3006,9 +2978,8 @@ if (typeof document !== 'undefined') {
       const m = units === 'metric';
       const vals = { Q: m ? '227.1247' : '1000', IDmm: '150', C: '150', dropM: '1.8',
         baseP: '', endP: m ? '1.0342' : '15', endBasis: 'pipe', marks: '', system: 'senninger_up3',
-        family: 'senninger.super_spray', minSize: '5', shapeFirst: '3', shape: '10', roundingMode: 'up97', cap14: '14', regSet: '', pipeH: '',
+        family: 'senninger.super_spray', minSize: '5', shape: '0', roundingMode: 'up97', cap14: '14', regSet: '', pipeH: '',
         clearance: '', revH100: '12', lastTowerR: '', sectorAngle: '360', pcAngle: '180' };
-      shapeFirstManual = false;
       Object.entries(vals).forEach(([id, v]) => { if ($(id)) $(id).value = v; });
       if ($('autosys')) $('autosys').checked = true;
       if ($('allowHalfSizes')) $('allowHalfSizes').checked = false;
@@ -3088,9 +3059,6 @@ if (typeof document !== 'undefined') {
       touchBoxes();
       spanBoxes = boxesFromSpans(spans);
       renderSpanBoxes(); syncRecipe(); saveState(); run(true);
-    });
-    if ($('shapeFirst')) $('shapeFirst').addEventListener('input', () => {
-      shapeFirstManual = true; saveState();
     });
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
       el.addEventListener('change', () => {

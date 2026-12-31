@@ -165,10 +165,8 @@
       <small>مطفأة افتراضيًا؛ تفعيلها خطوة 0.5 مثل #7.5.</small></div>
     <div class="field"><label for="cap14">حد عدد القطع لكل مقاس</label><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="14" min="1" step="1">
       <small>افتراضي 14؛ إفراغ الخانة يزيل الحد.</small><p class="err" id="err-cap14" hidden></p></div>
-    <div class="field"><label for="shapeFirst">عدد الأبراج الأولى الأقل</label><input id="shapeFirst" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="3" min="0" step="1">
-      <small>من المركز للطرف؛ افتراضيًا نصف الأبراج مقربًا لتحت ويتحدث تلقائيًا، وتعديله يدويًا يثبّته. البرج بلا فواني يُعدّ ولا يتأثر.</small><p class="err" id="err-shapeFirst" hidden></p></div>
-    <div class="field"><label for="shape">نسبة تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="10" min="0" max="30" step="1">
-      <small>الأبراج الأولى أقل بهذه النسبة وكل الباقية أكثر بها، والمجموع ثابت.</small><p class="err" id="err-shape" hidden></p></div>
+    <div class="field"><label for="shape">نسبة تشكيل التوزيع (%)</label><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0" min="0" max="30" step="1">
+      <small>ميل خطي من المركز للطرف، والمجموع ثابت بعد إعادة التطبيع.</small><p class="err" id="err-shape" hidden></p></div>
     <div class="field"><label for="regSet" id="regSetLabel">ضبط المنظم (بار، اختياري)</label><input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال 0.41" min="0" step="any">
       <small>إدخاله يفعّل وضع المنظم وفحص الدخول.</small>
       <p class="err" id="err-regSet" hidden></p></div>
@@ -338,7 +336,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261230-flow-tables1"></script>
-<script src="app.js?v=20261231-shape-defaults1"></script>
+<script src="app.js?v=20261231-shape-linear1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
