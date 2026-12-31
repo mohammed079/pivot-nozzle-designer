@@ -1008,6 +1008,39 @@ function design(input) {
     }
     bounds[idx] = [b0, b1];
   });
+  /* تشغيل مسدود يلامس أول بحر شغال أو طرفه الخارجي: منطقته غير مروية
+     كنفس مسار البحر الجاف، لا تُحمَّل على جار قبل حد البحر أو بعده.
+     b0 أول شغال بعد تشغيل أول البحر ينتقل للحافة الخارجية للتشغيل،
+     وb1 آخر شغال قبل تشغيل الطرف الخارجي يرجع لحافته الداخلية،
+     والجار على الناحية الأخرى يُقص عند الحافة المقابلة. السد الداخلي
+     الذي لا يلامس طرف بحر يبقى بحدود منتصفات المسافات كما هو. */
+  const spanEdgePlugRuns = [];
+  geo.spanMeta.forEach(m => {
+    if (!m.pipeOutlets || !m.sprinklers) return; /* الجاف كليًا مساره قائم */
+    const idxs = r.map((_, i) => i).filter(i => spanOf[i] === m.span);
+    let lead = 0; while (lead < idxs.length && isPlug(idxs[lead])) lead++;
+    if (lead > 0) spanEdgePlugRuns.push({ span: m.span, side: 'lead', count: lead,
+      fromM: r[idxs[0]] - sp[idxs[0]] / 2, toM: r[idxs[lead - 1]] + sp[idxs[lead - 1]] / 2,
+      firstLiveOutlet: idxs[lead] + 1 });
+    let trail = 0;
+    while (trail < idxs.length && isPlug(idxs[idxs.length - 1 - trail])) trail++;
+    if (trail > 0) spanEdgePlugRuns.push({ span: m.span, side: 'trail', count: trail,
+      fromM: r[idxs[idxs.length - trail]] - sp[idxs[idxs.length - trail]] / 2,
+      toM: r[idxs[idxs.length - 1]] + sp[idxs[idxs.length - 1]] / 2,
+      lastLiveOutlet: idxs[idxs.length - trail - 1] + 1 });
+  });
+  spanEdgePlugRuns.forEach(run => {
+    if (run.side === 'lead') {
+      const firstLive = run.firstLiveOutlet - 1, k = sprIdx.indexOf(firstLive);
+      bounds[firstLive][0] = Math.max(bounds[firstLive][0], run.toM);
+      if (k > 0) bounds[sprIdx[k - 1]][1] = Math.min(bounds[sprIdx[k - 1]][1], run.fromM);
+    } else {
+      const lastLive = run.lastLiveOutlet - 1, k = sprIdx.indexOf(lastLive);
+      bounds[lastLive][1] = Math.min(bounds[lastLive][1], run.fromM);
+      if (k < sprIdx.length - 1)
+        bounds[sprIdx[k + 1]][0] = Math.max(bounds[sprIdx[k + 1]][0], run.toM);
+    }
+  });
   /* تشكيل خطي حرفي كما قبل الخطوات: عامل كل مخرج يميل تدريجيًا
      من المركز للطرف بحسب بعده ri من طول الجهاز L، ثم إعادة
      التطبيع على التصرف الكلي الثابت عند قسمة الأوزان على مجموعها. */
@@ -1455,30 +1488,15 @@ function design(input) {
     text: 'بحر فارغ/مسدد كليًا (' + drySpans.map(m => m.span).join('، ') +
       ') غير مروي ومستبعد من حلقات التوزيع، لكن التصرف التصميمي الكلي ' + Q.toFixed(2) +
       ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، فلا ينخفض مجموع التصرف بنسبة مساحة البحر الجاف ويُحسب العمق على المساحة المروية فقط. إن كان السد الكامل غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
-  {
-    const firstLive = sprIdx[0], lastLive = sprIdx[sprIdx.length - 1];
-    /* بحر جاف كليًا في الطرف له تحذيره القائم؛ هذا لمواضع مسدودة جزئية
-       داخل بحر شغال قبل أول رشاش/بعد آخره فقط، بلا تكرار على شقران */
-    const leadDryEnd = Math.max(0, ...drySpans.filter(m => m.endM <= r[firstLive]).map(m => m.endM));
-    const trailDryStart = Math.min(L, ...drySpans.filter(m => m.startM >= r[lastLive]).map(m => m.startM));
-    const leadPlugs = bounds[firstLive][0] > leadDryEnd + 1e-9
-      ? r.slice(0, firstLive).filter(x => x > leadDryEnd).length : 0;
-    const trailPlugs = bounds[lastLive][1] < trailDryStart - 1e-9
-      ? r.slice(lastLive + 1).filter(x => x < trailDryStart).length : 0;
-    if (leadPlugs > 0 || trailPlugs > 0) warnings.push({ code: 'EDGE_PLUGS_UNIRRIGATED',
-      text: (leadPlugs > 0
-        ? leadPlugs + ' موضعًا مسدودًا قبل أول رشاش شغال (مخرج ' + (firstLive + 1) +
-          '): المنطقة حتى ' + bounds[firstLive][0].toFixed(2) +
-          ' م من المركز غير مروية ومستبعدة من حلقة أول فوهة، لا محمَّلة عليها. '
-        : '') +
-        (trailPlugs > 0
-        ? trailPlugs + ' موضعًا مسدودًا بعد آخر رشاش شغال (مخرج ' + (lastLive + 1) +
-          '): المنطقة من ' + bounds[lastLive][1].toFixed(2) +
-          ' م إلى طرف الجهاز غير مروية ومستبعدة من حلقة آخر فوهة. '
-        : '') +
-        'التصرف التصميمي الكلي ' + Q.toFixed(2) +
-        ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، والعمق على المساحة المروية فقط؛ إن كان السد غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
-  }
+  if (spanEdgePlugRuns.length) warnings.push({ code: 'EDGE_PLUGS_UNIRRIGATED',
+    text: spanEdgePlugRuns.map(run =>
+      'بحر ' + run.span + ': ' + run.count + ' موضعًا مسدودًا في ' +
+      (run.side === 'lead' ? 'أول البحر قبل أول رشاش شغال فيه (مخرج ' + run.firstLiveOutlet + ')'
+        : 'الطرف الخارجي للبحر بعد آخر رشاش شغال فيه (مخرج ' + run.lastLiveOutlet + ')') +
+      '، المنطقة ' + run.fromM.toFixed(2) + '–' + run.toM.toFixed(2) +
+      ' م من المركز غير مروية ومستبعدة من حلقات الجيران، لا محمَّلة عليهم').join('؛ ') +
+      '. التصرف التصميمي الكلي ' + Q.toFixed(2) +
+      ' جالون/دقيقة أعيد تطبيعه كاملًا على الحلقات المروية الباقية، والعمق على المساحة المروية فقط؛ إن كان السد غلطًا راجع العلامات، وإن كان المقصود خفض التصرف الكلي فخفّض التصرف المدخل نفسه.' });
   if (dropHose.enabled) {
     const liveHose = rows.filter(x => x.mark !== 'plug');
     warnings.push({ code: 'DROP_HOSE_LOSS',
@@ -1689,7 +1707,7 @@ function design(input) {
         ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
-    plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta,
+    plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta, spanEdgePlugRuns,
     maxSprinklerSpacingM: geo.maxSprinklerSpacingM,
     L, fric, Pp, basePInput: baseP, pressureBasis: baseP != null ? 'base' : 'end',
     endPInput: endP, endBasis, endPipeDesign: endPipe,
@@ -3493,7 +3511,7 @@ if (typeof document !== 'undefined') {
     APPLICATION_INTENSITY_HIGH: 'قطر ابتلال موثّق لآخر رشاش عند ضغطه وارتفاعه ورشح تربة مقاس/موثّق',
     APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
-    EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد قبل أول رشاش وبعد آخره والتصرف الكلي المقصود قبل الاعتماد',
+    EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول البحر وطرفه الخارجي والتصرف الكلي المقصود قبل الاعتماد',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
     FAMILY_SPACING_UNCHECKED: 'وثيقة العائلة لحد التباعد وقياس التباعد الفعلي وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
@@ -3601,7 +3619,7 @@ if (typeof document !== 'undefined') {
         : 'فقد غير محسوب لفراغ قطر الخرطوم الداخلي') : '') +
       (r ? ' — المنظم: ' + (r.regulatorPosition === 'span' ? 'على مدخل كل بحر، تثبيت ضغط'
         : r.regulatorPosition === 'outlet' ? 'على كل مخرج' : 'بلا منظم') : '') +
-      (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا غير مروي ومستبعد من التوزيع والمساحة المروية' : '') +
+      (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا وتشغيل مسدود طرف بحر غير مروية ومستبعدة من التوزيع والمساحة المروية' : '') +
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
       ' — إصدار ' + currentVersion();
   }
@@ -3852,7 +3870,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumEnd"><b>${press(r.forward.pipeEnd)}</b><span>ضغط نهاية الأنبوب الفعلي عند آخر مخرج</span></div>
           <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط المقاس المختار — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}${r.allowHalfSizes ? ' · أنصاف مقاسات مفعّلة' : ' · مقاسات كاملة'}</span></div>
           <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي على المساحة المروية عند تشغيل 24 ساعة</span></div>
-          <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
+          <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد أو تشغيل مسدود طرف بحر)' : ''}</span></div>
           <div class="card" data-result="sumCuh"><b>${f2(ms.radialUniformityPct, 1)}%</b><span>انتظام التوزيع الشعاعي النظري — تصرفات فونية مرجحة بالبعد، بلا نمط/تراكب/رياح</span></div>
           <div class="card" data-result="sumVelocity"><b>${f2(r.pipeVelocity.maxMps)} م/ث</b><span>سرعة الماء في أقصى قطعة (${esc(r.pipeVelocity.segmentLabel)}) — حد فحص معتاد 2.10 م/ث${r.pipeVelocity.overLimit ? ' — فوق الحد' : ''}</span></div>
           <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ شدة آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م' : 'غير مفحوصة بلا قطر ابتلال موثّق'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
