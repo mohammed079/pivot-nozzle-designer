@@ -1433,9 +1433,11 @@ function design(input) {
     text: pcRows.length + ' مخرجًا جزئي الدائرة pc بقوس ' + pcAngleDeg + '°: الفونية محسوبة بتصرف حلقتها الكامل لأن القوس يدور مع الجهاز طوال اللفة، لا بنسبة القوس؛ الشدة اللحظية داخل القوس أعلى بنحو ×' +
       (360 / pcAngleDeg).toFixed(2) + ' من كامل الدائرة بنفس التصرف، واتجاه القطاع الجاف يحدد التغطية الفعلية. الأداة لا تحسب قطاع فالف مغلق: المخرج المغلق بنسبة f من اللفة يحتاج q/(1−f) وقت الفتح، وتقيسه على الحلقة الكاملة يعطي (1−f) فقط من المطلوب؛ المخرج المسدود يُعلَّم plug لا جزئي pc.' });
   /* أول مخرج شغال: الحارس على التصرف المسلَّم مقابل المطلوب، بأي مقاس
-     مختار. لا يُشترط أن يكون المختار فوق أصغر مقاس؛ فالحالة الشائعة عند
-     المركز أن المطلوب صغير جدًا والمختار هو الأصغر نفسه ومع ذلك يسلّم
-     أضعاف المطلوب. يظهر التحذير إذا كان حتى أصغر مقاس متاح/مسموح هنا
+     مختار، لكنه مقيّد بعتبة مطلوب أولًا: لا يتكلم إلا إذا كان التصرف
+     المطلوب للفوهة عند أول مخرج شغال 0.2 جالون/دقيقة فأكثر؛ فعلى أي
+     جهاز عادي مطلوب أول رشاش قرب المركز أصغر من ذلك ويسلّم أصغر مقاس
+     أكثر منه دائمًا، فلا معنى للتحذير هناك. وبعد اجتياز العتبة يأتي
+     اختبار 25%: يظهر التحذير إذا كان حتى أصغر مقاس متاح/مسموح هنا
      يسلّم للفوهة الواحدة 25% فأكثر فوق مطلوبها عند ضغط الفوهة الفعلي
      الأمامي؛ عندها أي مقاس أكبر مختار يسلّم أكثر أيضًا. تحذير مراجعة
      لا مانع ولا يغيّر المقاسات. */
@@ -1456,7 +1458,10 @@ function design(input) {
     smallestSize: effectiveMinSize,
     smallestDeliveredPerNozzleGpm: firstSmallestDeliveredPerNozzle,
     smallestExcessPct: firstSmallestExcessPct, thresholdPct: 25,
-    warning: firstSmallestExcessPct != null && firstSmallestExcessPct >= 25 } : null;
+    requiredThresholdGpm: 0.2,
+    requiredGatePassed: firstLiveRow.qSide >= 0.2,
+    warning: firstLiveRow.qSide >= 0.2 &&
+      firstSmallestExcessPct != null && firstSmallestExcessPct >= 25 } : null;
   if (firstOutletCheck && firstOutletCheck.warning)
     warnings.push({ code: 'FIRST_OUTLET_DEVIATION_HIGH',
       text: 'أول مخرج شغال (مخرج ' + firstLiveRow.i + ' عند ' + firstLiveRow.r.toFixed(2) +
@@ -1465,8 +1470,8 @@ function design(input) {
         firstLiveRow.qSide.toFixed(2) + '، بانحراف ' +
         (firstLiveRow.deviationPct >= 0 ? '+' : '') + firstLiveRow.deviationPct.toFixed(1) +
         '%؛ وحتى أصغر مقاس متاح/مسموح هنا #' + effectiveMinSize +
-        ' بيسلّم ' + firstSmallestDeliveredPerNozzle.toFixed(2) +
-        ' جالون/دقيقة، أي أكتر من المطلوب بـ' + firstSmallestExcessPct.toFixed(1) +
+        ' يسلّم ' + firstSmallestDeliveredPerNozzle.toFixed(2) +
+        ' جالون/دقيقة، أي أكثر من المطلوب بـ' + firstSmallestExcessPct.toFixed(1) +
         '% عند ضغط فوهة فعلي ' + firstLiveRow.pNozActual.toFixed(2) + ' psi' +
         (nextLiveRow ? '، والجار الشغال التالي (مخرج ' + nextLiveRow.i +
           ') مطلوبه للفوهة ' + nextLiveRow.qSide.toFixed(2) : '') +
