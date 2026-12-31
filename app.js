@@ -862,14 +862,15 @@ function design(input) {
     seg.actualLossPsi = fwd.segmentLossPsi ? fwd.segmentLossPsi[seg.toOutlet - 1] : null;
     seg.actualEndPipePsi = seg.actualCumLossPsi == null ? null : Pp - seg.actualCumLossPsi;
   });
-  /* CUh بطريقة Heermann–Hein: عمق/معدل كل رشاش مرجح ببعده عن المركز.
-     وانحراف المطلوب منفصل: فعلي مقابل مطلوب لكل مخرج، مرجح بتصرفه المطلوب. */
+  /* انتظام التوزيع الشعاعي النظري: معدل تصرف كل فونية على حلقتها مرجحًا ببعده عن المركز.
+     توزيع شعاعي لتصرفات الفونية فقط؛ بلا نمط رشاش أو تراكب أو عرض مبلل أو رياح،
+     وليس CUh الميداني لمعايرة العلب. وانحراف المطلوب منفصل لكل مخرج. */
   const liveRows = rows.filter(x => x.mark !== 'plug' && x.b0 != null && x.b1 > x.b0);
   const rateOf = (x, q) => q / (x.b1 ** 2 - x.b0 ** 2);
-  const cuhMean = liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0) /
+  const radialMean = liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0) /
     liveRows.reduce((a, x) => a + x.r, 0);
-  const cuhPct = 100 * (1 - liveRows.reduce((a, x) =>
-      a + x.r * Math.abs(rateOf(x, x.qActual) - cuhMean), 0) /
+  const radialUniformityPct = 100 * (1 - liveRows.reduce((a, x) =>
+      a + x.r * Math.abs(rateOf(x, x.qActual) - radialMean), 0) /
     liveRows.reduce((a, x) => a + x.r * rateOf(x, x.qActual), 0));
   const reqWeights = liveRows.map(x => x.qReq);
   const reqWeightSum = reqWeights.reduce((a, c) => a + c, 0);
@@ -1005,7 +1006,8 @@ function design(input) {
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
-    capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments, cuhPct, requiredDeviation,
+    capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments,
+    radialUniformityPct, cuhPct: radialUniformityPct, requiredDeviation,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
     forward: fwd, forwardDiffPct,
@@ -1056,7 +1058,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
     frictionPsi: cumFrictionPsi[N - 1],
     pipeEnd: pInlet[N - 1] - dropM * PSI_PER_M, pNozEnd: pNoz[N - 1], pNoz };
 }
-/* مطابقة التثبيت مخرجًا بمخرج: CU العالي وحده لا يكشف خطأ موضع مفرد أو انعكاس ترتيب. */
+/* مطابقة التثبيت مخرجًا بمخرج: انتظام التوزيع الشعاعي النظري وحده لا يكشف خطأ موضع مفرد أو انعكاس ترتيب. */
 function verifyInstallation(rows, installed) {
   const mismatches = [];
   rows.forEach((row, i) => {
@@ -1067,7 +1069,7 @@ function verifyInstallation(rows, installed) {
   const reversed = rows.length > 2 && installed[0] === rows[rows.length - 1].nFull &&
     installed[installed.length - 1] === rows[0].nFull && rows[0].nFull !== rows[rows.length - 1].nFull;
   return { ok: mismatches.length === 0, mismatches, reversedSuspected: reversed,
-    note: 'طابِق رقم اللوحة مخرجًا بمخرج؛ CU وحده لا يكشف تبديل منتصف/طرف أو انعكاس الترتيب' };
+    note: 'طابِق رقم اللوحة مخرجًا بمخرج؛ انتظام التوزيع الشعاعي النظري وحده لا يكشف تبديل منتصف/طرف أو انعكاس الترتيب' };
 }
 /* مانع واحد يوقف كل مخرجات التنفيذ/الشراء: شيت التركيب وقائمة المواد وCSV والطباعة.
    الملخص والتحذيرات والهيدروليكا التشخيصية على الشاشة تبقى ليعرف المستخدم ما يصلحه. */
@@ -1374,7 +1376,8 @@ function metricSummary(result) {
     forwardM3h: result.forward.Q * GPM_TO_M3H, forwardDiffPct: result.forwardDiffPct,
     endPipeBar: result.forward.pipeEnd * PSI_TO_BAR, endNozzleBar: result.forward.pNozEnd * PSI_TO_BAR,
     avgFull: result.avgFull, avgCont: result.avgCont, depthMmDay: result.grossDepthMmDay,
-    cuhPct: result.cuhPct, requiredDeviation: result.requiredDeviation,
+    radialUniformityPct: result.radialUniformityPct, cuhPct: result.radialUniformityPct,
+    requiredDeviation: result.requiredDeviation,
     irrigatedAreaHa: result.irrigatedAreaM2 / 10000, totalAreaHa: result.totalAreaM2 / 10000,
     unirrigatedAreaHa: result.unirrigatedAreaM2 / 10000, roundingMode: result.roundingMode,
     allowHalfSizes: !!result.allowHalfSizes, sizeStep: result.sizeStep || 1,
@@ -1510,7 +1513,7 @@ const RESULT_DEFS = [
   { id: 'sumAvg', view: 'summary', label: 'متوسط المقاس المختار' },
   { id: 'sumDepth', view: 'summary', label: 'عمق إجمالي فعلي' },
   { id: 'sumArea', view: 'summary', label: 'مساحة مروية وغير مروية' },
-  { id: 'sumCuh', view: 'summary', label: 'CUh Heermann–Hein' },
+  { id: 'sumCuh', view: 'summary', label: 'انتظام التوزيع الشعاعي النظري' },
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
@@ -1684,7 +1687,7 @@ function neoPrintHTML(result, opts = {}) {
       ['التصرف الثابت', flow(result.Q)],
       ['مجموع الباقة الأمامي', flow(result.forward.Q) + ' (' + n(result.forwardDiffPct) + '% من الثابت)'],
       ['معدل التطبيق على المساحة المروية (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
-      ['CUh — انتظام Heermann–Hein', n(result.cuhPct, 1) + '% (مرجح بالبعد عن المركز)'],
+      ['انتظام التوزيع الشعاعي النظري', n(result.radialUniformityPct, 1) + '% (تصرفات فونية مرجحة بالبعد؛ بلا نمط رشاش أو تراكب أو عرض مبلل أو رياح)'],
       ['انحراف عن التصرف المطلوب', 'متوسط مطلق ' + n(result.requiredDeviation.meanAbsPct, 1) + '% مرجح بالمطلوب؛ أقصى بلا قيد أصغر مقاس ' + n(result.requiredDeviation.unforcedMaxAbsPct, 1) + '%'],
       ['تقريب المقاس', (result.roundingMode === 'nearest' ? 'أقرب مقاس' : 'لأعلى بحد تصرف 97%') +
         (result.allowHalfSizes ? ' — أنصاف مقاسات مفعّلة بخطوات 0.5 (#7.5، #8.5 …)' : ' — مقاسات كاملة بلا أنصاف') ],
@@ -2851,7 +2854,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumAvg"><b>#${f2(ms.avgFull)}</b><span>متوسط المقاس المختار — ${r.roundingMode === 'nearest' ? 'تقريب لأقرب' : 'تقريب لأعلى بحد 97%'}${r.allowHalfSizes ? ' · أنصاف مقاسات مفعّلة' : ' · مقاسات كاملة'}</span></div>
           <div class="card" data-result="sumDepth"><b>${f2(ms.depthMmDay)} مم/يوم</b><span>عمق إجمالي فعلي على المساحة المروية عند تشغيل 24 ساعة</span></div>
           <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد كليًا)' : ''}</span></div>
-          <div class="card" data-result="sumCuh"><b>${f2(ms.cuhPct, 1)}%</b><span>CUh — انتظام Heermann–Hein مرجح بالبعد عن المركز</span></div>
+          <div class="card" data-result="sumCuh"><b>${f2(ms.radialUniformityPct, 1)}%</b><span>انتظام التوزيع الشعاعي النظري — تصرفات فونية مرجحة بالبعد، بلا نمط/تراكب/رياح</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
         </div>
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
@@ -2877,7 +2880,7 @@ if (typeof document !== 'undefined') {
         'ضغط نهاية الأنبوب الفعلي عند آخر مخرج: ' + press(r.forward.pipeEnd),
         'مساحة مروية: ' + f2(ms.irrigatedAreaHa) + ' ها من ' + f2(ms.totalAreaHa) + ' ها كلية' +
           (ms.unirrigatedAreaHa > 0.005 ? ' (غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها)' : ''),
-        'CUh Heermann–Hein: ' + f2(ms.cuhPct, 1) + '% — متوسط انحراف مطلق عن المطلوب: ' +
+        'انتظام التوزيع الشعاعي النظري: ' + f2(ms.radialUniformityPct, 1) + '% — متوسط انحراف مطلق عن المطلوب: ' +
           f2(ms.requiredDeviation.meanAbsPct, 1) + '%',
         'متوسط المقاس المختار: #' + f2(ms.avgFull) + (r.allowHalfSizes ? ' (أنصاف مقاسات مفعّلة)' : ' (مقاسات كاملة)'),
         r.cap14 == null ? 'حد عدد القطع لكل مقاس: مقفول' :
