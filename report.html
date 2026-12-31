@@ -58,6 +58,8 @@
 <input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="">
 <input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342">
 <select id="endBasis"><option value="pipe" selected>أنبوب</option><option value="nozzle">فوهة</option></select>
+<select id="elevationMode"><option value="flat" selected>مستوية</option><option value="profile">بروفايل</option><option value="slope">انحدار</option></select>
+<input id="slopePct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" data-allow-negative="1">
 <span id="QLabel"></span><span id="basePLabel"></span><span id="endPLabel"></span><span id="regSetLabel"></span>
 <button id="unitMetric" type="button"></button><button id="unitImperial" type="button"></button>
 <div id="spanRuler"></div><div id="spanBoxes"></div><p id="err-spans" hidden></p>
@@ -73,10 +75,11 @@
 <select id="system"><option value="senninger_up3" selected>Senninger UP3 — n/64</option><option value="nelson_3tn_3nv">Nelson 3TN/3NV — n/128</option><option value="komet_rapid_fit">Komet Rapid Fit — n/128</option></select>
 <select id="family"></select><input id="autosys" type="checkbox" checked>
 <input id="minSize" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="6"><select id="roundingMode"><option value="nearest" selected>أقرب</option><option value="up97">لأعلى 97%</option></select><input id="allowHalfSizes" type="checkbox"><input id="cap14" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="" placeholder="مقفول"><input id="shape" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="0">
-<input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
+<input id="regSet" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
+<select id="regulatorPosition"><option value="none" selected>بلا منظم</option><option value="outlet">كل مخرج</option><option value="span">مدخل كل بحر</option></select><input id="pipeH" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="clearance" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal">
 <input id="placeName"><input id="windManual" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12"><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal"><input id="sectorAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="360"><input id="pcAngle" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="180">
 <p id="err-Q" hidden></p><p id="err-IDmm" hidden></p><p id="err-C" hidden></p><p id="err-dropM" hidden></p>
-<p id="err-baseP" hidden></p><p id="err-endP" hidden></p><p id="err-minSize" hidden></p><p id="err-shape" hidden></p><p id="err-cap14" hidden></p>
+<p id="err-baseP" hidden></p><p id="err-endP" hidden></p><p id="err-slopePct" hidden></p><p id="err-minSize" hidden></p><p id="err-shape" hidden></p><p id="err-cap14" hidden></p>
 <p id="err-regSet" hidden></p><p id="err-pipeH" hidden></p><p id="err-clearance" hidden></p><p id="err-windManual" hidden></p><p id="err-lastTowerR" hidden></p><p id="err-revH100" hidden></p><p id="err-marks" hidden></p><p id="err-sectorAngle" hidden></p><p id="err-pcAngle" hidden></p>
 <button id="calc" type="button"></button><button id="refresh" type="button"></button>
 </div><section id="neoPrint" class="neo-print" aria-hidden="true"></section>
@@ -108,9 +111,9 @@
 <p class="assump-simple">ببساطة: النتائج نظرية على مدخلاتك، فتحقق بقياسات ميدانية قبل الشراء والتركيب.</p>
 <ul>
 <li>كفاءة تطبيق <b>100% نظرية</b> — لا فقد رياح ولا تبخر ولا جريان سطحي محسوب.</li>
-<li><b>ريح صفر</b> وظروف مثالية: أرض مستوية بلا فرق منسوب ومحصول لا يعيق التوزيع.</li>
+<li><b>ريح صفر</b> وظروف مثالية ومحصول لا يعيق التوزيع. منسوب الأرض افتراضيًا مستوٍ، أو بروفايل منسوب كل برج نسبة للمركز، أو انحدار منتظم %؛ رأس المنسوب 1.42233 psi/م يخصم عند الصعود للخارج ويضاف عند النزول، باستيفاء خطي بين الأبراج.</li>
 <li>فقد خرطوم الدروب والوصلات <b>غير محسوب</b> لعدم نشر منحنى له، ورأس الدروب الاستاتيكي محسوب من طوله. حاسمه قياس ضغط عند الفوهة أثناء التشغيل.</li>
-<li>وضع المنظم: التحجيم عند ضغط الضبط الثابت وحارس الدخول <b>ضبط+5 psi</b> لكل مخرج على أساس <b>ضغط الأنبوب + عمود النزول</b>، مع عرض هامش الأنبوب وحده منفصلًا للمقارنة. فقد المنظم نفسه غير محسوب منحنى، والمخرج الجائع تصرفه تقدير محافظ عند دخوله ناقص 5 psi.</li>
+<li>مكان المنظم: بلا منظم، أو على كل مخرج (تحجيم عند الضبط وحارس دخول <b>ضبط+5 psi</b> على أساس ضغط الأنبوب + عمود النزول)، أو على مدخل كل بحر (منظم واحد لكل بحر على التوالي يعيد ضغط بداية البحر للضبط إن كفى دخوله ≥ ضبط+5، ثم يخصم احتكاك البحر وفرق منسوبه حتى المخرج؛ يحتاج ضغط قاعدة مدخل). فقد المنظم نفسه غير محسوب منحنى، والجائع تقدير محافظ عند دخوله ناقص 5 psi.</li>
 <li>بحر بتباعد أكثر من <b>2.5× وسيط تباعد الجهاز</b> بنيته غير مؤكدة فتُحجب قائمة الشراء حتى يثبت تعريفه من الملف أو الميدان.</li>
 <li>قطر الابتلال لا يُعرض ولا يُحسب إلا بتوثيق المصنّع للعائلة والمقاس والضغط والارتفاع، وحاسمه وثيقة المصنّع أو قياس عينة.</li>
 <li>الشدة اللحظية لا تُعرض تبعًا لقطر الابتلال، ومعدل الإضافة المعروض متوسط عمق على مساحة الحلقة.</li>
@@ -141,7 +144,7 @@
 </nav>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-family-range1"></script>
-<script src="app.js?v=20261231-fix4-radial-uniformity"></script>
+<script src="app.js?v=20261231-fix4-radial-uniformity-elevation-regulator"></script>
 <script src="pwa.js"></script>
 </body>
 </html>
