@@ -92,6 +92,10 @@
     <div class="field"><label for="IDmm">القطر الداخلي العام للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
     <div class="field"><label for="C">معامل الاحتكاك العام C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150. قطر/C خاص ببحر من مربعه، والفارغ يرث العام.</small><p class="err" id="err-C" hidden></p></div>
     <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
+    <div class="field"><label for="dropHoseIdMm">القطر الداخلي لخرطوم الدروب (مم، اختياري)</label><input id="dropHoseIdMm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = فقد غير محسوب" min="0" max="200" step="any"><small>الفعلي لا الاسمي؛ إدخاله يفعّل فقد الخرطوم والوصلة.</small><p class="err" id="err-dropHoseIdMm" hidden></p></div>
+    <div class="field"><label for="dropHoseLengthM">طول خرطوم الدروب الفعلي (م، اختياري)</label><input id="dropHoseLengthM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الدروب" min="0" max="20" step="any"><p class="err" id="err-dropHoseLengthM" hidden></p></div>
+    <div class="field"><label for="dropHoseC">معامل احتكاك خرطوم الدروب C (اختياري)</label><input id="dropHoseC" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = 140" min="80" max="160" step="any"><p class="err" id="err-dropHoseC" hidden></p></div>
+    <div class="field"><label for="dropFittingK">معامل فقد الوصلة/الرقبة K (اختياري)</label><input id="dropFittingK" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = صفر" min="0" max="50" step="any"><small>فقد موضعي K·v²/(2g) عند قطر الخرطوم.</small><p class="err" id="err-dropFittingK" hidden></p></div>
     <div class="field"><label for="baseP" id="basePLabel">الضغط عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>الضغط عند أول الخط — عمود Pivot Pressure في شيت Valley، مش Base Pressure. لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
     <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
     <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
@@ -365,7 +369,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20261231-pipe-per-span-v1"></script>
+<script src="app.js?v=20261231-drop-hose-loss-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
