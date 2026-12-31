@@ -794,13 +794,46 @@ function design(input) {
   // أمامي بالمقاسات الكاملة عند ضغط القاعدة
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId, regulatorSetPsi: regSet });
   const forwardDiffPct = (fwd.Q - Q) / Q * 100;
-  if (!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) throw new Error(
-    'توقف الحساب: الحساب الأمامي غير صالح — ضغط نهاية الأنبوب ' +
-    fwd.pipeEnd.toFixed(2) + ' psi' + (fwd.pipeEnd > 0 ? '' : ' (صفر أو أقل)') +
-    '، وتصرف الباقة الأمامي ' + fwd.Q.toFixed(2) + ' جالون/دقيقة باختلاف ' +
-    forwardDiffPct.toFixed(2) + '% عن التصرف الثابت ' + Q.toFixed(2) +
-    (Math.abs(forwardDiffPct) > 15 ? ' (أكثر من 15%)' : '') +
-    '. راجع العائلة والمقاسات والتصرف والضغوط والقطر قبل اعتماد أي مقاس.');
+  if (!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) {
+    /* رسالة فقط، بلا تغيير أي مقاس: إذا كان أصغر مقاس منشور للعائلة
+       نفسه أكبر من المطلوب عند مخارج كثيرة وفسّر تجاوز الباقة أو انهيار
+       ضغط النهاية، تُسمّى علة مدى العائلة بشكل رسالة أكبر مقاس، مع إبقاء
+       أرقام الحساب الأمامي دليلًا لا رسالة وحيدة. المخارج الأولى وحدها
+       دون الحد الأدنى حالة عادية في كل جهاز، فلا تكفي وحدها لهذه الرسالة
+       ما دامت الباقة الأمامية داخل الحارس. */
+    const familyMinRows = familyRange && effectiveMinSize === familyRange[0]
+      ? rows.filter(row => row.mark !== 'plug' && row.nCont < familyRange[0] - 1e-9)
+      : [];
+    const familyMinExcess = familyMinRows.reduce((sum, row) => sum + Math.max(0,
+      nozzleCoeff(systemId, row.nFull, familyId) * Math.sqrt(Math.max(row.pNoz, 0.01)) *
+        (row.mark === 'dual' ? 2 : 1) - row.qReq), 0);
+    const familyMinExplains = familyMinRows.length > 0 &&
+      ((forwardDiffPct > 15 && familyMinExcess > fwd.Q - Q * 1.15) ||
+       (!(fwd.pipeEnd > 0) && familyMinExcess > Q * 0.15));
+    if (familyMinExplains) {
+      const row = familyMinRows.reduce((best, x) => x.qSide > best.qSide ? x : best);
+      const minFlow = nozzleCoeff(systemId, familyRange[0], familyId) *
+        Math.sqrt(Math.max(row.pNoz, 0.01));
+      throw new Error('توقف الحساب: التصرف المطلوب عند المخرج ' + row.i +
+        ' هو ' + row.qSide.toFixed(2) + ' جالون/دقيقة للفوهة الواحدة، وأصغر مقاس منشور لعائلة ' +
+        family.brand + ' ' + family.name + ' هو #' + familyRange[0] +
+        ' وتصرفه عند ضغط التحجيم ' + minFlow.toFixed(2) +
+        ' جالون/دقيقة، أي أكبر من المطلوب عند ' + familyMinRows.length +
+        ' مخرجًا (المدى المنشور #' + familyRange[0] + '–#' + familyRange[1] +
+        ')، فالتصرف المطلوب لا يتحقق داخل مدى العائلة. وتصرف الباقة الأمامي ' +
+        fwd.Q.toFixed(2) + ' جالون/دقيقة باختلاف ' + forwardDiffPct.toFixed(2) +
+        '% عن التصرف الثابت ' + Q.toFixed(2) + '، وضغط نهاية الأنبوب ' +
+        fwd.pipeEnd.toFixed(2) + ' psi' + (fwd.pipeEnd > 0 ? '' : ' (صفر أو أقل)') +
+        '. غيّر العائلة أو التصرف أو الضغط أو التباعد.');
+    }
+    throw new Error(
+      'توقف الحساب: الحساب الأمامي غير صالح — ضغط نهاية الأنبوب ' +
+      fwd.pipeEnd.toFixed(2) + ' psi' + (fwd.pipeEnd > 0 ? '' : ' (صفر أو أقل)') +
+      '، وتصرف الباقة الأمامي ' + fwd.Q.toFixed(2) + ' جالون/دقيقة باختلاف ' +
+      forwardDiffPct.toFixed(2) + '% عن التصرف الثابت ' + Q.toFixed(2) +
+      (Math.abs(forwardDiffPct) > 15 ? ' (أكثر من 15%)' : '') +
+      '. راجع العائلة والمقاسات والتصرف والضغوط والقطر قبل اعتماد أي مقاس.');
+  }
   rows.forEach((row, i) => { row.nozzleK = row.nFull == null ? null : nozzleCoeff(systemId, row.nFull, familyId);
     row.flowCoeffApproximate = row.nFull == null ? false : flowCoeffApproximate(systemId, row.nFull, familyId); row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
