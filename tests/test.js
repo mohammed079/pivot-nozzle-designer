@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*shared-device/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*full-export/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1676,8 +1676,9 @@ t('إعادة تنظيم الشيت: اختيارات وبريسيت وموان�
   assert.strictEqual(tgt.view, 'materials'); assert.strictEqual(tgt.span, 1);
   assert.ok(app.includes('forcedViews') && app.includes('warn-link'), 'قسم مخفي فيه مانع يظهر وكل تحذير لينك');
   assert.ok(app.includes('sayl-device-record-v1') && app.includes('منقول من جهاز') &&
-    app.includes('لا يكتب فوق سجلك') && app.includes("confirm('استيراد سجل جهاز"),
-    'سجل جهاز واحد وإصدار ومنقول ورابط زميل واستيراد يسأل');
+    app.includes('لا يكتب فوق سجلك') && app.includes('mergeFullImport(payload)') &&
+    app.includes('اتدمج JSON الشامل بلا حذف وبلا استبدال'),
+    'سجل جهاز واحد وإصدار ومنقول ورابط زميل واستيراد يدمج');
   const neo = neoPrintHTML(blocked, { units: 'metric', version: 3, date: '2026-12-29' });
   assert.ok(neo.includes('إصدار 3') && neo.includes('2026-12-29') && neo.includes('ورق التركيب محجوب'),
     'كامل نيو ماستر بإصدار وتاريخ ومانع يحجب ورق التركيب');
@@ -1968,8 +1969,8 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-shared-device-v1') &&
-    report.includes('app.js?v=20270101-shared-device-v1') &&
+  assert.ok(sheet.includes('app.js?v=20270101-full-export-v1') &&
+    report.includes('app.js?v=20270101-full-export-v1') &&
     sheet.includes('styles.css?v=20270101-shared-device-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
@@ -2135,7 +2136,7 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
   for (const id of ['speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.includes('devices.js?v=20270101-shared-device-v1') &&
+  assert.ok(html.includes('devices.js?v=20270101-full-export-v1') &&
     !html.includes('id="speedDevices"'), 'أجهزة السرعة القديمة رحلت لملف الجهاز المشترك');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
   assert.ok(js.includes('localStorage.getItem(SPEED_DEVICES_KEY)') &&
@@ -2458,13 +2459,12 @@ t('تصاميم فواني محفوظة بأسماء عربية: حفظ وتحم
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   for (const id of ['savedDesignsPanel', 'savedDesignName', 'saveDesign', 'savedDesignList', 'savedDesignMsg'])
     assert.ok(html.includes('id="' + id + '"'), 'واجهة تصاميم فيها ' + id);
-  assert.ok(html.includes('رشاش ٧') && html.includes('تصدير سجل الجهاز والتصاميم JSON'));
+  assert.ok(html.includes('رشاش ٧') && html.includes('تصدير JSON شامل يرجّع كل حاجة'));
   assert.ok(app.includes("DESIGNS_KEY = 'sayl-saved-designs-v1'") &&
     app.includes('localStorage.setItem(DESIGNS_KEY') &&
     app.includes("data-design-action") && app.includes("'تحميل'") &&
     app.includes("'إعادة تسمية'") && app.includes("'حذف'"), 'قائمة محلية بتحميل وتسمية وحذف');
-  assert.ok(app.includes('savedDesigns: savedDesignsForShare(savedDesigns, true)') &&
-    app.includes('mergeSavedDesigns(savedDesigns, importedDesigns)') &&
+  assert.ok(app.includes('buildFullExport()') && app.includes('mergeFullImport(payload)') &&
     app.includes('st.savedDesigns = savedDesignsForShare(savedDesigns, includeProject)'),
     'التصاميم في التصدير والاستيراد ونسخ الرابط');
   assert.ok(app.includes("else if (savedDesigns.length) st.savedDesigns"),
@@ -2880,7 +2880,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v3'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v4'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3072,7 +3072,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*shared-device/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*full-export/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3141,7 +3141,7 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     sheet.includes('id="savedDesignsPanel" hidden') &&
     sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
     'تصاميم الفواني تحت المزيد لا قبل الإدخال');
-  assert.ok(speed.includes('devices.js?v=20270101-shared-device-v1') &&
+  assert.ok(speed.includes('devices.js?v=20270101-full-export-v1') &&
     !speed.includes('id="speedDevices"'), 'السرعة تقرأ ملف الجهاز المشترك لا حفظًا منفصلًا');
   const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
     .map(x => sheet.indexOf(x));
@@ -3362,7 +3362,7 @@ t('ملف جهاز مشترك: حقائق فقط وترحيل بلا فقد ول
   assert.ok(!('planted' in areaProfile), 'مزروعة موسمية بره الملف');
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   for (const f of ['sheet.html','speed.html','area.html'])
-    assert.ok(read(f).includes('devices.js?v=20270101-shared-device-v1'), f + ' ملف مشترك');
+    assert.ok(read(f).includes('devices.js?v=20270101-full-export-v1'), f + ' ملف مشترك');
   assert.ok(read('devices.js').includes('أجهزتي') &&
     read('devices.js').includes('ملف الجهاز — إدخال وتعديل في مكان واحد') &&
     read('devices.js').includes('حدّث ملف الجهاز من الأداة') &&
@@ -3373,4 +3373,119 @@ t('ملف جهاز مشترك: حقائق فقط وترحيل بلا فقد ول
   const r = design(base);
   assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'رقم فواني ثابت حرفيًا');
   assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'مقاسات ثابتة حرفيًا');
+});
+
+t('تصدير JSON واحد شامل واستيراد يدمج وترحيل إصدار قديم بكل الأنواع', () => {
+  const dev = require('../devices.js');
+  const makeStorage = entries => {
+    const store = new Map(Object.entries(entries || {}));
+    return { store, getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => store.set(k, String(v)) };
+  };
+  const source = makeStorage({
+    'sayl-devices-v1': JSON.stringify({ schemaVersion: 1, selectedId: 'p1', devices: [
+      { id: 'p1', name: 'جهاز شامل', spans: [{ lengthM: 54, outlets: 30, plugs: [1] }],
+        pipeIdMm: 147, pipeC: 150, wellFlowM3h: 227.12470752,
+        revKnownPct: 70, revKnownHours: 12 }] }),
+    'sayl-saved-designs-v1': JSON.stringify([{ id: 'd1', name: 'تصميم شامل',
+      deviceId: 'p1', state: { endP: '12', roundingMode: 'nearest' } }]),
+    'sayl-speed-devices-v1': JSON.stringify([{ id: 's1', name: 'سرعة شامل',
+      revHours100: 8.4, customPct: 65, flow: 1000, flowUnit: 'gpm', areaHa: 30,
+      startTime: '06:00' }]),
+    'sayl-area-settings-v1': JSON.stringify({ towerCount: '2', lengths: ['54','54'],
+      planted: ['10','12'], plantedSide: 'tip', nominalFeddan: '80', ridgeWidth: '1.8',
+      resultsVersion: 5, results: ['totalTop','plantedArea'] }),
+    'pivot-nozzle-design-v2': JSON.stringify({ metaDevice: 'جهاز شامل', Q: '1000' }),
+    'sayl-device-record-v1': JSON.stringify({ name: 'جهاز شامل', version: 3 }),
+    'sayl-sheet-views-v1': JSON.stringify({ engineer: true }),
+    'sayl-sheet-results-v1': JSON.stringify({ summary: true }),
+    'sayl-sheet-sum-area-optout-v1': '1',
+    'sayl-speed-results-v1': JSON.stringify({ speedTime: true }),
+    'sayl-area-results-v1': JSON.stringify(['totalTop','plantedArea']),
+    'sayl-area-results-version': '5',
+    'sayl-theme': 'dark'
+  });
+  const payload = dev.buildSaylFullExport(source, '2027-01-01T00:00:00.000Z');
+  assert.strictEqual(payload.kind, 'sayl-full-export');
+  assert.strictEqual(payload.speedDevices[0].name, 'سرعة شامل', 'أجهزة السرعة في التصدير');
+  assert.deepStrictEqual(payload.areaSettings.planted, ['10','12'],
+    'إعدادات المساحة وطبقة الموسم في التصدير');
+  assert.deepStrictEqual(payload.areaSeason.planted, ['10','12']);
+  for (const field of ['registry','savedDesigns','speedDevices','areaSettings','sheetState',
+      'deviceRecord','sheetViews','sheetResults','speedResults','areaResults','theme','storage'])
+    assert.ok(field in payload, field + ' في الملف الشامل');
+
+  const restored = makeStorage();
+  dev.mergeSaylFullImport(restored, JSON.parse(JSON.stringify(payload)));
+  assert.strictEqual(JSON.parse(restored.store.get('sayl-speed-devices-v1'))[0].customPct, 65);
+  assert.deepStrictEqual(JSON.parse(restored.store.get('sayl-area-settings-v1')).planted,
+    ['10','12'], 'ذهاب وعودة المساحة والموسم');
+  assert.strictEqual(JSON.parse(restored.store.get('pivot-nozzle-design-v2')).Q, '1000');
+  assert.strictEqual(restored.store.get('sayl-theme'), 'dark');
+  assert.ok(restored.store.has('sayl-devices-backup-v1'), 'نسخة قبل الاستيراد');
+
+  const conflict = makeStorage({
+    'sayl-devices-v1': JSON.stringify({ schemaVersion: 1, selectedId: 'p1', devices: [
+      { id: 'p1', name: 'جهاز شامل', pipeC: 140 }] }),
+    'sayl-saved-designs-v1': JSON.stringify([{ id: 'd1', name: 'تصميم شامل',
+      state: { endP: '15' } }]),
+    'sayl-speed-devices-v1': JSON.stringify([{ id: 's1', name: 'سرعة شامل',
+      revHours100: 9, customPct: 50 }]),
+    'sayl-area-settings-v1': JSON.stringify({ lengths: ['50',''], planted: ['3',''],
+      nominalFeddan: '70' }),
+    'pivot-nozzle-design-v2': JSON.stringify({ Q: '900', metaDevice: '' })
+  });
+  dev.mergeSaylFullImport(conflict, payload);
+  const conflictRegistry = JSON.parse(conflict.store.get('sayl-devices-v1'));
+  assert.strictEqual(conflictRegistry.devices.find(d => d.id === 'p1').pipeC, 140,
+    'دمج ملف الجهاز لا يستبدل قيمة موجودة');
+  assert.strictEqual(conflictRegistry.devices.find(d => d.id === 'p1').wellFlowM3h,
+    227.12470752, 'الناقص يتملى');
+  const conflictDesigns = JSON.parse(conflict.store.get('sayl-saved-designs-v1'));
+  assert.strictEqual(conflictDesigns.length, 2, 'تعارض تصميم يبقى نسخة إضافية');
+  assert.strictEqual(conflictDesigns[0].state.endP, '15');
+  const conflictSpeed = JSON.parse(conflict.store.get('sayl-speed-devices-v1'));
+  assert.strictEqual(conflictSpeed.length, 2, 'تعارض جهاز سرعة يبقى نسخة إضافية');
+  assert.strictEqual(conflictSpeed[0].revHours100, 9);
+  const conflictArea = JSON.parse(conflict.store.get('sayl-area-settings-v1'));
+  assert.deepStrictEqual(conflictArea.lengths, ['50','54'], 'مساحة تدمج خانة خانة');
+  assert.deepStrictEqual(conflictArea.planted, ['3','12'], 'موسم يدمج خانة خانة');
+  assert.strictEqual(conflictArea.nominalFeddan, '70');
+  assert.strictEqual(JSON.parse(conflict.store.get('pivot-nozzle-design-v2')).Q, '900');
+
+  const old = makeStorage({
+    'sayl-devices-v1': JSON.stringify({ schemaVersion: 0, version: 0,
+      selectedName: 'قديم شامل', profiles: [{ id: 'old1', deviceName: 'قديم شامل',
+        towerLengths: [54, 54], outletsPerSpan: [30, 30], plugsPerSpan: [[1], []],
+        IDmm: 147, C: 150, basePsi: 35, flowGpm: 1000, knownPct: 70, knownHours: 12,
+        familyId: 'senninger.super_spray', nominalFeddan: 80, drop: 0.65,
+        ridgeWidth: 1.8, regulatorModel: 'psr2', regulatorSetPsi: 15 }] }),
+    'sayl-saved-designs-v1': JSON.stringify([{ id: 'od1', name: 'تصميم قديم',
+      state: { units: 'imperial', Q: 900, IDmm: 144.65, C: 150, baseP: 32,
+        endP: 12, dropM: 2.4, family: 'senninger.super_spray',
+        spanBoxes: [{ len: 54, cnt: 30, plugs: [2] }] } }]),
+    'sayl-speed-devices-v1': JSON.stringify([{ id: 'os1', name: 'سرعة قديمة شاملة',
+      knownPct: 70, knownHours: 12, flow: 900, flowUnit: 'gpm', areaHa: 25 }]),
+    'sayl-area-settings-v1': JSON.stringify({ towerLengths: ['54','54'],
+      plantedRidges: ['7','8'], nominal: '75', ridgeWidth: '1.8' })
+  });
+  const migrated = dev.migrateLegacyDevices(old);
+  assert.strictEqual(migrated.schemaVersion, 1);
+  const oldProfile = migrated.devices.find(d => d.id === 'old1');
+  assert.ok(oldProfile, 'سجل إصدار قديم اتحول ما اتخطاش');
+  assert.strictEqual(oldProfile.spans[0].outlets, 30);
+  assert.deepStrictEqual(oldProfile.spans[0].plugs, [1]);
+  assert.strictEqual(oldProfile.pipeC, 150);
+  assert.strictEqual(oldProfile.revH100, 8.4);
+  assert.ok(migrated.devices.some(d => d.name === 'تصميم قديم'), 'تصميم قديم اترحل');
+  assert.ok(migrated.devices.some(d => d.name === 'سرعة قديمة شاملة'), 'سرعة قديمة اترحلت');
+  assert.ok(migrated.devices.some(d => d.name === 'جهاز المساحة المحفوظ'), 'مساحة قديمة اترحلت');
+  assert.ok(old.store.has('sayl-speed-devices-v1') && old.store.has('sayl-area-settings-v1'),
+    'مفاتيح الأنواع القديمة ما انحذفتش');
+  const backup = JSON.parse(old.store.get('sayl-devices-backup-v1'));
+  assert.ok(backup.data.speedDevices.length && backup.data.areaSettings.plantedRidges.length,
+    'نسخة التحويل شاملة كل الأنواع');
+  const r = design(base);
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'لا رقم فواني اتحرك');
+  assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'لا مقاس اتحرك');
 });
