@@ -816,6 +816,19 @@ function validateInputs(v) {
   if ((v.regulatorPosition === 'outlet' || v.regulatorPosition === 'span') &&
       (v.regulatorSetPsi == null || v.regulatorSetPsi === ''))
     e.regulatorSetPsi = 'ضبط المنظم مطلوب مع اختيار مكان المنظم.';
+  /* سيناريو فقد المرشح: مغلق افتراضيًا، وعند تفعيله الخانتان مطلوبتان معًا
+     وغير سالبتين والمتسخ لا يقل عن النظيف؛ لا قيمة افتراضية ولا صفر مفترض. */
+  const filterOn = v.filterLossEnabled === true || v.filterLossEnabled === 1 ||
+    v.filterLossEnabled === '1' || v.filterLossEnabled === 'true';
+  if (filterOn || (v.filterCleanLossPsi != null && v.filterCleanLossPsi !== ''))
+    num('filterCleanLossPsi', 'فقد المرشح نظيفًا', 0, null, false, false, filterOn);
+  if (filterOn || (v.filterDirtyLossPsi != null && v.filterDirtyLossPsi !== ''))
+    num('filterDirtyLossPsi', 'فقد المرشح متسخًا', 0, null, false, false, filterOn);
+  if (filterOn && !e.filterCleanLossPsi && !e.filterDirtyLossPsi) {
+    const fc = parseNumberInput(v.filterCleanLossPsi), fd = parseNumberInput(v.filterDirtyLossPsi);
+    if (!fc.error && !fd.error && fd.value < fc.value)
+      e.filterDirtyLossPsi = 'فقد المرشح متسخًا لا يقل عن فقده نظيفًا عند تصرف خط الأساس نفسه.';
+  }
   if (v.regulatorPosition === 'span' && !hasBaseP)
     e.baseP = 'منظم مدخل البحر يحتاج الضغط المدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول المنظمات.';
   const endParsed = parseNumberInput(v.endP), dropParsed = parseNumberInput(v.dropM);
@@ -859,7 +872,8 @@ function design(input) {
     allowHalfSizes = false, cap14 = null,
     dropHoseIdMm = null, dropHoseLengthM = null, dropHoseC = null, dropFittingK = null,
     revHours100 = null, lastTowerR = null, maxTowerSpeedMMin = null,
-    soilInfiltrationMmH = null, wettedDiameterM = null } = input;
+    soilInfiltrationMmH = null, wettedDiameterM = null,
+    filterLossEnabled = false, filterCleanLossPsi = null, filterDirtyLossPsi = null } = input;
   const parsedDesign = {};
   [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','نسبة تشكيل التوزيع'],
@@ -885,6 +899,21 @@ function design(input) {
   maxTowerSpeedMMin = optNum(maxTowerSpeedMMin, 'حد سرعة البرج الأخير', 20);
   soilInfiltrationMmH = optNum(soilInfiltrationMmH, 'حد رشح التربة/الشدة', 200);
   wettedDiameterM = optNum(wettedDiameterM, 'قطر ابتلال آخر رشاش', 60);
+  /* سيناريو فقد المرشح المتسخ: مغلق افتراضيًا وخانتاه فارغتان بلا قيم
+     افتراضية؛ تفعيله يشترط الفقدين معًا عند تصرف خط الأساس الأمامي. */
+  filterLossEnabled = filterLossEnabled === true || filterLossEnabled === 1 ||
+    filterLossEnabled === '1' || filterLossEnabled === 'true';
+  if (filterLossEnabled) {
+    const parseLoss = (raw, label) => {
+      const parsed = parseNumberInput(raw, { required: true, label, min: 0 });
+      if (parsed.error) throw new Error(parsed.message);
+      return parsed.value;
+    };
+    filterCleanLossPsi = parseLoss(filterCleanLossPsi, 'فقد المرشح نظيفًا');
+    filterDirtyLossPsi = parseLoss(filterDirtyLossPsi, 'فقد المرشح متسخًا');
+    if (filterDirtyLossPsi < filterCleanLossPsi)
+      throw new Error('فقد المرشح متسخًا لا يقل عن فقده نظيفًا عند تصرف خط الأساس نفسه.');
+  } else { filterCleanLossPsi = null; filterDirtyLossPsi = null; }
   const hasBaseP = baseP != null && baseP !== '';
   if (hasBaseP) {
     const parsedBase = parseNumberInput(baseP, { required: true, label: 'الضغط عند أول الخط', min: 0, exclusiveMin: true });
@@ -1752,6 +1781,30 @@ function design(input) {
         ' مم/ساعة) لكن الشدة اللحظية غير مفحوصة لعدم إدخال قطر ابتلال آخر رشاش من وثيقة المصنّع/قياس؛ معدل الإضافة المتوسط ' +
         (avgRateMmH == null ? '—' : avgRateMmH.toFixed(2)) +
         ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
+  /* سيناريو فقد المرشح: يُحل بعد خط الأساس بالمقاسات نفسها، ولا يغيّر
+     أي مقاس ولا يحوّل تحذيره إلى مانع على الشيت/المواد/CSV/الطباعة. */
+  const filterLoss = filterLossEnabled ? solveFilterLossScenario({
+    spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId,
+    regulatorSetPsi: regSet, regulatorPosition, elevation, dropHose,
+    baseline: fwd, designSpanMargins: spanReg.map(x => x.marginPsi),
+    cleanPsi: filterCleanLossPsi, dirtyPsi: filterDirtyLossPsi }) : null;
+  if (filterLoss && filterLoss.unavailable) warnings.push({ code: 'FILTER_LOSS_TOO_HIGH',
+    text: 'سيناريو اتساخ المرشح غير قابل للحل بهذه القيم: فقد متسخ ' +
+      filterLoss.dirtyPsi.toFixed(2) + ' psi عند تصرف خط الأساس ' +
+      filterLoss.baselineFlowGpm.toFixed(2) + ' جالون/دقيقة يستهلك ضغط المصدر المستنتج ' +
+      filterLoss.sourcePsi.toFixed(2) + ' psi كله تقريبًا، فلا أرقام سيناريو معروضة وخط الأساس كما هو. راجع قيمتي الفقد وضغط أول الخط.' });
+  else if (filterLoss && filterLoss.noEffect) warnings.push({ code: 'FILTER_LOSS_NO_EFFECT',
+    text: 'سيناريو فقد المرشح: الفقد نظيفًا ومتسخًا متساويان (' +
+      filterLoss.cleanPsi.toFixed(2) + ' psi عند تصرف خط الأساس ' +
+      filterLoss.baselineFlowGpm.toFixed(2) + ' جالون/دقيقة)، فلا أثر إضافيًا؛ المخرجات هي خط الأساس حرفيًا.' });
+  else if (filterLoss) warnings.push({ code: 'FILTER_LOSS_FOULING',
+    text: 'سيناريو اتساخ المرشح (مقاومة تربيعية متسقة ذاتيًا، ضغط المصدر قبل المرشح ثابت، بلا تغيير مقاسات): فقد نظيف ' +
+      filterLoss.cleanPsi.toFixed(2) + ' psi ومتسخ ' + filterLoss.dirtyPsi.toFixed(2) +
+      ' psi عند تصرف خط الأساس ' + filterLoss.baselineFlowGpm.toFixed(2) +
+      ' جالون/دقيقة، أي ΔL=' + filterLoss.deltaPsi.toFixed(2) + ' psi (' +
+      filterLoss.deltaPctOfRefNozzle.toFixed(1) + '% من ضغط فوهة آخر مخرج شغال المرجعي ' +
+      filterLoss.refNozzlePsi.toFixed(2) + ' psi). ' + filterLoss.summaryLine +
+      ' تحذير صيانة/تشغيل في السيناريو فقط، لا مانع على مخرجات التصميم الأساسي، ولا يدّعي حد صيانة من مصنع المرشح.' });
   const lastSpanRows = rows.filter(x => x.span === spans.length && x.mark !== 'plug');
   return { N, pipeOutlets: geo.pipeOutlets, sprinklerCount: geo.sprinklerCount,
     plugCount: geo.pipeOutlets - geo.sprinklerCount, spanMeta: geo.spanMeta, spanEdgePlugRuns, deviceEdgePlugRuns,
@@ -1764,7 +1817,7 @@ function design(input) {
     regulator, purchase, blockers: blockingWarnings(warnings),
     blocked: blockingWarnings(warnings).length > 0,
     spans, Q, dropM, dropHose, IDmm, C, spanPipeSpecs: pipe.specs, pipeVaries: pipe.varies,
-    pipeVelocity, speedIntensity, regulatorSetPsi: regSet, regulatorPosition,
+    pipeVelocity, speedIntensity, filterLoss, regulatorSetPsi: regSet, regulatorPosition,
     regulatorModel: regulatorModelResolved, regulatorFlowMinGpm, regulatorFlowMaxGpm,
     elevationMode: elevation.mode, slopePct: elevation.slopePct,
     towerElevationsM: elev.towerElevationsM, spanRegulators: spanReg,
@@ -1921,6 +1974,134 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
     cumFrictionPsi, segmentLossPsi,
     frictionPsi: cumFrictionPsi[N - 1],
     pipeEnd: pPipe[N - 1], pNozEnd: pNoz[N - 1], pNoz };
+}
+
+/* سيناريو فقد المرشح المتسخ — نموذج مقاومة تربيعية متسق ذاتيًا:
+   قيمتا الفقد عند تصرف خط الأساس الأمامي المسلَّم Q0 نفسه، فالمقاومتان
+   Kc=Lc/Q0² وKd=Ld/Q0²، وضغط المصدر قبل المرشح ثابت مستنتج من نقطة
+   خط الأساس: Psource=Pline,0+Lc. يُحل Pline(Q)=Psource−Kd·Q² مع
+   Q=forward(Pline) بالتكرار بالمقاسات نفسها، فينخفض فقد المرشح المتسخ
+   مع انخفاض التصرف؛ لا إزاحة ثابتة ΔL ولا طرح مباشر من ضغط الطرف.
+   ΔL=صفر يعيد خط الأساس نفسه بلا حل منفصل. */
+function solveFilterLossScenario({ spans, rows, Pp, dropM, C, IDmm, k, systemId,
+  familyId, regulatorSetPsi, regulatorPosition, elevation, dropHose,
+  baseline, designSpanMargins = [], cleanPsi, dirtyPsi }) {
+  const Q0 = baseline.Q, deltaPsi = dirtyPsi - cleanPsi;
+  const liveIdx = rows.map((row, i) => i).filter(i => rows[i].mark !== 'plug');
+  const lastIdx = liveIdx[liveIdx.length - 1], lastRow = rows[lastIdx];
+  /* مرجع النسبة ضغط تصميم خط الأساس عند آخر مخرج شغال (مثال القبول:
+     فوهة 11.995 وأنبوب 10.2882 فالنسبة 50.0% لا 58.3%)؛ والضغط الفعلي
+     الأمامي قبل/بعد يعرض منفصلًا في البطاقة. */
+  const refNozzlePsi = lastRow.pNoz, refPipePsi = lastRow.pPipe;
+  const base = { enabled: true, cleanPsi, dirtyPsi, deltaPsi,
+    baselineFlowGpm: Q0, lineBeforePsi: Pp, sourcePsi: Pp + cleanPsi,
+    refOutlet: lastRow.i, refSpan: lastRow.span, refDistanceM: lastRow.r,
+    refNozzlePsi, refPipePsi,
+    deltaPctOfRefNozzle: refNozzlePsi > 0 ? deltaPsi / refNozzlePsi * 100 : null,
+    regulatorPosition, regulatorSetPsi,
+    basis: 'مرشح كمقاومة تربيعية K=الفقد÷Q0² عند تصرف خط الأساس الأمامي المسلَّم، وضغط مصدر ثابت قبل المرشح، وحل أمامي متسق بالمقاسات نفسها؛ لا إزاحة ثابتة ولا تغيير مقاسات' };
+  let scen = baseline, lineAfterPsi = Pp;
+  if (deltaPsi > 0) {
+    const Kd = dirtyPsi / (Q0 * Q0), sourcePsi = Pp + cleanPsi;
+    let qGuess = Q0, solved = null;
+    for (let it = 0; it < 100; it++) {
+      const pLine = sourcePsi - Kd * qGuess * qGuess;
+      if (!(pLine > 0.01)) { solved = null; break; }
+      const f = forward({ spans, rows, Pp: pLine, dropM, C, IDmm, k, systemId,
+        familyId, regulatorSetPsi, regulatorPosition, elevation, dropHose });
+      solved = { f, pLine };
+      if (Math.abs(f.Q - qGuess) < 1e-9) { qGuess = f.Q; break; }
+      qGuess = 0.5 * qGuess + 0.5 * f.Q;
+    }
+    if (!solved) return { ...base, unavailable: true };
+    /* تمريرة أخيرة عند التصرف المتسق حتى تتطابق الأرقام المعروضة مع Q المحلول */
+    lineAfterPsi = sourcePsi - Kd * qGuess * qGuess;
+    if (!(lineAfterPsi > 0.01)) return { ...base, unavailable: true };
+    scen = forward({ spans, rows, Pp: lineAfterPsi, dropM, C, IDmm, k, systemId,
+      familyId, regulatorSetPsi, regulatorPosition, elevation, dropHose });
+  }
+  const Kd = Q0 > 0 ? dirtyPsi / (Q0 * Q0) : 0;
+  const out = { ...base, noEffect: deltaPsi === 0, unavailable: false,
+    kClean: Q0 > 0 ? cleanPsi / (Q0 * Q0) : 0, kDirty: Kd,
+    scenarioFlowGpm: scen.Q,
+    scenarioFlowPct: Q0 > 0 ? scen.Q / Q0 * 100 : null,
+    lineAfterPsi, actualDirtyLossPsi: Kd * scen.Q * scen.Q,
+    actualLineShiftPsi: Pp - lineAfterPsi,
+    lastPipeBeforePsi: baseline.pPipe[lastIdx], lastPipeAfterPsi: scen.pPipe[lastIdx],
+    lastNozzleBeforePsi: baseline.pNoz[lastIdx], lastNozzleAfterPsi: scen.pNoz[lastIdx],
+    lastFlowBeforeGpm: baseline.q[lastIdx], lastFlowAfterGpm: scen.q[lastIdx],
+    lastFlowPct: baseline.q[lastIdx] > 0 ? scen.q[lastIdx] / baseline.q[lastIdx] * 100 : null,
+    marginUnits: [], starving: null, worstMargin: null, summaryLine: '' };
+  if (regulatorPosition === 'span' || regulatorPosition === 'outlet') {
+    const need = regulatorSetPsi + 5;
+    let units;
+    if (regulatorPosition === 'span') {
+      units = spans.map((_, si) => {
+        const spanRows = liveIdx.filter(i => rows[i].span === si + 1);
+        return { kind: 'span', span: si + 1,
+          marginBeforePsi: designSpanMargins[si],
+          marginAfterPsi: scen.spanReg[si].marginPsi,
+          liveCount: spanRows.length, rowIdx: spanRows };
+      });
+    } else {
+      units = liveIdx.map(i => ({ kind: 'outlet', outlet: rows[i].i,
+        span: rows[i].span, distanceM: rows[i].r,
+        marginBeforePsi: rows[i].regMarginInletPsi,
+        marginAfterPsi: scen.pInlet[i] - need,
+        liveCount: 1, rowIdx: [i] }));
+    }
+    units.forEach(u => { u.starving = u.marginAfterPsi < 0; });
+    out.marginUnits = units.map(({ rowIdx, ...u }) => u);
+    const starvingUnits = units.filter(u => u.starving);
+    const starvingIdx = [...new Set(starvingUnits.flatMap(u => u.rowIdx))];
+    const reqTotal = liveIdx.reduce((a, i) => a + rows[i].qReq, 0);
+    const reqStarving = starvingIdx.reduce((a, i) => a + rows[i].qReq, 0);
+    const baseStarving = starvingIdx.reduce((a, i) => a + baseline.q[i], 0);
+    const scenStarving = starvingIdx.reduce((a, i) => a + scen.q[i], 0);
+    out.starving = {
+      units: starvingUnits.map(({ rowIdx, ...u }) => u),
+      outletCount: starvingIdx.length, liveOutletCount: liveIdx.length,
+      requiredSharePct: reqTotal > 0 ? reqStarving / reqTotal * 100 : null,
+      countSharePct: liveIdx.length ? starvingIdx.length / liveIdx.length * 100 : null,
+      flowPctOfOwnBaseline: baseStarving > 0 ? scenStarving / baseStarving * 100 : null,
+      baselineFlowGpm: baseStarving, scenarioFlowGpm: scenStarving };
+    const worstVal = Math.min(...units.map(u => u.marginAfterPsi));
+    const worstUnits = units.filter(u => u.marginAfterPsi === worstVal);
+    out.worstMargin = { marginPsi: worstVal,
+      units: worstUnits.map(({ rowIdx, ...u }) => u) };
+    const fmt = (v, d = 2) => v == null || !isFinite(v) ? '—' : v.toFixed(d);
+    const unitName = u => u.kind === 'span' ? 'البحر ' + u.span
+      : 'المخرج ' + u.outlet + ' (بحر ' + u.span + '، ' + fmt(u.distanceM) + ' م)';
+    const worstName = worstUnits.map(unitName).join(' و');
+    if (starvingUnits.length) {
+      const partName = regulatorPosition === 'span'
+        ? (starvingUnits.length === 1
+          ? 'البحر ' + starvingUnits[0].span + ' وحده'
+          : 'البحور ' + starvingUnits.map(u => u.span).join(' و'))
+        : starvingIdx.length + ' مخرجًا شغالًا في بحور ' +
+          [...new Set(starvingUnits.map(u => u.span))].join('، ');
+      out.summaryLine = 'الجزء الجائع: ' + partName + '. أسوأ هامش ' +
+        fmt(worstVal) + ' psi عند ' + worstName + '، ويمثل ' +
+        fmt(out.starving.requiredSharePct, 1) + '% من التصرف المطلوب (' +
+        out.starving.outletCount + ' من ' + out.starving.liveOutletCount +
+        ' مخرجًا شغالًا)، وتصرفه في السيناريو ' +
+        fmt(out.starving.flowPctOfOwnBaseline, 1) +
+        '% من خط أساسه؛ وتصرف الماكينة الكلي ' + fmt(out.scenarioFlowPct, 1) +
+        '% من خط أساسه.';
+    } else {
+      out.summaryLine = 'لا جزء جائع: أصغر هامش ' + fmt(worstVal) +
+        ' psi عند ' + worstName + '؛ وتصرف الماكينة الكلي ' +
+        fmt(out.scenarioFlowPct, 1) + '% من خط أساسه.';
+    }
+  } else {
+    out.summaryLine = 'بلا منظمات: ضغط فوهة آخر مخرج شغال (مخرج ' + lastRow.i +
+      ') من ' + baseline.pNoz[lastIdx].toFixed(2) + ' إلى ' + scen.pNoz[lastIdx].toFixed(2) +
+      ' psi، وتصرفها ' + (out.lastFlowPct == null ? '—' : out.lastFlowPct.toFixed(1)) +
+      '% من خط أساسها؛ وتصرف الماكينة الكلي ' +
+      (out.scenarioFlowPct == null ? '—' : out.scenarioFlowPct.toFixed(1)) +
+      '% من خط أساسه.';
+  }
+  return out;
 }
 /* مطابقة التثبيت مخرجًا بمخرج: انتظام التوزيع الشعاعي النظري وحده لا يكشف خطأ موضع مفرد أو انعكاس ترتيب. */
 function verifyInstallation(rows, installed) {
@@ -2415,6 +2596,7 @@ const RESULT_DEFS = [
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
   { id: 'sumVelocity', view: 'summary', label: 'سرعة الماء في أقصى قطعة' },
   { id: 'sumSpeedIntensity', view: 'summary', label: 'سرعة البرج الأخير وشدة آخر رشاش' },
+  { id: 'sumFilterLoss', view: 'summary', label: 'سيناريو فقد المرشح المتسخ' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
   { id: 'rateStrip', view: 'hydraulics', label: 'شريط معدل الإضافة' },
@@ -2427,11 +2609,12 @@ const RESULT_DEFS = [
 /* كارت المساحة المروية ظاهر افتراضيًا حتى لو جاءت الاختيارات من حفظ/رابط
    أقدم من وجوده؛ لا يختفي إلا بإلغاء صريح مسجل sumAreaOptOut. */
 const DEFAULT_RESULTS = RESULT_DEFS.map(r => r.id);
-function withDefaultResults(results, sumAreaOptOut) {
+function withDefaultResults(results, sumAreaOptOut, filterLossOptOut) {
   const list = Array.isArray(results)
     ? [...new Set(results.filter(x => RESULT_DEFS.some(d => d.id === x)))]
     : [...DEFAULT_RESULTS];
   if (!sumAreaOptOut && !list.includes('sumArea')) list.push('sumArea');
+  if (!filterLossOptOut && !list.includes('sumFilterLoss')) list.push('sumFilterLoss');
   return list;
 }
 const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
@@ -2439,7 +2622,7 @@ const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
 const ASSUMPTION_CODES = ['DIAMETER_NULL'];
-const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN', 'DRY_SPAN_RENORMALIZED', 'EDGE_PLUGS_UNIRRIGATED', 'DROP_HOSE_LOSS'];
+const INFO_CODES = ['COUNT_OVER_14', 'ELEVATION_PROFILE', 'REGULATOR_MARGIN', 'DRY_SPAN_RENORMALIZED', 'EDGE_PLUGS_UNIRRIGATED', 'DROP_HOSE_LOSS', 'FILTER_LOSS_NO_EFFECT'];
 function warningKind(w) {
   return BLOCKING_CODES.includes(w.code) ? 'blocking'
     : INFO_CODES.includes(w.code) ? 'info' : 'warn';
@@ -2634,6 +2817,22 @@ function neoPrintHTML(result, opts = {}) {
             ? '؛ حد رشح مدخل ' + n(result.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : '')
         : 'غير مفحوصة'],
       ['متوسط المقاس المختار / مستمر', '#' + n(result.avgFull) + ' / #' + n(result.avgCont)],
+      ...(result.filterLoss ? [['سيناريو فقد المرشح المتسخ (لا أساس تصميم)',
+        result.filterLoss.unavailable
+          ? 'غير قابل للحل بهذه القيم؛ خط الأساس كما هو'
+          : 'نظيف ' + press(result.filterLoss.cleanPsi) + ' ومتسخ ' +
+            press(result.filterLoss.dirtyPsi) + ' عند تصرف خط الأساس ' +
+            flow(result.filterLoss.baselineFlowGpm) + '، ΔL=' +
+            press(result.filterLoss.deltaPsi) + ' (' +
+            n(result.filterLoss.deltaPctOfRefNozzle, 1) +
+            '% من ضغط فوهة آخر مخرج مرجعي ' + press(result.filterLoss.refNozzlePsi) +
+            ')؛ فقد فعلي عند المحلول ' + press(result.filterLoss.actualDirtyLossPsi) +
+            ' وإزاحة أول خط فعلية ' + press(result.filterLoss.actualLineShiftPsi) +
+            '؛ ' + esc(result.filterLoss.summaryLine) +
+            ' تصرف كلي من ' + flow(result.filterLoss.baselineFlowGpm) + ' إلى ' +
+            flow(result.filterLoss.scenarioFlowGpm) + ' (' +
+            n(result.filterLoss.scenarioFlowPct, 1) +
+            '%). ضغط مصدر ثابت، مقاومة تربيعية، بلا تغيير مقاسات']] : []),
     ]) + warn +
     '<p class="neo-note">النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ. ' +
     ('كفاءة 100% نظرية وريح صفر، ' + (result.dropHose && result.dropHose.enabled ? 'وفقد خرطوم الدروب محسوب كما في مواصفاته أعلاه.' : 'وفقد خرطوم الدروب غير محسوب لعدم إدخال قطره الداخلي.')) + '</p></section>';
@@ -2844,7 +3043,7 @@ function sanitizeState(st) {
   };
   const textFields = ['metaProject','metaClient','metaFarm','metaLocation','metaDevice','metaCrop','metaNotes','placeName','windPeriodDate','marks','recipe','transferredFrom'];
   textFields.forEach(id => { const v = str(st[id], id === 'recipe' ? 10000 : 500); if (v != null) out[id] = v; });
-  const numFields = ['Q','IDmm','C','dropM','dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK','baseP','endP','minSize','shape','cap14','regSet','regFlowMin','regFlowMax','pipeH','clearance','revH100','lastTowerR','maxTowerSpeed','soilInfiltration','wettedDiameter','windManual','windLat','windLon','sectorAngle','pcAngle','slopePct'];
+  const numFields = ['Q','IDmm','C','dropM','dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK','baseP','endP','filterCleanLoss','filterDirtyLoss','minSize','shape','cap14','regSet','regFlowMin','regFlowMax','pipeH','clearance','revH100','lastTowerR','maxTowerSpeed','soilInfiltration','wettedDiameter','windManual','windLat','windLon','sectorAngle','pcAngle','slopePct'];
   numFields.forEach(id => {
     const v = numStr(st[id], { integer: id === 'minSize' || id === 'shape' || id === 'cap14',
       allowNegative: id === 'windLat' || id === 'windLon' || id === 'slopePct',
@@ -2877,6 +3076,10 @@ function sanitizeState(st) {
   else if (st.allowHalfSizes === 0 || st.allowHalfSizes === '0' || st.allowHalfSizes === 'false')
     out.allowHalfSizes = false;
   if (typeof st.sumAreaOptOut === 'boolean') out.sumAreaOptOut = st.sumAreaOptOut;
+  if (typeof st.filterLossOptOut === 'boolean') out.filterLossOptOut = st.filterLossOptOut;
+  if (typeof st.filterLossEnabled === 'boolean') out.filterLossEnabled = st.filterLossEnabled;
+  else if (st.filterLossEnabled === 1 || st.filterLossEnabled === '1' || st.filterLossEnabled === 'true')
+    out.filterLossEnabled = true;
   if (st.tech) out.tech = 1;
   const ver = numericValue(st.version, { integer: true });
   if (Number.isInteger(ver) && ver >= 1 && ver <= 100000) out.version = ver;
@@ -2935,6 +3138,8 @@ if (typeof document !== 'undefined') {
     if ($('basePLabel')) $('basePLabel').textContent = m ? 'الضغط عند أول الخط (بار، اختياري)' : 'الضغط عند أول الخط (psi، اختياري)';
     $('endPLabel').textContent = m ? 'ضغط النهاية (بار)' : 'ضغط النهاية (psi)';
     $('regSetLabel').textContent = m ? 'ضبط المنظم (بار، اختياري)' : 'ضبط المنظم (psi، اختياري)';
+    if ($('filterCleanLabel')) $('filterCleanLabel').textContent = m ? 'فقد المرشح نظيفًا (بار)' : 'فقد المرشح نظيفًا (psi)';
+    if ($('filterDirtyLabel')) $('filterDirtyLabel').textContent = m ? 'فقد المرشح متسخًا (بار)' : 'فقد المرشح متسخًا (psi)';
     $('regSet').placeholder = m ? 'مثال 0.41' : 'مثال 6';
     if ($('baseP')) $('baseP').placeholder = m ? 'مثال: 2.41' : 'مثال: 35';
     if ($('endP')) $('endP').placeholder = m ? 'مثال: 1.03' : 'مثال: 15';
@@ -2944,8 +3149,8 @@ if (typeof document !== 'undefined') {
   function convertUnitInputs(to) {
     if (to === units) return;
     const conv = (id, fn) => { const el = $(id), v = numericValue(el.value); if (v != null) el.value = (v * fn).toFixed(3); };
-    if (to === 'imperial') { conv('Q', 1 / GPM_TO_M3H); conv('baseP', 1 / PSI_TO_BAR); conv('endP', 1 / PSI_TO_BAR); conv('regSet', 1 / PSI_TO_BAR); }
-    else { conv('Q', GPM_TO_M3H); conv('baseP', PSI_TO_BAR); conv('endP', PSI_TO_BAR); conv('regSet', PSI_TO_BAR); }
+    if (to === 'imperial') { conv('Q', 1 / GPM_TO_M3H); conv('baseP', 1 / PSI_TO_BAR); conv('endP', 1 / PSI_TO_BAR); conv('regSet', 1 / PSI_TO_BAR); conv('filterCleanLoss', 1 / PSI_TO_BAR); conv('filterDirtyLoss', 1 / PSI_TO_BAR); }
+    else { conv('Q', GPM_TO_M3H); conv('baseP', PSI_TO_BAR); conv('endP', PSI_TO_BAR); conv('regSet', PSI_TO_BAR); conv('filterCleanLoss', PSI_TO_BAR); conv('filterDirtyLoss', PSI_TO_BAR); }
     units = to; applyUnitLabels();
   }
   const inputQgpm = () => { const v = fieldValue('Q'); return v == null ? null : units === 'metric' ? Q_GPM(v) : v; };
@@ -2953,6 +3158,9 @@ if (typeof document !== 'undefined') {
   const inputEndPsi = () => { const v = fieldValue('endP'); return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
   const inputRegPsi = () => { const v = fieldValue('regSet');
     return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
+  const inputFilterPsi = id => { const v = $(id) ? fieldValue(id) : null;
+    return v == null ? null : units === 'metric' ? P_PSI(v) : v; };
+  const filterLossOn = () => !!($('filterLossEnabled') && $('filterLossEnabled').checked);
 
   function fillFamilies() {
     /* غير الموثّق لا يظهر في الاختيار أصلًا (قاعدة محمد) */
@@ -3268,11 +3476,12 @@ if (typeof document !== 'undefined') {
   let savedDesigns = [];
   try { savedDesigns = sanitizeSavedDesigns(JSON.parse(localStorage.getItem(DESIGNS_KEY) || '[]')); } catch (e) {}
   let selectedViews = [...DEFAULT_VIEWS];
-  let sumAreaOptOut = false;
-  try { sumAreaOptOut = localStorage.getItem('sayl-sheet-sum-area-optout-v1') === '1'; } catch (e) {}
-  let selectedResults = withDefaultResults(null, sumAreaOptOut);
+  let sumAreaOptOut = false, filterLossOptOut = false;
+  try { sumAreaOptOut = localStorage.getItem('sayl-sheet-sum-area-optout-v1') === '1';
+    filterLossOptOut = localStorage.getItem('sayl-sheet-filter-loss-optout-v1') === '1'; } catch (e) {}
+  let selectedResults = withDefaultResults(null, sumAreaOptOut, filterLossOptOut);
   try { const v = JSON.parse(localStorage.getItem('sayl-sheet-results-v1') || '{}');
-    if (Array.isArray(v)) selectedResults = withDefaultResults(v, sumAreaOptOut); } catch (e) {}
+    if (Array.isArray(v)) selectedResults = withDefaultResults(v, sumAreaOptOut, filterLossOptOut); } catch (e) {}
   try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || '{}');
     if (Array.isArray(v) && v.length) selectedViews = v.filter(x => VIEW_DEFS.some(d => d.id === x)); } catch (e) {}
   if (!selectedViews.length) selectedViews = [...DEFAULT_VIEWS];
@@ -3351,13 +3560,14 @@ if (typeof document !== 'undefined') {
     renderDeviceRecord();
   }
   const FIELD_IDS = ['metaProject', 'metaClient', 'metaFarm', 'metaLocation', 'metaDevice', 'metaCrop', 'metaNotes', 'Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK',
-    'baseP', 'endP', 'endBasis', 'elevationMode', 'slopePct', 'marks', 'system', 'family', 'minSize', 'shape', 'roundingMode', 'cap14', 'regSet', 'regulatorPosition', 'regulatorModel', 'regFlowMin', 'regFlowMax', 'pipeH', 'clearance',
+    'baseP', 'endP', 'filterCleanLoss', 'filterDirtyLoss', 'endBasis', 'elevationMode', 'slopePct', 'marks', 'system', 'family', 'minSize', 'shape', 'roundingMode', 'cap14', 'regSet', 'regulatorPosition', 'regulatorModel', 'regFlowMin', 'regFlowMax', 'pipeH', 'clearance',
     'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked,
       allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
-      views: selectedViews, results: selectedResults, sumAreaOptOut };
+      views: selectedViews, results: selectedResults, sumAreaOptOut, filterLossOptOut,
+      filterLossEnabled: filterLossOn() };
     FIELD_IDS.forEach(id => {
       if (!$(id)) return;
       const el = $(id);
@@ -3375,8 +3585,9 @@ if (typeof document !== 'undefined') {
     if (Array.isArray(st.views) && st.views.length)
       selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
     if (typeof st.sumAreaOptOut === 'boolean') sumAreaOptOut = st.sumAreaOptOut;
+    if (typeof st.filterLossOptOut === 'boolean') filterLossOptOut = st.filterLossOptOut;
     if (Array.isArray(st.results))
-      selectedResults = st.tech ? st.results : withDefaultResults(st.results, sumAreaOptOut);
+      selectedResults = st.tech ? st.results : withDefaultResults(st.results, sumAreaOptOut, filterLossOptOut);
     if (st.tech) { technicianMode = true; selectedViews = ['install']; }
     if (Array.isArray(st.savedDesigns) && st.savedDesigns.length && !st.tech) {
       const merged = mergeSavedDesigns(savedDesigns, st.savedDesigns, { preserveExisting: true });
@@ -3402,6 +3613,9 @@ if (typeof document !== 'undefined') {
       if (st[id] == null && $(id)) $(id).value = ''; /* حالة أقدم: فقد الخرطوم غير محسوب */ });
     ['maxTowerSpeed','soilInfiltration','wettedDiameter'].forEach(id => {
       if (st[id] == null && $(id)) $(id).value = ''; /* حالة أقدم: السرعة/الشدة غير مفحوصة */ });
+    ['filterCleanLoss','filterDirtyLoss'].forEach(id => {
+      if (st[id] == null && $(id)) $(id).value = ''; /* حالة أقدم: سيناريو المرشح مغلق وفارغ */ });
+    if ($('filterLossEnabled')) $('filterLossEnabled').checked = !!st.filterLossEnabled;
     if (st.elevationMode == null && $('elevationMode')) $('elevationMode').value = 'flat';
     if (st.slopePct == null && $('slopePct')) $('slopePct').value = '';
     if (st.regulatorPosition == null && $('regulatorPosition'))
@@ -3469,7 +3683,7 @@ if (typeof document !== 'undefined') {
     Object.entries(errors).forEach(([id, msg]) => {
       if (errorsVisibleFor(id)) visible[id] = msg;
     });
-    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK', 'baseP', 'endP', 'slopePct', 'minSize', 'shape', 'regSet',
+    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK', 'baseP', 'endP', 'filterCleanLoss', 'filterDirtyLoss', 'slopePct', 'minSize', 'shape', 'regSet',
       'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter',
       'sectorAngle', 'pcAngle', 'marks', 'spans'];
     spanBoxes.forEach((b, i) => {
@@ -3562,6 +3776,9 @@ if (typeof document !== 'undefined') {
     EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول الجهاز وطرفه والتصرف الكلي المقصود قبل الاعتماد',
     FIRST_OUTLET_DEVIATION_HIGH: 'مراجعة سد أول موضع/المواضع الأولى أو خفض أصغر مقاس بداية إن وُجد مقاس منشور أصغر أو تغيير العائلة، لأن أصغر مقاس متاح يسلّم أكثر من مطلوب أول مخرج شغال',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
+    FILTER_LOSS_FOULING: 'قياس فقد المرشح نظيفًا ومتسخًا عند التصرف نفسه وضغط أول الخط أثناء التشغيل، وحد صيانة موديل المرشح من وثيقته',
+    FILTER_LOSS_NO_EFFECT: 'قياس فقد المرشح نظيفًا ومتسخًا عند التصرف نفسه',
+    FILTER_LOSS_TOO_HIGH: 'قياس فقد المرشح وضغط المصدر قبل المرشح وضغط أول الخط أثناء التشغيل',
     FAMILY_SPACING_UNCHECKED: 'وثيقة العائلة لحد التباعد وقياس التباعد الفعلي وارتفاع الفوهة عن المحصول',
     FAMILY_SPACING: 'وثيقة المصنّع لحد تباعد العائلة وقياس التباعد الفعلي',
     COUNT_OVER_14: 'مراجعة توزيع المقاسات على بحور الجهاز الفعلية',
@@ -3614,8 +3831,10 @@ if (typeof document !== 'undefined') {
     box.querySelectorAll('[data-result-box]').forEach(cb => cb.addEventListener('change', () => {
       selectedResults = [...box.querySelectorAll('[data-result-box]:checked')].map(x => x.dataset.resultBox);
       sumAreaOptOut = !selectedResults.includes('sumArea');
+      filterLossOptOut = !selectedResults.includes('sumFilterLoss');
       try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults));
-        localStorage.setItem('sayl-sheet-sum-area-optout-v1', sumAreaOptOut ? '1' : '0'); } catch (e) {}
+        localStorage.setItem('sayl-sheet-sum-area-optout-v1', sumAreaOptOut ? '1' : '0');
+        localStorage.setItem('sayl-sheet-filter-loss-optout-v1', filterLossOptOut ? '1' : '0'); } catch (e) {}
       saveState(); applyViews();
     }));
     box.querySelectorAll('[data-view-box]').forEach(cb => cb.addEventListener('change', () => {
@@ -3638,6 +3857,74 @@ if (typeof document !== 'undefined') {
       line.hidden = true; renderViewBoxes();
     });
     line.append(span, btn);
+  }
+
+  /* بطاقة سيناريو فقد المرشح: مستقلة قابلة للاختيار، تظهر عند التفعيل
+     فقط، وكل الضغوط بقيمها الفعلية psi وbar لا بالنسب وحدها. */
+  function filterLossCardHTML(r, press, flow) {
+    const fl = r && r.filterLoss;
+    if (!fl) return '';
+    const both = psi => f2(psi) + ' psi (' + f2(psi * PSI_TO_BAR) + ' bar)';
+    if (fl.unavailable) return '<section class="card filter-loss-card" data-result="sumFilterLoss">' +
+      '<h3>سيناريو فقد المرشح المتسخ</h3><p class="note">غير قابل للحل بهذه القيم: ' +
+      'الفقد المتسخ يستهلك ضغط المصدر المستنتج كله تقريبًا، فلا أرقام سيناريو وخط الأساس كما هو.</p></section>';
+    let marginHTML = '';
+    if (fl.regulatorPosition === 'span') {
+      marginHTML = '<div class="tablewrap"><table><thead><tr><th>البحر</th>' +
+        '<th>الهامش قبل psi</th><th>الهامش بعد psi</th><th>الحالة</th>' +
+        '<th>مخارج شغالة</th></tr></thead><tbody>' +
+        fl.marginUnits.map(u => '<tr><td>بحر ' + u.span + '</td><td>' +
+          f2(u.marginBeforePsi) + '</td><td>' + f2(u.marginAfterPsi) +
+          '</td><td>' + (u.starving ? 'جائع' : 'سليم') + '</td><td>' +
+          u.liveCount + '</td></tr>').join('') + '</tbody></table></div>';
+    } else if (fl.regulatorPosition === 'outlet') {
+      const bySpan = {};
+      fl.marginUnits.forEach(u => {
+        if (!bySpan[u.span]) bySpan[u.span] = [];
+        bySpan[u.span].push(u);
+      });
+      marginHTML = '<div class="tablewrap"><table><thead><tr><th>البحر</th>' +
+        '<th>أصغر هامش قبل psi</th><th>أصغر هامش بعد psi</th>' +
+        '<th>مخارج جائعة</th></tr></thead><tbody>' +
+        Object.entries(bySpan).map(([span, us]) => '<tr><td>بحر ' + span +
+          '</td><td>' + f2(Math.min(...us.map(u => u.marginBeforePsi))) +
+          '</td><td>' + f2(Math.min(...us.map(u => u.marginAfterPsi))) +
+          '</td><td>' + us.filter(u => u.starving).length + '</td></tr>').join('') +
+        '</tbody></table></div>' +
+        (fl.starving && fl.starving.units.length
+          ? '<details><summary>المخارج الجائعة (' + fl.starving.units.length +
+            ')</summary><div class="tablewrap"><table><thead><tr><th>المخرج</th>' +
+            '<th>البحر</th><th>البعد م</th><th>الهامش قبل psi</th>' +
+            '<th>الهامش بعد psi</th></tr></thead><tbody>' +
+            fl.starving.units.map(u => '<tr><td>' + u.outlet + '</td><td>' +
+              u.span + '</td><td>' + f2(u.distanceM) + '</td><td>' +
+              f2(u.marginBeforePsi) + '</td><td>' + f2(u.marginAfterPsi) +
+              '</td></tr>').join('') + '</tbody></table></div></details>' : '');
+    }
+    return '<section class="card filter-loss-card" data-result="sumFilterLoss">' +
+      '<h3>سيناريو فقد المرشح المتسخ — لا أساس تصميم</h3>' +
+      '<p class="note">فقد نظيف ' + both(fl.cleanPsi) + ' ومتسخ ' +
+      both(fl.dirtyPsi) + ' عند تصرف خط الأساس ' + flow(fl.baselineFlowGpm) +
+      ' (' + f2(fl.baselineFlowGpm, 1) + ' GPM)، أي ΔL=' + both(fl.deltaPsi) +
+      ' = ' + f2(fl.deltaPctOfRefNozzle, 1) +
+      '% من ضغط فوهة آخر مخرج شغال المرجعي ' + both(fl.refNozzlePsi) +
+      ' (مخرج ' + fl.refOutlet + ').</p>' +
+      '<p class="note">الفقد المتسخ الفعلي عند التصرف المحلول ' +
+      both(fl.actualDirtyLossPsi) + '، وإزاحة ضغط أول الخط الفعلية ' +
+      both(fl.actualLineShiftPsi) + ' (من ' + both(fl.lineBeforePsi) +
+      ' إلى ' + both(fl.lineAfterPsi) + ')، لا ΔL نفسها.</p>' +
+      '<p class="note">آخر مخرج شغال (مخرج ' + fl.refOutlet +
+      '): ضغط أنبوب فعلي من ' + both(fl.lastPipeBeforePsi) + ' إلى ' +
+      both(fl.lastPipeAfterPsi) + '، وضغط فوهة فعلي من ' +
+      both(fl.lastNozzleBeforePsi) + ' إلى ' + both(fl.lastNozzleAfterPsi) +
+      (fl.regulatorPosition === 'none'
+        ? '، وتصرف آخر فوهة ' + f2(fl.lastFlowPct, 1) + '% من خط أساسها' : '') +
+      '.</p>' + marginHTML +
+      '<p class="note"><b>' + esc(fl.summaryLine) + '</b></p>' +
+      '<p class="note">تصرف الماكينة الكلي من ' + flow(fl.baselineFlowGpm) +
+      ' إلى ' + flow(fl.scenarioFlowGpm) + ' (' + f2(fl.scenarioFlowPct, 1) +
+      '% من خط الأساس). افتراض: ضغط المصدر قبل المرشح ثابت، والمرشح ' +
+      'مقاومة تربيعية، والسيناريو لا يغيّر المقاسات.</p></section>';
   }
   function basisLineText(input, r) {
     const f = r && r.family;
@@ -3666,6 +3953,9 @@ if (typeof document !== 'undefined') {
         ? 'فقد محسوب قطر داخلي ' + r.dropHose.idMm + ' مم وطول ' + r.dropHose.lengthM +
           ' م وC=' + r.dropHose.C + ' وK=' + r.dropHose.fittingK
         : 'فقد غير محسوب لفراغ قطر الخرطوم الداخلي') : '') +
+      (r ? ' — سيناريو فقد المرشح: ' + (r.filterLoss
+        ? 'مفعّل، مقاومة تربيعية متسقة بضغط مصدر ثابت وبلا تغيير مقاسات'
+        : 'مغلق') : '') +
       (r ? ' — المنظم: ' + (r.regulatorPosition === 'span' ? 'على مدخل كل بحر، تثبيت ضغط'
         : r.regulatorPosition === 'outlet' ? 'على كل مخرج' : 'بلا منظم') : '') +
       (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا وتشغيل مسدود طرف بحر غير مروية ومستبعدة من التوزيع والمساحة المروية' : '') +
@@ -3746,6 +4036,9 @@ if (typeof document !== 'undefined') {
       dropHoseC: $('dropHoseC') ? $('dropHoseC').value : '',
       dropFittingK: $('dropFittingK') ? $('dropFittingK').value : '',
       baseP: inputBasePsi(), endP: inputEndPsi(), endBasis: $('endBasis').value,
+      filterLossEnabled: filterLossOn(),
+      filterCleanLossPsi: inputFilterPsi('filterCleanLoss'),
+      filterDirtyLossPsi: inputFilterPsi('filterDirtyLoss'),
       minSize: $('minSize').value, shapePct: $('shape').value,
       cap14: $('cap14') ? $('cap14').value : '',
       regulatorSetPsi: inputRegPsi(),
@@ -3783,6 +4076,8 @@ if (typeof document !== 'undefined') {
       ['dropFittingK', 'معامل الفقد الموضعي K للوصلة/الرقبة', { min: 0, max: 50 }],
       ['baseP', 'الضغط عند أول الخط', { min: 0, exclusiveMin: true }],
       ['endP', 'ضغط النهاية', { required: !($('baseP') && $('baseP').value.trim() !== ''), min: 0, exclusiveMin: true }],
+      ['filterCleanLoss', 'فقد المرشح نظيفًا', { required: filterLossOn(), min: 0 }],
+      ['filterDirtyLoss', 'فقد المرشح متسخًا', { required: filterLossOn(), min: 0 }],
       ['minSize', 'أصغر مقاس بداية', { required: true, integer: true, min: 1 }],
       ['shape', 'نسبة تشكيل التوزيع', { required: true, integer: true, min: 0, max: 30 }],
       ['cap14', 'حد عدد القطع لكل مقاس', { integer: true, min: 1 }],
@@ -3809,6 +4104,9 @@ if (typeof document !== 'undefined') {
       else if (parsed.error && (opts.required || parsed.error !== 'empty')) errors[id] = parsed.message;
       else if (!['endP','baseP','dropHoseIdMm'].includes(id) || !/سالب|لا يكفي|منظم مدخل البحر|مطلوب لحساب فقده/.test(errors[id] || '')) delete errors[id];
     });
+    if (errors.filterCleanLossPsi && !errors.filterCleanLoss) errors.filterCleanLoss = errors.filterCleanLossPsi;
+    if (errors.filterDirtyLossPsi && !errors.filterDirtyLoss) errors.filterDirtyLoss = errors.filterDirtyLossPsi;
+    delete errors.filterCleanLossPsi; delete errors.filterDirtyLossPsi;
     if (errors.regulatorSetPsi && !errors.regSet) errors.regSet = errors.regulatorSetPsi;
     delete errors.regulatorSetPsi; delete errors.shapePct; delete errors.revHours100;
     delete errors.sectorAngleDeg; delete errors.pcAngleDeg;
@@ -3867,6 +4165,9 @@ if (typeof document !== 'undefined') {
         dropHoseC: $('dropHoseC') ? $('dropHoseC').value : '',
         dropFittingK: $('dropFittingK') ? $('dropFittingK').value : '',
         baseP: inputBasePsi(), endBasis: $('endBasis').value, endP: inputEndPsi(),
+        filterLossEnabled: filterLossOn(),
+        filterCleanLossPsi: inputFilterPsi('filterCleanLoss'),
+        filterDirtyLossPsi: inputFilterPsi('filterDirtyLoss'),
         systemId: sysSel.value, familyId: famSel.value, minSize: fieldValue('minSize'),
         shapePct: fieldValue('shape'), roundingMode: $('roundingMode') ? $('roundingMode').value : 'nearest',
         cap14: $('cap14') ? $('cap14').value : '',
@@ -3900,6 +4201,7 @@ if (typeof document !== 'undefined') {
         ' elevation=' + r.elevationMode +
         (r.elevationMode === 'slope' ? ':' + r.slopePct + '%' :
           r.elevationMode === 'profile' ? ':' + r.towerElevationsM.join('/') + 'm' : '') +
+        ' filterLoss=' + (r.filterLoss ? r.filterLoss.cleanPsi + '/' + r.filterLoss.dirtyPsi + 'psi' : 'off') +
         ' regulator=' + r.regulatorPosition +
         (r.regulatorSetPsi != null ? ':' + r.regulatorSetPsi + 'psi' : '');
       const f = r.family, ms = metricSummary(r), m = units === 'metric';
@@ -3925,6 +4227,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ شدة آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م' : 'غير مفحوصة بلا قطر ابتلال موثّق'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
         </div>
+        ${filterLossCardHTML(r, press, flow)}
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
         احتكاك تصميمي حتى آخر مخرج ${press(r.fric)}، ضغط فوهة آخر مخرج الفعلي بعد الدروب ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
         <p class="note">${m ? 'مرجع إمبراطوري منفصل: الضغط عند أول الخط ' + f2(ms.imperial.basePsi) + ' psi — أمامي ' +

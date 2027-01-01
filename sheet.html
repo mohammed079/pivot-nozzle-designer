@@ -103,6 +103,10 @@
         <option value="pipe" selected>أنبوب عند آخر مخرج</option>
         <option value="nozzle">فوهة آخر مخرج</option>
       </select><small>الأنبوب هو أساس شيتات التصميم المعتاد.</small></div>
+    <div class="field"><label class="check" for="filterLossEnabled"><input id="filterLossEnabled" type="checkbox"> سيناريو فقد المرشح المتسخ</label>
+      <small>مغلق افتراضيًا. أدخل فقد المرشح نظيفًا ومتسخًا عند تصرف خط الأساس نفسه لتفعيل السيناريو.</small></div>
+    <div class="field"><label for="filterCleanLoss" id="filterCleanLabel">فقد المرشح نظيفًا (بار)</label><input id="filterCleanLoss" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><small>عند تصرف خط الأساس الأمامي المسلَّم، بلا قيمة افتراضية.</small><p class="err" id="err-filterCleanLoss" hidden></p></div>
+    <div class="field"><label for="filterDirtyLoss" id="filterDirtyLabel">فقد المرشح متسخًا (بار)</label><input id="filterDirtyLoss" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><small>عند التصرف نفسه، ولا يقل عن النظيف.</small><p class="err" id="err-filterDirtyLoss" hidden></p></div>
   </div>
 
   <div class="grid">
@@ -372,7 +376,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20270101-first-outlet-v2"></script>
+<script src="app.js?v=20270101-filter-loss-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
