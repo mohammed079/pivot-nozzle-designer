@@ -2136,7 +2136,7 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
   for (const id of ['speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.includes('devices.js?v=20270101-shaqran-compose-v2') &&
+  assert.ok(html.includes('devices.js?v=20270101-devices-page-v1') &&
     !html.includes('id="speedDevices"'), 'أجهزة السرعة القديمة رحلت لملف الجهاز المشترك');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
   assert.ok(js.includes('localStorage.getItem(SPEED_DEVICES_KEY)') &&
@@ -2880,7 +2880,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v6'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v7'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3131,8 +3131,8 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     app = read('app.js'), css = read('styles.css');
   for (const h of [sheet, speed, help]) {
     const top = h.split('class="topnav"')[1].split('</nav>')[0];
-    assert.strictEqual((top.match(/<a href=/g) || []).length, 4, 'القائمة 3 أدوات + مساعدة');
-    for (const q of ['sheet.html', 'speed.html', 'area.html', 'help.html'])
+    assert.strictEqual((top.match(/<a href=/g) || []).length, 5, 'القائمة 3 أدوات + أجهزتي + مساعدة');
+    for (const q of ['sheet.html', 'speed.html', 'area.html', 'devices.html', 'help.html'])
       assert.ok(top.includes('href="' + q + '"'), 'القائمة فيها ' + q);
   }
   for (const q of ['guide.html', 'families.html', 'assumptions.html', 'about.html'])
@@ -3141,7 +3141,7 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     sheet.includes('id="savedDesignsPanel" hidden') &&
     sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
     'تصاميم الفواني تحت المزيد لا قبل الإدخال');
-  assert.ok(speed.includes('devices.js?v=20270101-shaqran-compose-v2') &&
+  assert.ok(speed.includes('devices.js?v=20270101-devices-page-v1') &&
     !speed.includes('id="speedDevices"'), 'السرعة تقرأ ملف الجهاز المشترك لا حفظًا منفصلًا');
   const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
     .map(x => sheet.indexOf(x));
@@ -3362,7 +3362,7 @@ t('ملف جهاز مشترك: حقائق فقط وترحيل بلا فقد ول
   assert.ok(!('planted' in areaProfile), 'مزروعة موسمية بره الملف');
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   for (const f of ['sheet.html','speed.html','area.html'])
-    assert.ok(read(f).includes('devices.js?v=20270101-shaqran-compose-v2'), f + ' ملف مشترك');
+    assert.ok(read(f).includes('devices.js?v=20270101-devices-page-v1'), f + ' ملف مشترك');
   assert.ok(read('devices.js').includes('أجهزتي') &&
     read('devices.js').includes('ملف الجهاز — إدخال وتعديل في مكان واحد') &&
     read('devices.js').includes('حدّث ملف الجهاز من الأداة') &&
@@ -3641,7 +3641,66 @@ t('شقران حي: deviceId يركب حقائق السجل مع إعدادات 
     'تحميل التصميم يركب الجهاز متزامنًا لا بحدث فقط');
   assert.ok(devices.includes('id="saylDeviceApply"') &&
     devices.includes('skipApply'), 'تطبيق صريح لنفس الجهاز وبلا إعادة مسح');
-  assert.ok(sheet.includes('devices.js?v=20270101-shaqran-compose-v2') &&
+  assert.ok(sheet.includes('devices.js?v=20270101-devices-page-v1') &&
     sheet.includes('app.js?v=20270101-shaqran-compose-v2') &&
-    sw.includes("sayl-pwa-v6"), 'نسخ كاش جديدة تتجاوز app.js القديم');
+    sw.includes("sayl-pwa-v7"), 'نسخ كاش جديدة تتجاوز app.js القديم');
+});
+
+t('صفحة أجهزتي المستقلة: كروت ومحرر نفس الملف بلا أدوات حساب', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const page = read('devices.html');
+  assert.ok(page.includes('<title>سَيل — أجهزتي</title>') &&
+    page.includes('<h1>أجهزتي</h1>') &&
+    page.includes('ملف الجهاز تحفظه هنا مرة واحدة، والفواني والسرعة والمساحة بيقروا منه نفس الحقائق؛ الحفظ بيضيف أو يعدّل الجهاز المفتوح بس، ومفيش جهاز بيتشال غير بطلبك.'));
+  assert.ok(page.includes('id="deviceList"') && page.includes('مفيش أجهزة محفوظة لسه') &&
+    page.includes('مستخدم في الأدوات دلوقتي') && page.includes('افتح للتعديل') &&
+    page.includes('استخدمه في الأدوات') && page.includes('>احذف</button>'));
+  for (const label of ['عدد البحور', 'إجمالي الطول (م)', 'المخارج',
+      'المساحة المحسوبة (فدان)', 'القطر الداخلي (مم)', 'تصرف البير (م³/ساعة)', 'آخر تعديل'])
+    assert.ok(page.includes(label), 'كارت الجهاز فيه ' + label);
+  for (const id of ['saylDevName','saylDevSpans','saylDevPipeId','saylDevPipeC',
+      'saylDevLineP','saylDevFlow','saylDevRevPct','saylDevRevHours','saylDevFamily',
+      'saylFamilyList','saylDevNominalArea','saylDevDrop','saylDevRidge',
+      'saylDevRegModel','saylDevRegSet','saylDevRegMin','saylDevRegMax'])
+    assert.ok(page.includes('id="' + id + '"'), 'محرر أجهزتي فيه ' + id);
+  assert.ok(page.indexOf('id="saylDevSpans"') < page.indexOf('id="devicePageComputedArea"') &&
+    page.includes('محسوبة من الأطوال') && page.includes('الاسمية منفصلة'),
+    'مساحة محسوبة من الأطوال تحت البحور والاسمية منفصلة');
+  assert.ok(page.includes('devices.js?v=20270101-devices-page-v1') &&
+    page.includes('families.js?v=20270101-devices-page-v1') &&
+    page.includes('<script src="pwa.js"></script>'));
+  for (const forbidden of ['id="inputsPanel"', 'id="speedCalc"', 'id="areaCalc"',
+      'app.js', 'speed.js', 'area.js'])
+    assert.ok(!page.includes(forbidden), 'صفحة أجهزتي بلا ' + forbidden);
+  assert.ok(page.includes('SaylDevices.sanitizeDeviceProfile') &&
+    page.includes('SaylDevices.parseDeviceSpansText') &&
+    page.includes('SaylDevices.deviceSpansText') &&
+    page.includes('SaylDevices.select(') &&
+    page.includes('افتحه للتعديل من الكارت') &&
+    page.includes('buildFullExport') && page.includes('mergeFullImport'),
+    'حفظ واختيار وتصدير/استيراد بنفس دوال ملف الجهاز');
+  assert.ok(!page.includes('registry.selectedId = profile.id'),
+    'حفظ صفحة أجهزتي لا يغير الجهاز المستخدم');
+  const pages = ['index.html','sheet.html','speed.html','area.html','devices.html',
+    'help.html','guide.html','assumptions.html','families.html','report.html','about.html'];
+  for (const f of pages) {
+    const h = read(f);
+    assert.strictEqual((h.match(/href="devices\.html"/g) || []).length, 2,
+      f + ' رابط أجهزتي في topnav وbottomnav');
+    assert.ok(h.indexOf('href="devices.html"') < h.indexOf('href="help.html"'),
+      f + ' أجهزتي قبل مساعدة');
+  }
+  assert.strictEqual((page.match(/href="devices\.html" aria-current="page">أجهزتي/g) || []).length, 2,
+    'أجهزتي صفحة حالية في التنقلين');
+  const devices = read('devices.js'), sw = read('sw.js'), css = read('styles.css');
+  assert.ok(devices.includes('parseDeviceSpansText, deviceSpansText'),
+    'devices.js يصدّر دالتي نص البحور للصفحة');
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v7'") && sw.includes("'./devices.html'"),
+    'SW v7 وفيه devices.html');
+  assert.ok(css.includes('.devices-list{') && css.includes('.device-card.is-selected{') &&
+    css.includes('border-bottom:1px dotted var(--line)'), 'تنسيق كروت أجهزتي');
+  const r = design(base);
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9 &&
+    Math.abs(r.avgFull - 13.7066666667) < 1e-9,
+    'صفحة أجهزتي لا تحرك أي رقم فواني');
 });
