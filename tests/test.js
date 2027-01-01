@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*mobile-input-error/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*mobile-structure/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -701,12 +701,15 @@ t('عزل رقمي LTR: الإشارة لا تنفصل عن الرقم', () => {
   assert.ok(/td,\.card b,\.counts\{unicode-bidi:isolate\}/.test(css));
   assert.ok(/input\[data-number\]\{direction:ltr/.test(css));
 });
-t('ترتيب الطباعة: ملخص ثم هيدروليكا ثم شيت والافتراضات آخرًا', () => {
+t('ترتيب الطباعة: تحذيرات وفواني بحر وشراء وتركيب وتفاصيل والافتراضات آخرًا', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   const order = sel => { const m = css.match(new RegExp(sel.replace(/[.#]/g, '\\$&') + '\\{order:(\\d+)\\}')); return m && +m[1]; };
+  assert.ok(order('.calc-gate') < order('.span-nozzles-panel'), 'تحذيرات قبل فواني كل بحر');
+  assert.ok(order('.span-nozzles-panel') < order('.materials-panel'), 'فواني كل بحر قبل الشراء');
+  assert.ok(order('.materials-panel') < order('.sheetwrap'), 'شراء قبل تركيب');
+  assert.ok(order('.sheetwrap') < order('#summary'), 'تركيب قبل التفاصيل الفنية');
   assert.ok(order('#summary') < order('.hydraulics'), 'ملخص قبل هيدروليكا');
-  assert.ok(order('.hydraulics') < order('.sheetwrap'), 'هيدروليكا قبل شيت');
   assert.ok(order('.sheetwrap') < order('.assumptions'), 'افتراضات بعد الشيت');
   assert.strictEqual(order('.assumptions'), 99, 'افتراضات آخرًا');
   for (const cls of ['profile-panel', 'hydraulics', 'timing-panel', 'materials-panel'])
@@ -798,7 +801,7 @@ t('مربعات بحور ومدخلات ووحدات وحفظ ورابط في ا
   assert.ok(html.indexOf('id="summary"') < html.indexOf('profile-panel'), 'ملخص قبل البروفايل');
   assert.ok(/<span class="step">1<\/span>/.test(html) && !/<span class="step">[٠١٢٣٤]<\/span>/.test(html),
     'شارات خطوات بأرقام إنجليزية');
-  assert.ok(html.includes('class="hero-line"') && html.includes('عن الأداة'), 'هيرو سطر وعن الأداة مطوية');
+  assert.ok(html.includes('class="hero-line"') && html.includes('href="help.html">مساعدة</a>'), 'هيرو سطر ومساعدة في القائمة');
   assert.ok(css.includes('max-width:72ch') && css.includes('columns:2'), 'افتراضات 72 حرفًا وعمودان');
   assert.ok(html.includes('assump-simple'), 'جملة افتراضات مبسطة أولى');
   assert.ok(/\.cards\{display:grid;grid-template-columns:repeat\(3,1fr\)/.test(css), 'بطاقات 3×2');
@@ -909,18 +912,20 @@ t('عيب Instinct: وصفة سدادات الموقع بفواصل يعاد ت�
 
 t('هوية سَيل: سبع صفحات ومسطرة بحور وختم تحذير واقتراح رياح غير تلقائي', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const pages = ['sheet.html', 'speed.html', 'guide.html', 'assumptions.html', 'families.html', 'report.html', 'about.html'];
+  const pages = ['sheet.html', 'speed.html', 'area.html', 'help.html', 'guide.html', 'assumptions.html', 'families.html', 'report.html', 'about.html'];
   for (const p of pages) {
     const h = read(p);
     assert.ok(h.includes('سَيل') && h.includes('من المركز للطرف، مية محسوبة'), p + ' باسم سَيل وشعاره');
     assert.ok(h.includes('logo.svg') && h.includes('Alexandria') && h.includes('IBM+Plex+Sans+Arabic'), p + ' شعار وخطوط');
-    for (const q of pages.filter(x => x !== 'report.html')) assert.ok(h.includes('href="' + q + '"'), p + ' يصل ' + q);
+    for (const q of ['sheet.html', 'speed.html', 'area.html', 'help.html'])
+      assert.ok(h.includes('href="' + q + '"'), p + ' قائمته فيها ' + q);
     assert.ok(!h.includes('href="report.html"'), p + ' بلا رابط تقرير: مسار واحد من طباعة');
-    assert.ok(h.includes('href="index.html"'), p + ' يصل الرئيسية');
     assert.ok(h.includes('class="bottomnav"'), p + ' تنقل موبايل سفلي');
     assert.ok(!h.includes('مصمم فواني السنتر بيفوت —'), p + ' بلا اسم قديم في الواجهة');
   }
-  const css = read('styles.css'), app = read('app.js'), idx = read('sheet.html'), rep = read('report.html');
+  const css = read('styles.css'), app = read('app.js'), idx = read('sheet.html'), rep = read('report.html'), help = read('help.html');
+  for (const q of ['guide.html', 'families.html', 'assumptions.html', 'about.html'])
+    assert.ok(help.includes('href="' + q + '"'), 'مساعدة تصل ' + q);
   for (const c of ['#F6F1E7', '#17211D', '#146C7E', '#B45A28', '#E4D9BE', '#9A2A12'])
     assert.ok(css.includes(c), 'لون هوية ' + c);
   assert.ok(!css.includes('linear-gradient'), 'لا تدرجات في الهوية');
@@ -1459,13 +1464,13 @@ t('سرعة أعمدة ثابتة ومفتاح جدول كامل، ومساحة 
     spd.indexOf('id="speedDetails"') < spd.indexOf('data-copy-results') &&
     spd.indexOf('data-copy-results') < spd.indexOf('id="speedTable"'),
     'الفتح الافتراضي مدخلات وكارت، وزر المزيد قبل تفاصيل المشاركة والجدول');
-  assert.ok(spd.includes('id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">إظهار المزيد</button>') &&
+  assert.ok(spd.includes('id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">المزيد: أجهزة محفوظة وجدول السرعات</button>') &&
     spd.includes('<div id="speedDetails" class="speed-details" hidden>'),
     'تفاصيل السرعة مخفية افتراضيًا وزرها موسوم لحالة الإظهار');
   assert.ok(sjs.includes('function setSpeedDetailsOpen(open)') &&
     sjs.includes("details.hidden = !open") &&
     sjs.includes("toggle.setAttribute('aria-expanded', String(open))") &&
-    sjs.includes("open ? 'إخفاء التفاصيل' : 'إظهار المزيد'") &&
+    sjs.includes("open ? 'إخفاء المزيد' : 'المزيد: أجهزة محفوظة وجدول السرعات'") &&
     sjs.includes("$('speedMoreToggle').addEventListener('click'"),
     'زر إظهار المزيد يكشف ويخفي تفاصيل السرعة');
   assert.ok(css.includes('.speed-details[hidden]{display:none!important}') &&
@@ -1639,11 +1644,11 @@ t('عيوب طباعة Instinct: تعريف وحدات واحد وتسميات �
 t('إعادة تنظيم الشيت: اختيارات وبريسيت وموانع وروابط وسجل وطباعة', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const html = read('sheet.html'), app = read('app.js'), css = read('styles.css');
-  assert.deepStrictEqual(DEFAULT_VIEWS, ['summary', 'install']);
-  assert.deepStrictEqual(VIEW_PRESETS.engineer, ['summary', 'hydraulics', 'timing', 'materials']);
-  assert.deepStrictEqual(VIEW_PRESETS.installer, ['install', 'materials']);
+  assert.deepStrictEqual(DEFAULT_VIEWS, ['spanNozzles', 'materials', 'install', 'summary']);
+  assert.deepStrictEqual(VIEW_PRESETS.engineer, ['spanNozzles', 'materials', 'install', 'summary', 'hydraulics', 'timing']);
+  assert.deepStrictEqual(VIEW_PRESETS.installer, ['spanNozzles', 'materials', 'install']);
   assert.deepStrictEqual(VIEW_PRESETS.farmer, ['summary', 'timing']);
-  for (const x of ['ملخص القرار', 'شيت التركيب', 'قائمة المواد', 'الهيدروليكا والتوزيع', 'الماء والتوقيت'])
+  for (const x of ['فواني كل بحر', 'قائمة الشراء', 'شيت التركيب', 'التفاصيل الفنية — ملخص القرار', 'الهيدروليكا والتوزيع', 'الماء والتوقيت'])
     assert.ok(app.includes(x), 'مربع اختيار: ' + x);
   for (const id of ['calcGate', 'basisLine', 'mandatoryWarnings', 'viewPanel', 'viewBoxes',
       'applyViews', 'viewLine', 'inputsLine', 'printChoice', 'printShown', 'printFull',
@@ -1768,8 +1773,8 @@ t('ملاحظات استخدام: مثال جاهز وبوابة أخطاء وت
     'زر احسب يفتح بوابة الأخطاء');
   /* ترقيم متسلسل 3 رشاش / 4 رياح / 5 توقيت بلا تكرار */
   const steps = [...html.matchAll(/<span class="step">(\d+)<\/span>/g)].map(m => m[1]);
-  assert.deepStrictEqual(steps, ['0', '1', '2', '3', '4', '5'], 'خطوات متسلسلة بلا تكرار');
-  assert.ok(html.includes('افتراضات الخطوة 5') && read('report.html').includes('افتراضات الخطوة 5'));
+  assert.deepStrictEqual(steps, ['1', '2', '3'], 'ثلاث مراحل: ماكينة ثم مية وضغط ثم رشاش');
+  assert.ok(html.includes('افتراضات التوقيت') && read('report.html').includes('افتراضات التوقيت'));
   /* الرياح مطوية افتراضيًا بعنوانها، والخريطة داخل الطية */
   assert.ok(html.includes('<details class="wind-fold" id="windFold">') &&
     !html.includes('wind-fold" id="windFold" open'), 'طية رياح مقفولة افتراضيًا');
@@ -1962,9 +1967,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-mobile-input-error-v1') &&
-    report.includes('app.js?v=20270101-elevation-rotating-v1') &&
-    sheet.includes('styles.css?v=20270101-mobile-input-error-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-mobile-structure-v1') &&
+    report.includes('app.js?v=20270101-mobile-structure-v1') &&
+    sheet.includes('styles.css?v=20270101-mobile-structure-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -2129,8 +2134,9 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
   for (const id of ['speedDevices','speedDeviceList','speedDeviceName','speedDeviceSave','speedDeviceStatus','speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.indexOf('id="speedDevices"') < html.indexOf('id="speedKnownPct"'),
-    'قائمة الأجهزة قبل الخانات فتظهر عند الفتح');
+  assert.ok(html.indexOf('id="speedKnownPct"') < html.indexOf('id="speedDevices"') &&
+    html.indexOf('id="speedDetails"') < html.indexOf('id="speedDevices"'),
+    'الإدخال أولًا والأجهزة المحفوظة تحت المزيد');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
   assert.ok(js.includes('localStorage.getItem(SPEED_DEVICES_KEY)') &&
     js.includes('localStorage.setItem(SPEED_DEVICES_KEY') &&
@@ -2876,7 +2882,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v1'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v2'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3068,7 +3074,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*mobile-input-error/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*mobile-structure/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3118,4 +3124,40 @@ t('خطأ إدخال الموبايل: حالة واحدة جنب احسب وف�
     'حالة اختبار بلا تحذيرات قائمة: ' + calculatedOnly.warnings.map(w => w.code).join(','));
   assert.ok(!neoPrintHTML(calculatedOnly, {}).includes('لا تحذيرات خطر فعلي'),
     'الطباعة لا تنفي التحذير مع تحذير الضغط المحسوب وحده');
+});
+
+t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوات ومساعدة ونتائج مرتبة', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sheet = read('sheet.html'), speed = read('speed.html'), help = read('help.html'),
+    app = read('app.js'), css = read('styles.css');
+  for (const h of [sheet, speed, help]) {
+    const top = h.split('class="topnav"')[1].split('</nav>')[0];
+    assert.strictEqual((top.match(/<a href=/g) || []).length, 4, 'القائمة 3 أدوات + مساعدة');
+    for (const q of ['sheet.html', 'speed.html', 'area.html', 'help.html'])
+      assert.ok(top.includes('href="' + q + '"'), 'القائمة فيها ' + q);
+  }
+  for (const q of ['guide.html', 'families.html', 'assumptions.html', 'about.html'])
+    assert.ok(help.includes('href="' + q + '"'), 'مساعدة داخلها ' + q);
+  assert.ok(sheet.indexOf('id="inputsPanel"') < sheet.indexOf('id="savedDesignsPanel"') &&
+    sheet.includes('id="savedDesignsPanel" hidden') &&
+    sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
+    'تصاميم الفواني تحت المزيد لا قبل الإدخال');
+  assert.ok(speed.indexOf('id="speedKnownPct"') < speed.indexOf('id="speedDevices"') &&
+    speed.indexOf('id="speedDetails"') < speed.indexOf('id="speedDevices"'),
+    'أجهزة السرعة تحت المزيد لا قبل الإدخال');
+  const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
+    .map(x => sheet.indexOf(x));
+  assert.ok(stages.every((x, i) => x >= 0 && (!i || stages[i - 1] < x)),
+    'تدفق ماكينة ثم مية وضغط ثم رشاش ثم احسب واحد في التدفق');
+  const results = ['id="calcGate"', 'id="spanNozzlesSection"', 'id="materialsSection"',
+    'id="installSection"', 'class="technical-head"', 'id="summary"']
+    .map(x => sheet.indexOf(x));
+  assert.ok(results.every((x, i) => x >= 0 && (!i || results[i - 1] < x)),
+    'نتائج تحذيرات ثم فواني بحر ثم شراء ثم تركيب ثم تفاصيل');
+  assert.ok(app.includes("id: 'spanNozzlesList'") && app.includes('فواني كل بحر محجوبة بمانع') &&
+    app.includes('r.rows.filter(x => x.span === meta.span)'),
+    'فواني كل بحر عرض من صفوف التركيب وتمنع مع المانع');
+  assert.ok(app.includes("const landing = technicianMode ? $('installSection') : $('summary')"),
+    'بعد احسب على الملخص');
+  assert.ok(css.includes('.span-nozzle-seq{') && css.includes('.help-links{'));
 });

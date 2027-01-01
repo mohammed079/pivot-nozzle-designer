@@ -176,8 +176,9 @@ details.assumptions summary h2{display:inline}
   table.span-table th:first-child,table.span-table td:first-child{position:static}
   .assumptions{break-inside:auto;font-size:10pt}
   main{display:flex;flex-direction:column}
-  .print-head{order:0}#summary{order:1}.profile-panel{order:2}.hydraulics{order:3}
-  .timing-panel{order:4}.sheetwrap{order:5}.materials-panel{order:6}.assumptions{order:99}
+  .print-head{order:0}.calc-gate{order:1}.span-nozzles-panel{order:2}.materials-panel{order:3}.sheetwrap{order:4}
+  .technical-head{order:5}#summary{order:6}.profile-panel{order:7}.hydraulics{order:8}
+  .timing-panel{order:9}.speed-panel{order:10}.assumptions{order:99}
   .print-head{display:block;font-weight:700;font-size:14pt;color:#17211D;border-bottom:3px solid #146C7E;padding-bottom:6px;margin-bottom:8mm}
   .print-meta{font-weight:600;font-size:11pt;color:#17211D;margin-top:4px}
   .print-meta:empty{display:none}
@@ -558,3 +559,35 @@ body.dark .area-detail-filter{background:#18211E;color:var(--ink)}
   #sheet td::before{flex:0 1 46%}
   #sheet td>:not(.chip){min-width:0;overflow-wrap:anywhere}
 }
+
+
+/* هيكل الموبايل والتدفق: 3 أدوات + مساعدة، إدخال أولًا، نتائج مرتبة */
+.help-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+.help-link{display:block;border:2px solid var(--ink);border-top:6px solid var(--water);background:#FFFDF6;color:var(--ink);padding:14px;text-decoration:none;min-height:88px}
+.help-link b{display:block;color:var(--water);font-size:19px}
+.help-link span{color:var(--muted)}
+.span-nozzle-row{border-bottom:1.5px solid var(--line);padding:10px 0}
+.span-nozzle-row h3{margin:0 0 8px}
+.span-nozzle-seq{display:flex;flex-wrap:wrap;gap:6px;direction:rtl}
+.span-nozzle{display:inline-flex;align-items:center;min-height:36px;padding:4px 9px;border:1.5px solid var(--water);background:#FFFDF6;color:var(--copper);font-weight:700;direction:ltr;unicode-bidi:isolate}
+.span-nozzle.plug{border-color:var(--copper);color:var(--muted);direction:rtl}
+.technical-head{margin:28px 0 0;color:var(--water)}
+.technical-head[hidden]{display:none!important}
+details.view-panel{margin-top:14px;border:1.5px solid var(--line);padding:12px;background:var(--straw)}
+details.view-panel summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;align-items:center}
+@media (max-width:640px){
+  .hero{padding:10px 14px}
+  .hero-inner{gap:10px;flex-wrap:nowrap}
+  .hero img.logo{width:40px;height:40px}
+  .wordmark{font-size:28px;padding-bottom:5px}
+  .hero-line{font-size:14px;line-height:1.35}
+  .credit{font-size:13px;line-height:1.35;text-align:end}
+  .topnav nav{padding:0}
+  .topnav a{flex:1 1 0;min-height:44px;padding:6px 2px;font-size:15px}
+  main{padding-top:0}
+  .panel{margin:10px 0}
+  .inputs .units-row,.inputs .example-row{gap:8px}
+  .inputs .example-row{margin-top:8px}
+  .inputs h2{margin-top:18px}
+}
+@media print{.span-nozzles-panel,.technical-head{display:block}}

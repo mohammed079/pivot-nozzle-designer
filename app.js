@@ -2567,18 +2567,19 @@ function coordsFromMapClick(fracX, fracY, centerLat, centerLon, spanLat, spanLon
 /* إعادة تنظيم العرض: أقسام قابلة للاختيار، تحذيرات مانعة، سجل جهاز، روابط بلا بيانات مشروع.
    الحسابات نفسها لا تُمس — هذا تنظيم عرض وربط فقط. */
 const VIEW_DEFS = [
-  { id: 'summary', label: 'ملخص القرار' },
+  { id: 'spanNozzles', label: 'فواني كل بحر' },
+  { id: 'materials', label: 'قائمة الشراء' },
   { id: 'install', label: 'شيت التركيب' },
-  { id: 'materials', label: 'قائمة المواد' },
+  { id: 'summary', label: 'التفاصيل الفنية — ملخص القرار' },
   { id: 'hydraulics', label: 'الهيدروليكا والتوزيع' },
   { id: 'timing', label: 'الماء والتوقيت' },
 ];
 const VIEW_PRESETS = {
-  engineer: ['summary', 'hydraulics', 'timing', 'materials'],
-  installer: ['install', 'materials'],
+  engineer: ['spanNozzles', 'materials', 'install', 'summary', 'hydraulics', 'timing'],
+  installer: ['spanNozzles', 'materials', 'install'],
   farmer: ['summary', 'timing'],
 };
-const DEFAULT_VIEWS = ['summary', 'install'];
+const DEFAULT_VIEWS = ['spanNozzles', 'materials', 'install', 'summary'];
 /* مبدأ ملزم: كل نتيجة على حدة بعلامة اختيار، ويعرض اختياراته فقط */
 const RESULT_DEFS = [
   { id: 'sumLength', view: 'summary', label: 'طول الجهاز' },
@@ -2599,18 +2600,20 @@ const RESULT_DEFS = [
   { id: 'spanTable', view: 'hydraulics', label: 'جدول هيدروليكا كل بحر' },
   { id: 'timingTable', view: 'timing', label: 'جدول الماء والتوقيت' },
   { id: 'speedSummary', view: 'timing', label: 'ملخص حاسبة السرعة' },
+  { id: 'spanNozzlesList', view: 'spanNozzles', label: 'فواني كل بحر' },
+  { id: 'materialsList', view: 'materials', label: 'قائمة الشراء' },
   { id: 'installSheet', view: 'install', label: 'شيت التركيب مخرجًا بمخرج' },
-  { id: 'materialsList', view: 'materials', label: 'قائمة المواد' },
 ];
 /* كارت المساحة المروية ظاهر افتراضيًا حتى لو جاءت الاختيارات من حفظ/رابط
    أقدم من وجوده؛ لا يختفي إلا بإلغاء صريح مسجل sumAreaOptOut. */
 const DEFAULT_RESULTS = RESULT_DEFS.map(r => r.id);
-function withDefaultResults(results, sumAreaOptOut, filterLossOptOut) {
+function withDefaultResults(results, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut) {
   const list = Array.isArray(results)
     ? [...new Set(results.filter(x => RESULT_DEFS.some(d => d.id === x)))]
     : [...DEFAULT_RESULTS];
   if (!sumAreaOptOut && !list.includes('sumArea')) list.push('sumArea');
   if (!filterLossOptOut && !list.includes('sumFilterLoss')) list.push('sumFilterLoss');
+  if (!spanNozzlesOptOut && !list.includes('spanNozzlesList')) list.push('spanNozzlesList');
   return list;
 }
 const BLOCKING_CODES = ['LEGACY_SPAN_REGULATOR_BLOCKED', 'ELEVATION_NO_REGULATOR_BLOCKED', 'FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
@@ -2673,7 +2676,7 @@ function warningTarget(w, result) {
     ? '#' + ({ install: 'installSection', materials: 'materialsSection' }[view])
     : outlet != null ? '#outlet-' + outlet
     : span != null ? '#span-' + span
-    : '#' + ({ summary: 'summary', install: 'installSection', materials: 'materialsSection',
+    : '#' + ({ summary: 'summary', spanNozzles: 'spanNozzlesSection', install: 'installSection', materials: 'materialsSection',
         hydraulics: 'hydraulicsSection', timing: 'timingSection' }[view]);
   return { view, outlet, span, href,
     label: outlet != null ? 'مخرج ' + outlet + (span ? ' (بحر ' + span + ')' : '')
@@ -3085,6 +3088,7 @@ function sanitizeState(st) {
     out.allowHalfSizes = false;
   if (typeof st.sumAreaOptOut === 'boolean') out.sumAreaOptOut = st.sumAreaOptOut;
   if (typeof st.filterLossOptOut === 'boolean') out.filterLossOptOut = st.filterLossOptOut;
+  if (typeof st.spanNozzlesOptOut === 'boolean') out.spanNozzlesOptOut = st.spanNozzlesOptOut;
   if (typeof st.filterLossEnabled === 'boolean') out.filterLossEnabled = st.filterLossEnabled;
   else if (st.filterLossEnabled === 1 || st.filterLossEnabled === '1' || st.filterLossEnabled === 'true')
     out.filterLossEnabled = true;
@@ -3484,12 +3488,13 @@ if (typeof document !== 'undefined') {
   let savedDesigns = [];
   try { savedDesigns = sanitizeSavedDesigns(JSON.parse(localStorage.getItem(DESIGNS_KEY) || '[]')); } catch (e) {}
   let selectedViews = [...DEFAULT_VIEWS];
-  let sumAreaOptOut = false, filterLossOptOut = false;
+  let sumAreaOptOut = false, filterLossOptOut = false, spanNozzlesOptOut = false;
   try { sumAreaOptOut = localStorage.getItem('sayl-sheet-sum-area-optout-v1') === '1';
-    filterLossOptOut = localStorage.getItem('sayl-sheet-filter-loss-optout-v1') === '1'; } catch (e) {}
-  let selectedResults = withDefaultResults(null, sumAreaOptOut, filterLossOptOut);
+    filterLossOptOut = localStorage.getItem('sayl-sheet-filter-loss-optout-v1') === '1';
+    spanNozzlesOptOut = localStorage.getItem('sayl-sheet-span-nozzles-optout-v1') === '1'; } catch (e) {}
+  let selectedResults = withDefaultResults(null, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut);
   try { const v = JSON.parse(localStorage.getItem('sayl-sheet-results-v1') || '{}');
-    if (Array.isArray(v)) selectedResults = withDefaultResults(v, sumAreaOptOut, filterLossOptOut); } catch (e) {}
+    if (Array.isArray(v)) selectedResults = withDefaultResults(v, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut); } catch (e) {}
   try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || '{}');
     if (Array.isArray(v) && v.length) selectedViews = v.filter(x => VIEW_DEFS.some(d => d.id === x)); } catch (e) {}
   if (!selectedViews.length) selectedViews = [...DEFAULT_VIEWS];
@@ -3593,7 +3598,7 @@ if (typeof document !== 'undefined') {
   function collectState() {
     const st = { units, spanBoxes, autosys: $('autosys').checked,
       allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
-      views: selectedViews, results: selectedResults, sumAreaOptOut, filterLossOptOut,
+      views: selectedViews, results: selectedResults, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut,
       filterLossEnabled: filterLossOn() };
     FIELD_IDS.forEach(id => {
       if (!$(id)) return;
@@ -3614,8 +3619,9 @@ if (typeof document !== 'undefined') {
       selectedViews = st.views.filter(x => VIEW_DEFS.some(d => d.id === x));
     if (typeof st.sumAreaOptOut === 'boolean') sumAreaOptOut = st.sumAreaOptOut;
     if (typeof st.filterLossOptOut === 'boolean') filterLossOptOut = st.filterLossOptOut;
+    if (typeof st.spanNozzlesOptOut === 'boolean') spanNozzlesOptOut = st.spanNozzlesOptOut;
     if (Array.isArray(st.results))
-      selectedResults = st.tech ? st.results : withDefaultResults(st.results, sumAreaOptOut, filterLossOptOut);
+      selectedResults = st.tech ? st.results : withDefaultResults(st.results, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut);
     if (st.tech) { technicianMode = true; selectedViews = ['install']; }
     if (Array.isArray(st.savedDesigns) && st.savedDesigns.length && !st.tech) {
       const merged = mergeSavedDesigns(savedDesigns, st.savedDesigns, { preserveExisting: true });
@@ -3902,7 +3908,7 @@ if (typeof document !== 'undefined') {
     document.body.classList.toggle('not-calculated', !hasCalculated);
     const show = forcedViews();
     const forcedResults = new Set(lastBlockers.map(w =>
-      ({ install: 'installSheet', materials: 'materialsList', hydraulics: 'spanTable' })
+      ({ install: 'installSheet', materials: 'materialsList', hydraulics: 'spanTable', spanNozzles: 'spanNozzlesList' })
         [warningTarget(w, last).view]).filter(Boolean));
     document.querySelectorAll('[data-result]').forEach(el => {
       el.hidden = !(selectedResults.includes(el.dataset.result) ||
@@ -3931,9 +3937,11 @@ if (typeof document !== 'undefined') {
       selectedResults = [...box.querySelectorAll('[data-result-box]:checked')].map(x => x.dataset.resultBox);
       sumAreaOptOut = !selectedResults.includes('sumArea');
       filterLossOptOut = !selectedResults.includes('sumFilterLoss');
+      spanNozzlesOptOut = !selectedResults.includes('spanNozzlesList');
       try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults));
         localStorage.setItem('sayl-sheet-sum-area-optout-v1', sumAreaOptOut ? '1' : '0');
-        localStorage.setItem('sayl-sheet-filter-loss-optout-v1', filterLossOptOut ? '1' : '0'); } catch (e) {}
+        localStorage.setItem('sayl-sheet-filter-loss-optout-v1', filterLossOptOut ? '1' : '0');
+        localStorage.setItem('sayl-sheet-span-nozzles-optout-v1', spanNozzlesOptOut ? '1' : '0'); } catch (e) {}
       saveState(); applyViews();
     }));
     box.querySelectorAll('[data-view-box]').forEach(cb => cb.addEventListener('change', () => {
@@ -3952,7 +3960,7 @@ if (typeof document !== 'undefined') {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'ghost'; btn.id = 'changeViews'; btn.textContent = 'تغيير';
     btn.addEventListener('click', () => {
-      if ($('viewPanel')) $('viewPanel').hidden = false;
+      if ($('viewPanel')) { $('viewPanel').hidden = false; $('viewPanel').open = true; }
       line.hidden = true; renderViewBoxes();
     });
     line.append(span, btn);
@@ -4441,6 +4449,20 @@ if (typeof document !== 'undefined') {
         '<table class="sheet-table"><thead><tr><th>مخرج جهاز</th><th>موضع داخل البحر</th><th>رشاش شغال</th><th>مسافة من المركز م</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>مقاس ولون توضيحي</th><th>قطر فتحة</th><th>علامة</th><th>منظم</th><th>ضغط أنبوب عند المخرج / ضغط رشاش ' + (m ? 'بار' : 'psi') + '</th><th>تصرف مطلوب/فعلي ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>انحراف عن المطلوب %</th></tr></thead><tbody>' +
         sheetRows + '</tbody></table>';
 
+      if ($('spanNozzles')) $('spanNozzles').innerHTML = outputBlocked.length
+        ? '<p class="warn" role="alert"><b>فواني كل بحر محجوبة بمانع</b> — لا مقاسات تركيب حتى يزول المانع: ' +
+          esc(outputBlocked.map(w => w.text).join('؛ ')) + '.</p>'
+        : r.spanMeta.map(meta => {
+            const rows = r.rows.filter(x => x.span === meta.span);
+            const seq = rows.length ? rows.map(x => x.mark === 'plug'
+              ? '<span class="span-nozzle plug" title="مخرج ' + x.i + '">سدادة</span>'
+              : '<span class="span-nozzle" title="مخرج ' + x.i + '">#' + x.nFull +
+                (x.mark === 'dual' ? ' مزدوج' : x.mark === 'pc' ? ' جزئي' : '') + '</span>').join('')
+              : '<span class="span-nozzle plug">بلا بخاخات</span>';
+            return '<div class="span-nozzle-row" id="span-nozzles-' + meta.span + '"><h3>بحر ' + meta.span +
+              ' (برج ' + meta.span + ')</h3><div class="span-nozzle-seq">' + seq + '</div></div>';
+          }).join('');
+
       const mat = materialsList(r, { systemId: input.systemId,
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
         clearanceM: $('clearance').value === '' ? null : fieldValue('clearance') });
@@ -4471,9 +4493,8 @@ if (typeof document !== 'undefined') {
       renderGate(input, r); applyViews();
       if (scrollToSummary) {
         collapseInputs(input, r);
-        const gate = $('calcGate');
-        if (gate && !technicianMode) { gate.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        else $('summary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const landing = technicianMode ? $('installSection') : $('summary');
+        if (landing) landing.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } else if (hasCalculated && !editingInputs && $('inputsPanel') && $('inputsPanel').hidden) {
         collapseInputs(input, r);
       }
@@ -4749,6 +4770,12 @@ if (typeof document !== 'undefined') {
       if ($('printChoice')) $('printChoice').hidden = true;
       window.print();
     }
+    on('savedDesignsBtn', 'click', () => {
+      const panel = $('savedDesignsPanel'); if (!panel) return;
+      panel.hidden = !panel.hidden;
+      $('savedDesignsBtn').setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     on('moreBtn', 'click', () => {
       const menu = $('actionMenu'); if (!menu) return;
       menu.hidden = !menu.hidden;
