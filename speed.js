@@ -304,7 +304,7 @@ if (typeof document !== 'undefined') {
     if (!details || !toggle) return;
     details.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'إخفاء المزيد' : 'المزيد: أجهزة محفوظة وجدول السرعات';
+    toggle.textContent = open ? 'إخفاء المزيد' : 'المزيد: جدول السرعات';
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
@@ -450,6 +450,32 @@ if (typeof document !== 'undefined') {
     printFolded.forEach(d => { d.open = false; });
     printFolded = [];
   });
+
+  window.SaylDeviceAdapters = window.SaylDeviceAdapters || {};
+  window.SaylDeviceAdapters.speed = {
+    collect() {
+      const rev = numericValue($('speedRevHours100').value);
+      const flow = flowOriginal ? flowToM3h(flowOriginal.value, flowOriginal.unit)
+        : $('speedFlow').value.trim() === '' ? null
+        : flowToM3h(numericValue($('speedFlow').value), flowUnit);
+      return { revH100: rev, wellFlowM3h: flow,
+        areaHa: numericValue($('speedAreaHa').value) };
+    },
+    apply(profile) {
+      $('speedRevHours100').value = profile.revH100 ?? '';
+      flowUnit = 'm3h';
+      flowOriginal = profile.wellFlowM3h == null ? null
+        : { value: profile.wellFlowM3h, unit: 'm3h', text: String(profile.wellFlowM3h) };
+      $('speedFlow').value = profile.wellFlowM3h ?? '';
+      const areaHa = window.SaylDevices ? window.SaylDevices.deviceAreaHa(profile) : null;
+      $('speedAreaHa').value = areaHa == null ? '' : String(Math.round(areaHa * 10000) / 10000);
+      if ($('speedFlowLabel')) $('speedFlowLabel').textContent = 'تصرف البير (م³/ساعة، اختياري)';
+      if ($('speedFlowUnitM3h')) { $('speedFlowUnitM3h').classList.add('on'); $('speedFlowUnitM3h').setAttribute('aria-pressed','true'); }
+      if ($('speedFlowUnitGpm')) { $('speedFlowUnitGpm').classList.remove('on'); $('speedFlowUnitGpm').setAttribute('aria-pressed','false'); }
+      cardFullFallback = $('speedCustomPct').value.trim() === '';
+      renderSpeed();
+    }
+  };
   document.addEventListener('DOMContentLoaded', () => {
     ['speedRevHours100', 'speedCustomPct', 'speedStart', 'speedAreaHa'].forEach(id => {
       const el = $(id); if (el) el.addEventListener('input', renderSpeed);

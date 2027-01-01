@@ -591,3 +591,15 @@ details.view-panel summary{cursor:pointer;font-weight:700;min-height:48px;displa
   .inputs h2{margin-top:18px}
 }
 @media print{.span-nozzles-panel,.technical-head{display:block}}
+
+.sayl-devices{border:2px solid var(--ink);border-top:8px solid var(--water);background:#FFFDF6;padding:14px;margin:14px 0}
+.sayl-devices-head{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.sayl-devices-head h2{margin:0;color:var(--water)}
+.sayl-devices-row{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:10px}
+.sayl-devices-row .field{flex:1 1 240px}
+.sayl-devices-row button{min-height:44px;padding:10px 14px}
+.sayl-device-diff{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1.5px solid var(--copper);padding:10px;margin-top:10px}
+.sayl-device-editor{margin-top:12px}
+.sayl-device-editor>summary{cursor:pointer;font-weight:700;min-height:44px}
+body.dark .sayl-devices{background:#1d2622}
+@media print{.sayl-devices{display:none!important}}

@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*items5-7/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*shared-device/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1465,13 +1465,13 @@ t('سرعة أعمدة ثابتة ومفتاح جدول كامل، ومساحة 
     spd.indexOf('id="speedDetails"') < spd.indexOf('data-copy-results') &&
     spd.indexOf('data-copy-results') < spd.indexOf('id="speedTable"'),
     'الفتح الافتراضي مدخلات وكارت، وزر المزيد قبل تفاصيل المشاركة والجدول');
-  assert.ok(spd.includes('id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">المزيد: أجهزة محفوظة وجدول السرعات</button>') &&
+  assert.ok(spd.includes('id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">المزيد: جدول السرعات</button>') &&
     spd.includes('<div id="speedDetails" class="speed-details" hidden>'),
     'تفاصيل السرعة مخفية افتراضيًا وزرها موسوم لحالة الإظهار');
   assert.ok(sjs.includes('function setSpeedDetailsOpen(open)') &&
     sjs.includes("details.hidden = !open") &&
     sjs.includes("toggle.setAttribute('aria-expanded', String(open))") &&
-    sjs.includes("open ? 'إخفاء المزيد' : 'المزيد: أجهزة محفوظة وجدول السرعات'") &&
+    sjs.includes("open ? 'إخفاء المزيد' : 'المزيد: جدول السرعات'") &&
     sjs.includes("$('speedMoreToggle').addEventListener('click'"),
     'زر إظهار المزيد يكشف ويخفي تفاصيل السرعة');
   assert.ok(css.includes('.speed-details[hidden]{display:none!important}') &&
@@ -1968,9 +1968,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-items5-7-v1') &&
-    report.includes('app.js?v=20270101-items5-7-v1') &&
-    sheet.includes('styles.css?v=20270101-items5-7-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-shared-device-v1') &&
+    report.includes('app.js?v=20270101-shared-device-v1') &&
+    sheet.includes('styles.css?v=20270101-shared-device-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -2133,11 +2133,10 @@ t('إصلاحات: احسب في شريط الموبايل وتصفير إجما
 t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار يعبّي والجدول يبقى', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
-  for (const id of ['speedDevices','speedDeviceList','speedDeviceName','speedDeviceSave','speedDeviceStatus','speedOperatingCard','speedTable'])
+  for (const id of ['speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.indexOf('id="speedRevHours100"') < html.indexOf('id="speedDevices"') &&
-    html.indexOf('id="speedDetails"') < html.indexOf('id="speedDevices"'),
-    'الإدخال أولًا والأجهزة المحفوظة تحت المزيد');
+  assert.ok(html.includes('devices.js?v=20270101-shared-device-v1') &&
+    !html.includes('id="speedDevices"'), 'أجهزة السرعة القديمة رحلت لملف الجهاز المشترك');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
   assert.ok(js.includes('localStorage.getItem(SPEED_DEVICES_KEY)') &&
     js.includes('localStorage.setItem(SPEED_DEVICES_KEY') &&
@@ -2349,7 +2348,7 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
   assert.ok(ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.35") &&
     ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.3") &&
     /src="area\.js\?v=[^"]+"/.test(html) &&
-    html.includes('href="styles.css?v=20270101-area-mobile-v1"') &&
+    html.includes('href="styles.css?v=20270101-shared-device-v1"') &&
     !html.includes('class="area-strip"'),
     'لا تفتيح قبل أول تفاعل، وكسر كاش، ولا رسم مثال ثابت بلا JS');
   assert.ok(ajs.includes('Math.abs(y - centerY)') && ajs.includes('getBoundingClientRect'),
@@ -2881,7 +2880,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v2'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v3'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3073,7 +3072,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*items5-7/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*shared-device/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3142,9 +3141,8 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     sheet.includes('id="savedDesignsPanel" hidden') &&
     sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
     'تصاميم الفواني تحت المزيد لا قبل الإدخال');
-  assert.ok(speed.indexOf('id="speedRevHours100"') < speed.indexOf('id="speedDevices"') &&
-    speed.indexOf('id="speedDetails"') < speed.indexOf('id="speedDevices"'),
-    'أجهزة السرعة تحت المزيد لا قبل الإدخال');
+  assert.ok(speed.includes('devices.js?v=20270101-shared-device-v1') &&
+    !speed.includes('id="speedDevices"'), 'السرعة تقرأ ملف الجهاز المشترك لا حفظًا منفصلًا');
   const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
     .map(x => sheet.indexOf(x));
   assert.ok(stages.every((x, i) => x >= 0 && (!i || stages[i - 1] < x)),
@@ -3296,4 +3294,83 @@ t('بندا5 و7: توثيق أقرب مقاس ومساعد قطر صريح بل
   assert.strictEqual(r.roundingMode, 'nearest');
   assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9,
     'لا رقم حسابي اتحرك في بندي التوثيق والمساعد');
+});
+
+t('ملف جهاز مشترك: حقائق فقط وترحيل بلا فقد ولا رقم فواني يتحرك', () => {
+  const dev = require('../devices.js');
+  const profile = dev.sanitizeDeviceProfile({ id: 'pivot-7', name: 'جهاز ٧',
+    spans: [{ lengthM: 54, outlets: 30, plugs: [1, 2], elevM: 0.5 },
+      { lengthM: 54, outlets: 30, plugs: [] }],
+    pipeIdMm: 147, pipeC: 150, lineStartPsi: 35, wellFlowM3h: 227.12470752,
+    revKnownPct: 70, revKnownHours: 12, sprinklerFamily: 'senninger.super_spray',
+    sprinklerSystem: 'senninger_up3', nominalAreaFeddan: 80, dropM: 0.65,
+    ridgeWidthM: 1.8, regulator: { model: 'psr2', setPsi: 15, minGpm: 0.5, maxGpm: 15 },
+    endP: 12, roundingMode: 'up97', allowHalfSizes: true, minSize: 5, cap14: 14,
+    shape: 20, planted: [10, 10] });
+  assert.strictEqual(profile.revH100, 8.4);
+  assert.ok(profile.revSource.includes('70% = 12 ساعة'), 'مصدر زمن100% معروض');
+  for (const k of ['endP','roundingMode','allowHalfSizes','minSize','cap14','shape','planted'])
+    assert.ok(!(k in profile), k + ' إعداد تصميم/موسم لا يدخل الملف');
+  assert.strictEqual(profile.dropM, 0.65);
+  assert.strictEqual(profile.ridgeWidthM, 1.8);
+  assert.strictEqual(profile.spans[0].elevM, 0.5);
+  const area = dev.deviceComputedArea(profile);
+  assert.ok(Math.abs(area.fullFeddan - Math.PI * 108 * 108 / 4200) < 1e-12);
+  assert.strictEqual(profile.nominalAreaFeddan, 80, 'اسمية منفصلة عن محسوبة');
+  assert.deepStrictEqual(dev.deviceMissing({ ...profile, pipeC: null, revH100: null }, 'sheet')
+    .filter(x => x.includes('C')), ['معامل C'], 'الناقص مسمى');
+  assert.ok(dev.deviceMissing({ ...profile, revKnownPct: null, revKnownHours: null, revH100: null }, 'speed')
+    .some(x => x.includes('زمن لفة')), 'زمن السرعة الناقص مسمى وبلا افتراضي');
+  const diff = dev.deviceDiff(profile, { pipeC: 140, wellFlowM3h: profile.wellFlowM3h });
+  assert.deepStrictEqual(diff.map(x => x.label), ['معامل C'], 'اختلاف الأداة يبان ولا يغير الملف');
+  assert.strictEqual(profile.pipeC, 150);
+  const merged = dev.mergeDeviceRegistryImport(
+    { devices: [{ id: 'a', name: 'قديم', pipeC: 150 }] },
+    { registry: { devices: [{ id: 'a', name: 'قديم', pipeC: 140, dropM: 2 },
+      { id: 'b', name: 'جديد' }] } });
+  assert.strictEqual(merged.devices.length, 2, 'استيراد لا يحذف');
+  assert.strictEqual(merged.devices[0].pipeC, 150, 'لا كتابة فوق قيمة المستخدم');
+  assert.strictEqual(merged.devices[0].dropM, 2, 'خانة فارغة تتملى');
+  const store = new Map(Object.entries({
+    'sayl-saved-designs-v1': JSON.stringify([{ id: 'd1', name: 'سيناريو', state: {
+      units: 'imperial', Q: 1000, IDmm: 150, C: 150, baseP: 35, endP: 15,
+      dropM: 1.8, revH100: 8.4, family: 'senninger.super_spray',
+      system: 'senninger_up3', roundingMode: 'nearest', minSize: 6,
+      spanBoxes: [{ len: 50, cnt: 25, plugs: [1] }] } }]),
+    'sayl-speed-devices-v1': JSON.stringify([{ id: 's1', name: 'سرعة قديم',
+      knownPct: 70, knownHours: 12, flow: 1000, flowUnit: 'gpm', areaHa: 30 }]),
+    'sayl-area-settings-v1': JSON.stringify({ lengths: ['54','54'],
+      nominalFeddan: '80', ridgeWidth: '1.8', planted: ['10',''] })
+  }));
+  const storage = { getItem: k => store.get(k) || null,
+    setItem: (k, v) => store.set(k, v) };
+  const registry = dev.migrateLegacyDevices(storage);
+  assert.ok(store.has('sayl-devices-backup-v1'), 'نسخة احتياطية قبل التحويل');
+  assert.strictEqual(registry.schemaVersion, 1);
+  assert.ok(registry.devices.length >= 3, 'ترحيل فواني وسرعة ومساحة');
+  const migratedDesign = JSON.parse(store.get('sayl-saved-designs-v1'))[0];
+  assert.ok(migratedDesign.deviceId, 'تصميم مرتبط بجهاز');
+  assert.ok(!('spanBoxes' in migratedDesign.state) && !('Q' in migratedDesign.state),
+    'حقائق الجهاز لا تنسخ في التصميم');
+  assert.strictEqual(migratedDesign.state.endP, 15, 'ضغط الطرف يبقى إعداد تصميم');
+  assert.strictEqual(migratedDesign.state.roundingMode, 'nearest');
+  const speedProfile = registry.devices.find(d => d.name === 'سرعة قديم');
+  assert.strictEqual(speedProfile.revH100, 8.4);
+  assert.ok(speedProfile.revSource.includes('70%'));
+  const areaProfile = registry.devices.find(d => d.name === 'جهاز المساحة المحفوظ');
+  assert.strictEqual(areaProfile.ridgeWidthM, 1.8);
+  assert.ok(!('planted' in areaProfile), 'مزروعة موسمية بره الملف');
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  for (const f of ['sheet.html','speed.html','area.html'])
+    assert.ok(read(f).includes('devices.js?v=20270101-shared-device-v1'), f + ' ملف مشترك');
+  assert.ok(read('devices.js').includes('أجهزتي') &&
+    read('devices.js').includes('ملف الجهاز — إدخال وتعديل في مكان واحد') &&
+    read('devices.js').includes('حدّث ملف الجهاز من الأداة') &&
+    read('devices.js').includes('تصدير JSON شامل'));
+  assert.ok(read('app.js').includes('SaylDeviceAdapters.sheet') &&
+    read('speed.js').includes('SaylDeviceAdapters.speed') &&
+    read('area.js').includes('SaylDeviceAdapters.area'));
+  const r = design(base);
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'رقم فواني ثابت حرفيًا');
+  assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'مقاسات ثابتة حرفيًا');
 });
