@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs'), path = require('path');
 const { design, checkRegulator, verifyInstallation, assertSameSystem, convertSize,
-  resolveSprinklerSelection, roundNozzleSize, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, toCSV,
+  resolveSprinklerSelection, roundNozzleSize, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, toCSV, pipeInnerDiameterMm,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, positions, statusAr, basisAr, metricSummary, FAMILIES,
   normalizeDigits, validateInputs, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, resultStatus, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*forced-min-size/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*items5-7/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1860,7 +1860,7 @@ t('أرقام عربية: normalizer صارم وحدود ورسائل خانة',
 
 t('أرقام عربية: كل خانات الشيت والمساحة والسرعة والتقرير text وblur ظاهر', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const counts = { 'sheet.html': 29, 'area.html': 44, 'speed.html': 4, 'report.html': 29 };
+  const counts = { 'sheet.html': 31, 'area.html': 44, 'speed.html': 4, 'report.html': 29 };
   for (const [file, count] of Object.entries(counts)) {
     const html = read(file);
     assert.ok(!html.includes('type="number"'), file + ' بلا type=number');
@@ -1968,9 +1968,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-forced-min-size-v1') &&
-    report.includes('app.js?v=20270101-forced-min-size-v1') &&
-    sheet.includes('styles.css?v=20270101-forced-min-size-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-items5-7-v1') &&
+    report.includes('app.js?v=20270101-items5-7-v1') &&
+    sheet.includes('styles.css?v=20270101-items5-7-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -3073,7 +3073,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*forced-min-size/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*items5-7/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3256,4 +3256,44 @@ t('بند4: مخارج مفروضة على أصغر مقاس مبينة ومحذ
     app.includes('تفاصيل المخارج المفروضة على أصغر مقاس') &&
     app.includes("x.forcedMin ? ' مفروض على #'"), 'ملخص وتفاصيل وشيت تركيب');
   assert.strictEqual(warningTarget(w, r).outlet, 1);
+});
+
+
+t('بندا5 و7: توثيق أقرب مقاس ومساعد قطر صريح بلا افتراضي جهاز', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const assumptions = read('assumptions.html'), guide = read('guide.html'),
+    readme = read('README.md'), sheet = read('sheet.html'), app = read('app.js');
+  for (const doc of [assumptions, guide, readme]) {
+    assert.ok(doc.includes('لأقرب مقاس موجود') &&
+      doc.includes('لأعلى بحد تصرف 97%') && doc.includes('خيار صريح'),
+      'التوثيق: أقرب افتراضي وup97 خيار صريح');
+    assert.ok(!doc.includes('افتراضيًا كامل بلا أنصاف ولأعلى بحد تصرف 97%') &&
+      !doc.includes('مع خيار أقرب'), 'لا توثيق يجعل 97% افتراضيًا');
+    assert.ok(doc.includes('ID = OD − 2t'), 'صيغة مساعد القطر موثقة');
+  }
+  assert.deepStrictEqual(pipeInnerDiameterMm('١٦٠', '٦٫٥'),
+    { outerMm: 160, wallMm: 6.5, innerMm: 147 }, 'ID=OD−2t بأرقام عربية');
+  assert.strictEqual(pipeInnerDiameterMm(168.3, 10.3).innerMm, 147.7);
+  assert.throws(() => pipeInnerDiameterMm('', 6.5), /القطر الخارجي.*مطلوب/);
+  assert.throws(() => pipeInnerDiameterMm(160, ''), /سماكة جدار.*مطلوب/);
+  assert.throws(() => pipeInnerDiameterMm(0, 6.5), /أكبر من صفر/);
+  assert.throws(() => pipeInnerDiameterMm(160, 0), /أكبر من صفر/);
+  assert.throws(() => pipeInnerDiameterMm(160, 80), /أكبر من صفر/);
+  assert.throws(() => pipeInnerDiameterMm('160x', 6.5), /مش مقروء/);
+  for (const id of ['IDmm', 'C', 'pipeOuterMm', 'pipeWallMm'])
+    assert.ok(!new RegExp('id="' + id + '"[^>]*\\svalue="[^"]+"').test(sheet),
+      id + ' فارغ بلا افتراضي 147/C150');
+  assert.ok(sheet.includes('id="applyPipeIdHelper"') &&
+    sheet.includes('احسب واملأ القطر الداخلي') &&
+    sheet.includes('كتابة الخارجي والسماكة لا تغيّر القطر الداخلي ولا الحساب'),
+    'المساعد اختياري والملء بزر صريح');
+  assert.ok(app.includes("$('applyPipeIdHelper').addEventListener('click'") &&
+    app.includes("['pipeOuterMm', 'pipeWallMm'].includes(el.id)"),
+    'كتابة المساعد وحدها لا تحفظ ولا تعيد حسابًا ولا تعلّم النتائج قديمة');
+  assert.ok(!app.includes("'pipeOuterMm', 'pipeWallMm',") &&
+    !sheet.includes('value="147"'), 'المساعد ليس حقيقة جهاز محفوظة');
+  const r = design(base);
+  assert.strictEqual(r.roundingMode, 'nearest');
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9,
+    'لا رقم حسابي اتحرك في بندي التوثيق والمساعد');
 });
