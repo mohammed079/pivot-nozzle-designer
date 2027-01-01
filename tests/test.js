@@ -5,7 +5,7 @@ const { design, checkRegulator, verifyInstallation, assertSameSystem, convertSiz
   resolveSprinklerSelection, roundNozzleSize, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, toCSV,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, positions, statusAr, basisAr, metricSummary, FAMILIES,
-  normalizeDigits, validateInputs, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
+  normalizeDigits, validateInputs, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, resultStatus, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
 const { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, SPEED_DEVICES_KEY,
   sanitizeSpeedDevices, upsertSpeedDevice } = require('../speed.js');
 const { areaCalc, sanitizeAreaState, areaStateToHash, areaStateFromHash, AREA_EXAMPLES,
@@ -1638,7 +1638,7 @@ t('إعادة تنظيم الشيت: اختيارات وبريسيت وموان�
   for (const id of ['calcGate', 'basisLine', 'mandatoryWarnings', 'viewPanel', 'viewBoxes',
       'applyViews', 'viewLine', 'inputsLine', 'printChoice', 'printShown', 'printFull',
       'includeProjectData', 'techLink', 'deviceRecord', 'exportRecord', 'importRecordFile',
-      'mobileBar', 'mobileBlockers', 'calcMobile', 'unitMetric2'])
+      'mobileBar', 'mobileStatus', 'calcMobile', 'unitMetric2'])
     assert.ok(html.includes('id="' + id + '"'), 'شيت فيه ' + id);
   assert.ok(app.includes('RESULT_DEFS') && app.includes('data-result-box') &&
     app.includes('sayl-sheet-results-v1'), 'كل نتيجة شيت بعلامة اختيار لوحدها');
@@ -1685,8 +1685,8 @@ t('إعادة تنظيم الشيت: اختيارات وبريسيت وموان�
     'رأس الطباعة الجزئية لا يكرر الإصدار');
   assert.ok(app.includes("classList.toggle('not-calculated', !hasCalculated)"),
     'صنف not-calculated يُزال بعد الحساب');
-  assert.ok(css.includes('.mobile-bar') && html.includes('موانع:') && css.includes('position:sticky'),
-    'موبايل شريط ثابت اسم وموانع وأيقونة طباعة');
+  assert.ok(css.includes('.mobile-bar') && html.includes('id="mobileStatus"') && css.includes('position:sticky'),
+    'موبايل شريط ثابت اسم وحالة واحدة وأيقونة طباعة');
 });
 
 t('الخمسة الكبار كلود: مزدوج وعمق وXSS وقديم وحجب شراء وقطاع', () => {
@@ -3054,7 +3054,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*elevation-rotating/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*mobile-input-error/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3072,4 +3072,36 @@ t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائ
   assert.deepStrictEqual(iwob.selectableRange, [6, 25], 'i-Wob2 حدها المنشور #6 فلا يدخلها #5');
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="minSize"') && sheet.includes('value="4"'));
+});
+
+
+t('خطأ إدخال الموبايل: حالة واحدة جنب احسب وفتح الخانة ولا عبارة بلا تحذير مع تحذير', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const html = read('sheet.html'), app = read('app.js'), css = read('styles.css');
+  const mobile = html.split('id="mobileBar"')[1];
+  assert.ok(mobile.indexOf('id="mobileStatus"') < mobile.indexOf('id="calcMobile"'),
+    'الحالة قبل زر احسب الثابت في الشريط نفسه');
+  assert.ok(!html.includes('mobileBlockers') && !app.includes('mobileBlockers'),
+    'لا عدد موانع منفصل يناقض الخطأ أو التحذير');
+  assert.ok(app.includes("return 'خطأ: بحر ' + (+spanField[2] + 1) + ' — ' + msg"),
+    'خطأ البحر يسمي البحر والخانة في رسالته');
+  assert.ok(app.includes('openSpan = spanIndex') && app.includes('renderSpanBoxes()') &&
+    app.includes('parent.tagName === \'DETAILS\'') && app.includes('el.focus({ preventScroll: true })'),
+    'الخانة الغلط تفتح بحرها وطياتها وتركز');
+  assert.ok(css.includes('.mobile-status{flex:1 1 auto;min-width:0') &&
+    css.includes('bottom:var(--mobile-bar-h,52px)'),
+    'الحالة تتمدد جنب احسب وشريط الإجراءات فوقها بلا تغطية');
+  assert.deepStrictEqual(resultStatus([], [], true), { kind: 'warn', text: 'تحذيرات: 1' },
+    'تحذير الضغط المحسوب محسوب في الحالة');
+  assert.deepStrictEqual(resultStatus([{ code: 'PIPE_VELOCITY_HIGH', text: 'x' }], [], false),
+    { kind: 'warn', text: 'تحذيرات: 1' }, 'تحذير بلا مانع لا يظهر موانع صفر');
+  assert.deepStrictEqual(resultStatus([], [{ code: 'X', text: 'x' }], true),
+    { kind: 'blocking', text: 'موانع: 1' }, 'المانع له الأولوية في الحالة الواحدة');
+  const calculatedOnly = design({ Q: 500, spans: Array.from({ length: 6 }, () => [50, 25]),
+    IDmm: 150, C: 150, dropM: 1.8, endP: 15, endBasis: 'pipe', minSize: 4,
+    systemId: 'senninger_up3', familyId: 'senninger.super_spray' });
+  assert.strictEqual(visibleWarnings(calculatedOnly.warnings).length, 0,
+    'حالة اختبار بلا تحذيرات قائمة: ' + calculatedOnly.warnings.map(w => w.code).join(','));
+  assert.ok(!neoPrintHTML(calculatedOnly, {}).includes('لا تحذيرات خطر فعلي'),
+    'الطباعة لا تنفي التحذير مع تحذير الضغط المحسوب وحده');
 });

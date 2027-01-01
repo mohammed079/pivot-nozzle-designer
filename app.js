@@ -2632,6 +2632,19 @@ function blockingWarnings(warnings) {
   return [...new Map((warnings || []).filter(w => BLOCKING_CODES.includes(w.code))
     .map(w => [w.code + '|' + w.text, w])).values()];
 }
+/* حالة واحدة للشريط الثابت: مانع قبل تحذير قبل معلومة، وتحذير الضغط
+   المحسوب عند أول الخط جزء من التحذيرات لا رسالة جانبية تناقض العدد. */
+function resultStatus(warnings, blockers, calculatedBaseWarning) {
+  const visible = visibleWarnings(warnings);
+  const blockerCount = (blockers || []).length;
+  const warningCount = visible.filter(w => warningKind(w) !== 'info').length +
+    (calculatedBaseWarning ? 1 : 0);
+  const infoCount = visible.filter(w => warningKind(w) === 'info').length;
+  if (blockerCount) return { kind: 'blocking', text: 'موانع: ' + blockerCount };
+  if (warningCount) return { kind: 'warn', text: 'تحذيرات: ' + warningCount };
+  if (infoCount) return { kind: 'info', text: 'معلومات: ' + infoCount };
+  return { kind: 'ok', text: 'لا موانع ولا تحذيرات' };
+}
 function warningTarget(w, result) {
   const rows = (result && result.rows) || [];
   const first = pred => { const r = rows.find(pred); return r ? r.i : null; };
@@ -2747,7 +2760,7 @@ function neoPrintHTML(result, opts = {}) {
   const warn = warnList.length
     ? '<h3>تحذيرات الحراس</h3><ul class="neo-warn">' +
       warnList.map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>'
-    : '<p>لا تحذيرات خطر فعلي.</p>';
+    : result.basePInput == null ? '' : '<p>لا تحذيرات خطر فعلي.</p>';
   const sizes = Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]);
   const page1 = '<section class="neo-page">' + head('شيت فواني — نظرة عامة') +
     (result.basePInput == null
@@ -3485,6 +3498,18 @@ if (typeof document !== 'undefined') {
   const touchedFields = new Set();
   const errorsVisibleFor = id => calcAttempted || touchedFields.has(id) || (/^(spanLen|spanCnt|spanOffset|spanMarks|dist\d+-)/.test(id) && touchedFields.has('spans'));
   let importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
+  let mobileStatusKind = 'ready', lastResultStatus = null;
+  function renderMobileStatus(kind, text) {
+    const el = $('mobileStatus'); if (!el) return;
+    mobileStatusKind = kind;
+    el.dataset.kind = kind;
+    el.textContent = text;
+    el.setAttribute('aria-label', text);
+    const bar = $('mobileBar');
+    if (bar && window.requestAnimationFrame) requestAnimationFrame(() => {
+      document.documentElement.style.setProperty('--mobile-bar-h', bar.offsetHeight + 'px');
+    });
+  }
   let legacySpanRegulatorPending = false;
   const currentRegulatorPosition = () => legacySpanRegulatorPending
     ? LEGACY_SPAN_REGULATOR_POSITION
@@ -3508,8 +3533,6 @@ if (typeof document !== 'undefined') {
     box.textContent = 'سجل الجهاز: ' + name + ' — إصدار ' + currentVersion() +
       (transferredFrom ? ' — منقول من جهاز: ' + transferredFrom : '') +
       (importedFromLink ? ' — رابط زميل: لا يكتب فوق سجلك المحلي' : '');
-    const mb = $('mobileBlockers');
-    if (mb) mb.textContent = 'موانع: ' + lastBlockers.length;
   }
   function persistSavedDesigns(list) {
     try { localStorage.setItem(DESIGNS_KEY, JSON.stringify(sanitizeSavedDesigns(list))); return true; }
@@ -3684,7 +3707,59 @@ if (typeof document !== 'undefined') {
   function setFieldError(id, msg) {
     const err = $('err-' + id), el = $(id);
     if (err) { err.textContent = msg || ''; err.hidden = !msg; }
-    if (el) el.classList.toggle('bad', !!msg);
+    if (el) {
+      el.classList.toggle('bad', !!msg);
+      if (msg) el.setAttribute('aria-invalid', 'true');
+      else el.removeAttribute('aria-invalid');
+    }
+  }
+  function inputErrorText(id, msg) {
+    const spanField = /^(spanLen|spanCnt|spanOffset|spanMarks|spanElev|spanPipeId|spanPipeC)(\d+)$/.exec(id);
+    const distField = /^dist(\d+)-(\d+)$/.exec(id);
+    if (spanField) return 'خطأ: بحر ' + (+spanField[2] + 1) + ' — ' + msg;
+    if (distField) return 'خطأ: بحر ' + (+distField[1] + 1) + ' — مسافة ' +
+      (+distField[2] + 1) + ': ' + msg;
+    if (id === 'spans') return 'خطأ: بحور الجهاز — ' + msg;
+    const label = document.querySelector('label[for="' + id + '"]');
+    const labelText = label ? label.textContent.replace(/\s+/g, ' ').trim()
+      .replace(/\s*\([^)]*\)\s*$/, '') : '';
+    return 'خطأ: ' + (labelText && !msg.includes(labelText) ? labelText + ' — ' : '') + msg;
+  }
+  function orderedErrorIds(errors) {
+    return Object.keys(errors).sort((a, b) => {
+      const ea = $(a), eb = $(b);
+      if (!ea && !eb) return 0;
+      if (!ea) return 1;
+      if (!eb) return -1;
+      const pos = ea.compareDocumentPosition(eb);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+  }
+  function revealErrorField(id) {
+    const spanField = /^(?:spanLen|spanCnt|spanOffset|spanMarks|spanElev|spanPipeId|spanPipeC)(\d+)$/.exec(id);
+    const distField = /^dist(\d+)-\d+$/.exec(id);
+    const spanIndex = spanField ? +spanField[1] : distField ? +distField[1] : null;
+    if (spanIndex != null && spanIndex !== openSpan) {
+      openSpan = spanIndex;
+      renderSpanBoxes();
+    }
+    const panel = $('inputsPanel'), line = $('inputsLine');
+    if (panel && panel.hidden) {
+      panel.hidden = false;
+      if (line) line.hidden = true;
+      editingInputs = true;
+    }
+    const el = $(id);
+    if (el) {
+      let parent = el.parentElement;
+      while (parent) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+        parent = parent.parentElement;
+      }
+    }
+    return el;
   }
   /* رسائل الخطأ لا تظهر عند الفتح الأول: بعد أول محاولة حساب تظهر كلها،
      وقبلها لا يظهر إلا خطأ حقل غادره المستخدم بنفسه (touched). */
@@ -3693,7 +3768,10 @@ if (typeof document !== 'undefined') {
     Object.entries(errors).forEach(([id, msg]) => {
       if (errorsVisibleFor(id)) visible[id] = msg;
     });
-    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK', 'baseP', 'endP', 'filterCleanLoss', 'filterDirtyLoss', 'slopePct', 'minSize', 'shape', 'regSet',
+    const orderedVisibleIds = orderedErrorIds(visible);
+    const firstId = orderedVisibleIds[0];
+    if (focusFirst && firstId) revealErrorField(firstId);
+    const errorIds = ['Q', 'IDmm', 'C', 'dropM', 'dropHoseIdMm', 'dropHoseLengthM', 'dropHoseC', 'dropFittingK', 'baseP', 'endP', 'filterCleanLoss', 'filterDirtyLoss', 'slopePct', 'minSize', 'shape', 'cap14', 'regSet', 'regFlowMin', 'regFlowMax', 'regulatorPosition', 'regulatorModel',
       'pipeH', 'clearance', 'windManual', 'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter',
       'sectorAngle', 'pcAngle', 'marks', 'spans'];
     spanBoxes.forEach((b, i) => {
@@ -3701,18 +3779,19 @@ if (typeof document !== 'undefined') {
       (distSlice(b) || []).forEach((d, k) => errorIds.push('dist' + i + '-' + k));
     });
     errorIds.forEach(id => setFieldError(id, visible[id] || ''));
-    const msgs = Object.values(errors), visibleMsgs = Object.values(visible);
+    const msgs = Object.values(errors);
     const banner = $('errorBanner');
+    if (firstId) renderMobileStatus('error', inputErrorText(firstId, visible[firstId]));
     if (msgs.length && calcAttempted) {
-      banner.innerHTML = 'راجع المدخلات: ' + visibleMsgs.map(esc).join(' ');
+      banner.innerHTML = 'راجع المدخلات: ' +
+        orderedVisibleIds.map(id => esc(inputErrorText(id, visible[id]).replace(/^خطأ: /, ''))).join(' ');
       banner.hidden = false;
       document.querySelectorAll('[data-view]').forEach(p => { p.hidden = true; });
       /* الملخص السابق يبقى ظاهرًا موسومًا قديمًا، لا يختفي ولا يُقرأ كحالي */
       $('summary').hidden = !$('summary').innerHTML.trim();
       markStale(); stampPrintStale();
-      if (focusFirst) {
-        const firstId = Object.keys(visible)[0];
-        const el = $(firstId) || $('spanBoxes');
+      if (focusFirst && firstId) {
+        const el = revealErrorField(firstId) || $('spanBoxes');
         if (el) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           if (el.focus) el.focus({ preventScroll: true });
@@ -3722,9 +3801,15 @@ if (typeof document !== 'undefined') {
       /* قبل أول حساب: إطار/رسالة الحقل المغادَر فقط، بلا بانر ولا إخفاء لوحات */
       banner.hidden = true;
       markStale(); stampPrintStale();
+      if (!firstId) renderMobileStatus('ready', 'جاهز');
     } else {
       banner.hidden = true;
       if (!editingInputs || forceFresh) { applyViews(); clearStale(); }
+      if (editingInputs && hasCalculated && !forceFresh)
+        renderMobileStatus('stale', 'غير محدثة — اضغط «احسب»');
+      else if (lastResultStatus)
+        renderMobileStatus(lastResultStatus.kind, lastResultStatus.text);
+      else renderMobileStatus('ready', 'جاهز');
     }
     return msgs.length === 0;
   }
@@ -3771,6 +3856,8 @@ if (typeof document !== 'undefined') {
   }
   function scheduleRun() {
     markStale();
+    if (hasCalculated && mobileStatusKind !== 'error')
+      renderMobileStatus('stale', 'غير محدثة — اضغط «احسب»');
     clearTimeout(runTimer);
     runTimer = setTimeout(() => run(false), 600);
   }
@@ -3970,7 +4057,9 @@ if (typeof document !== 'undefined') {
     const gate = $('calcGate'); if (!gate) return;
     gate.hidden = !hasCalculated;
     if ($('basisLine')) $('basisLine').textContent = basisLineText(input, r);
-    lastBlockers = blockingWarnings(r.warnings);
+    lastBlockers = outputBlockers(r);
+    lastResultStatus = resultStatus(r.warnings, lastBlockers, input.baseP == null);
+    renderMobileStatus(lastResultStatus.kind, lastResultStatus.text);
     const box = $('mandatoryWarnings');
     if (box) {
       const all = visibleWarnings(r.warnings);
@@ -3988,7 +4077,7 @@ if (typeof document !== 'undefined') {
             '<span class="warn-code" dir="ltr">' + w.code + '</span>' +
             '<span class="warn-decisive">القياس أو المستند الحاسم: ' +
             esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة') + '.</span></li>';
-        }).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>');
+        }).join('') + '</ul>' : input.baseP == null ? '' : '<p class="ok">لا تحذيرات خطر فعلي.</p>');
       box.querySelectorAll('.warn-link').forEach(a => a.addEventListener('click', e => {
         e.preventDefault();
         if (!selectedViews.includes(a.dataset.warnView)) {
@@ -4027,7 +4116,8 @@ if (typeof document !== 'undefined') {
     btn.type = 'button'; btn.className = 'ghost'; btn.id = 'editInputs'; btn.textContent = 'تعديل';
     btn.addEventListener('click', () => {
       editingInputs = true; panel.hidden = false; line.hidden = true;
-      markStale(); panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      markStale(); renderMobileStatus('stale', 'غير محدثة — اضغط «احسب»');
+      panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     line.append(span, btn);
   }
@@ -4151,7 +4241,10 @@ if (typeof document !== 'undefined') {
         try { normalizeSpan(boxToSpan(b)); } catch (e) { throw new Error('بحر ' + (i + 1) + ': ' + e.message); }
         return boxToSpan(b);
       });
-    } catch (e) { errors.spans = e.message; }
+    } catch (e) {
+      if (!Object.keys(errors).some(id => /^(spanLen|spanCnt|spanOffset|spanMarks|spanElev|spanPipeId|spanPipeC|dist\d+-)/.test(id)))
+        errors.spans = e.message;
+    }
     try { marks = parseMarks($('marks').value); } catch (e) { errors.marks = e.message; }
     return { errors, spans, marks };
   }
@@ -4248,7 +4341,7 @@ if (typeof document !== 'undefined') {
         <p class="note">خرطوم الدروب: ${r.dropHose.enabled ? esc(r.dropHose.basis) : 'فقد الخرطوم والوصلة غير محسوب — خانة قطره الداخلي فارغة'}.</p>
         <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% سعة مرجعية، سعة منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'سعات بروفايل أبراج مرجعية نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — ارتفاع A(r)cosθ وتحجيم تمثيلي للفة وفحص أسوأ سمت؛ رأس المنسوب 1.422 psi/م.</p>
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${r.flowBasis.source || f.source}" target="_blank" rel="noopener">جدول تصرف ${esc(r.flowBasis.brand || f.brand)}${r.flowBasis.edition ? ' — ' + esc(r.flowBasis.edition) : ''}</a> — ${esc(r.system.kBasis)}.</p>` : ''}
-        ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
+        ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : input.baseP == null ? '' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
 
       if (window.SaylShare) SaylShare.setResults(() => [
         'سَيل — إجماليات تصميم الفواني',
@@ -4648,7 +4741,7 @@ if (typeof document !== 'undefined') {
           (last.basePInput == null ? '<p><b>تحذير الضغط عند أول الخط:</b> خانة الضغط عند أول الخط فارغة، فالمقاسات مبنية على قيمة محسوبة للضغط عند أول الخط وليس على ضغط مدخل حقيقي عند أول الخط.</p>' : '') +
           (visibleWarnings(last.warnings).length ? '<h3>التحذيرات</h3><ul>' +
             visibleWarnings(last.warnings)
-              .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : '<p>لا تحذيرات خطر فعلي.</p>') +
+              .map(w => '<li><b>' + WARNING_KIND_AR[warningKind(w)] + ':</b> ' + esc(w.text) + '</li>').join('') + '</ul>' : last.basePInput == null ? '' : '<p>لا تحذيرات خطر فعلي.</p>') +
           (lastBlockers.length ? '<p><b>تحذير مانع: الشيت وقائمة المواد وCSV والطباعة محجوبة؛ لا مقاسات ولا أعداد في هذه الطباعة.</b></p>' : '') +
           (editingInputs ? '<p><b>غير محدثة — المدخلات معدّلة بعد آخر حساب.</b></p>' : '') +
           '<p>النتائج تقديرية نظرية، ويُنصح بمراجعة مهندس الري وقياسات ميدانية قبل التنفيذ.</p>';
@@ -4824,5 +4917,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
   validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, representativePressurePsi, invertRepresentativePressurePsi, ELEVATION_AZIMUTH_SAMPLES, ELEVATION_NO_REGULATOR_TEXT, ELEVATION_MODES, REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION, LEGACY_SPAN_REGULATOR_TEXT, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
-  ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
+  ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, resultStatus, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };
