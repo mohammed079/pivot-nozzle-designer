@@ -64,16 +64,18 @@ function saylMarksPlugs(marks, outlets) {
 }
 function sanitizeDeviceSpan(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const lengthM = saylNum(raw.lengthM ?? raw.len, { positive: true, max: 10000 });
-  const outlets = saylNum(raw.outlets ?? raw.cnt, { integer: true, min: 0, max: 1000 });
+  const lengthM = saylNum(raw.lengthM ?? raw.len ?? raw.length ?? raw.towerLength,
+    { positive: true, max: 10000 });
+  const outlets = saylNum(raw.outlets ?? raw.cnt ?? raw.outletCount ?? raw.sprinklers,
+    { integer: true, min: 0, max: 1000 });
   const marks = typeof raw.marks === 'string' ? raw.marks.slice(0, 2000) : '';
-  const plugs = [...new Set([...saylPlugList(raw.plugs, outlets),
+  const plugs = [...new Set([...saylPlugList(raw.plugs ?? raw.plugList ?? raw.plugged, outlets),
     ...saylMarksPlugs(marks, outlets)])].sort((a, b) => a - b);
   return { lengthM, outlets, plugs, marks,
-    pipeIdMm: saylNum(raw.pipeIdMm ?? raw.pipeId, { positive: true, max: 10000 }),
-    pipeC: saylNum(raw.pipeC, { min: 80, max: 160 }),
+    pipeIdMm: saylNum(raw.pipeIdMm ?? raw.pipeId ?? raw.IDmm, { positive: true, max: 10000 }),
+    pipeC: saylNum(raw.pipeC ?? raw.C, { min: 80, max: 160 }),
     offsetM: saylNum(raw.offsetM ?? raw.offset, { min: 0, max: 10000 }),
-    elevM: saylNum(raw.elevM ?? raw.elev, { min: -100, max: 100 }),
+    elevM: saylNum(raw.elevM ?? raw.elev ?? raw.elevation, { min: -100, max: 100 }),
     unequal: !!raw.unequal,
     distances: Array.isArray(raw.distances)
       ? raw.distances.slice(0, 1000).map(x => saylNum(x, { min: 0, max: 10000 }))
@@ -82,44 +84,69 @@ function sanitizeDeviceSpan(raw) {
 }
 function sanitizeDeviceProfile(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const name = saylText(raw.name, 80);
+  const name = saylText(raw.name ?? raw.deviceName ?? raw.title, 80);
   if (!name) return null;
   let id = typeof raw.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(raw.id)
     ? raw.id : 'device-' + Math.random().toString(36).slice(2, 10);
   const reg = raw.regulator && typeof raw.regulator === 'object' ? raw.regulator : {};
   const regulator = {
-    model: ['auto','psr2','allflo','kprx','custom','none'].includes(reg.model) ? reg.model : null,
-    setPsi: saylNum(reg.setPsi, { positive: true, max: 500 }),
-    minGpm: saylNum(reg.minGpm, { min: 0, max: 10000 }),
-    maxGpm: saylNum(reg.maxGpm, { min: 0, max: 10000 })
+    model: ['auto','psr2','allflo','kprx','custom','none'].includes(reg.model ?? raw.regulatorModel)
+      ? (reg.model ?? raw.regulatorModel) : null,
+    setPsi: saylNum(reg.setPsi ?? raw.regulatorSetPsi ?? raw.regSetPsi, { positive: true, max: 500 }),
+    minGpm: saylNum(reg.minGpm ?? raw.regulatorMinGpm ?? raw.regFlowMin, { min: 0, max: 10000 }),
+    maxGpm: saylNum(reg.maxGpm ?? raw.regulatorMaxGpm ?? raw.regFlowMax, { min: 0, max: 10000 })
   };
+  const legacyLengths = raw.towerLengths ?? raw.spanLengths ?? raw.lengths;
+  const legacySpans = Array.isArray(raw.spans) ? raw.spans
+    : Array.isArray(legacyLengths) ? legacyLengths.map((lengthM, i) => ({
+        lengthM,
+        outlets: Array.isArray(raw.outletsPerSpan) ? raw.outletsPerSpan[i]
+          : Array.isArray(raw.outletCounts) ? raw.outletCounts[i] : null,
+        plugs: Array.isArray(raw.plugsPerSpan) ? raw.plugsPerSpan[i] : [],
+        elevM: Array.isArray(raw.towerElevations) ? raw.towerElevations[i]
+          : Array.isArray(raw.elevations) ? raw.elevations[i] : null
+      })) : [];
+  const knownPct = raw.revKnownPct ?? raw.knownPct;
+  const knownHours = raw.revKnownHours ?? raw.knownHours;
+  const rev100 = raw.revH100 ?? raw.revHours100;
+  const flowM3h = raw.wellFlowM3h ?? (saylNum(raw.wellFlowGpm ?? raw.flowGpm, { positive: true }) != null
+    ? saylNum(raw.wellFlowGpm ?? raw.flowGpm) * SAYL_GPM_TO_M3H
+    : raw.flowUnit === 'gpm' && saylNum(raw.flow, { positive: true }) != null
+      ? saylNum(raw.flow) * SAYL_GPM_TO_M3H : raw.wellFlow ?? raw.flow);
+  const nominalFeddan = raw.nominalAreaFeddan ?? raw.nominalFeddan ??
+    (saylNum(raw.nominalAreaHa ?? raw.areaHa, { positive: true }) != null
+      ? saylNum(raw.nominalAreaHa ?? raw.areaHa) * 10000 / SAYL_FEDDAN_M2 : null);
   if (regulator.minGpm != null && regulator.maxGpm != null &&
       regulator.maxGpm < regulator.minGpm) { regulator.minGpm = null; regulator.maxGpm = null; }
   return { id, name,
-    spans: Array.isArray(raw.spans) ? raw.spans.slice(0, 30).map(sanitizeDeviceSpan).filter(Boolean) : [],
-    pipeIdMm: saylNum(raw.pipeIdMm, { positive: true, max: 10000 }),
-    pipeC: saylNum(raw.pipeC, { min: 80, max: 160 }),
-    lineStartPsi: saylNum(raw.lineStartPsi, { positive: true, max: 1000 }),
-    wellFlowM3h: saylNum(raw.wellFlowM3h, { positive: true, max: 100000 }),
-    revKnownPct: saylNum(raw.revKnownPct, { positive: true, max: 100 }) ??
-      (saylNum(raw.revH100, { positive: true }) ? 100 : null),
-    revKnownHours: saylNum(raw.revKnownHours, { positive: true, max: 10000 }) ??
-      saylNum(raw.revH100, { positive: true, max: 10000 }),
-    revH100: (() => { const pct = saylNum(raw.revKnownPct, { positive: true, max: 100 });
-      const hrs = saylNum(raw.revKnownHours, { positive: true, max: 10000 });
+    spans: legacySpans.slice(0, 30).map(sanitizeDeviceSpan).filter(Boolean),
+    pipeIdMm: saylNum(raw.pipeIdMm ?? raw.pipeId ?? raw.IDmm ?? raw.diameterMm,
+      { positive: true, max: 10000 }),
+    pipeC: saylNum(raw.pipeC ?? raw.C ?? raw.cFactor, { min: 80, max: 160 }),
+    lineStartPsi: saylNum(raw.lineStartPsi ?? raw.basePsi ?? raw.linePressurePsi,
+      { positive: true, max: 1000 }),
+    wellFlowM3h: saylNum(flowM3h, { positive: true, max: 100000 }),
+    revKnownPct: saylNum(knownPct, { positive: true, max: 100 }) ??
+      (saylNum(rev100, { positive: true }) ? 100 : null),
+    revKnownHours: saylNum(knownHours, { positive: true, max: 10000 }) ??
+      saylNum(rev100, { positive: true, max: 10000 }),
+    revH100: (() => { const pct = saylNum(knownPct, { positive: true, max: 100 });
+      const hrs = saylNum(knownHours, { positive: true, max: 10000 });
       if (pct && hrs) return hrs * pct / 100;
-      return saylNum(raw.revH100, { positive: true, max: 10000 }); })(),
-    revSource: (() => { const pct = saylNum(raw.revKnownPct, { positive: true, max: 100 });
-      const hrs = saylNum(raw.revKnownHours, { positive: true, max: 10000 });
+      return saylNum(rev100, { positive: true, max: 10000 }); })(),
+    revSource: (() => { const pct = saylNum(knownPct, { positive: true, max: 100 });
+      const hrs = saylNum(knownHours, { positive: true, max: 10000 });
       return pct && hrs ? 'مشتق من نقطة معروفة ' + pct + '% = ' + hrs + ' ساعة'
-        : saylNum(raw.revH100, { positive: true }) ? 'مشتق من نقطة معروفة 100% = ' + raw.revH100 + ' ساعة' : null; })(),
-    sprinklerFamily: typeof raw.sprinklerFamily === 'string' &&
-      /^[a-z0-9_.-]+$/i.test(raw.sprinklerFamily) ? raw.sprinklerFamily : null,
-    sprinklerSystem: typeof raw.sprinklerSystem === 'string' &&
-      /^[a-z0-9_.-]+$/i.test(raw.sprinklerSystem) ? raw.sprinklerSystem : null,
-    nominalAreaFeddan: saylNum(raw.nominalAreaFeddan, { positive: true, max: 1000000 }),
-    dropM: saylNum(raw.dropM, { min: 0, max: 100 }),
-    ridgeWidthM: saylNum(raw.ridgeWidthM, { positive: true, max: 100 }),
+        : saylNum(rev100, { positive: true }) ? 'مشتق من نقطة معروفة 100% = ' + rev100 + ' ساعة' : null; })(),
+    sprinklerFamily: typeof (raw.sprinklerFamily ?? raw.familyId ?? raw.family) === 'string' &&
+      /^[a-z0-9_.-]+$/i.test(raw.sprinklerFamily ?? raw.familyId ?? raw.family)
+      ? (raw.sprinklerFamily ?? raw.familyId ?? raw.family) : null,
+    sprinklerSystem: typeof (raw.sprinklerSystem ?? raw.systemId ?? raw.system) === 'string' &&
+      /^[a-z0-9_.-]+$/i.test(raw.sprinklerSystem ?? raw.systemId ?? raw.system)
+      ? (raw.sprinklerSystem ?? raw.systemId ?? raw.system) : null,
+    nominalAreaFeddan: saylNum(nominalFeddan, { positive: true, max: 1000000 }),
+    dropM: saylNum(raw.dropM ?? raw.drop, { min: 0, max: 100 }),
+    ridgeWidthM: saylNum(raw.ridgeWidthM ?? raw.ridgeWidth, { positive: true, max: 100 }),
     regulator,
     source: saylText(raw.source, 80) || null,
     extra: raw.extra && typeof raw.extra === 'object' && !Array.isArray(raw.extra)
@@ -127,7 +154,11 @@ function sanitizeDeviceProfile(raw) {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt.slice(0, 40) : null };
 }
 function sanitizeDeviceRegistry(raw) {
-  const list = raw && Array.isArray(raw.devices) ? raw.devices : Array.isArray(raw) ? raw : [];
+  const list = Array.isArray(raw) ? raw
+    : raw && Array.isArray(raw.devices) ? raw.devices
+    : raw && Array.isArray(raw.profiles) ? raw.profiles
+    : raw && Array.isArray(raw.items) ? raw.items
+    : raw && raw.registry ? sanitizeDeviceRegistry(raw.registry).devices : [];
   const devices = [], ids = new Set(), names = new Set();
   for (const item of list.slice(0, SAYL_DEVICE_LIMIT)) {
     const d = sanitizeDeviceProfile(item); if (!d) continue;
@@ -136,7 +167,9 @@ function sanitizeDeviceRegistry(raw) {
     if (names.has(d.name.toLocaleLowerCase('ar'))) continue;
     ids.add(d.id); names.add(d.name.toLocaleLowerCase('ar')); devices.push(d);
   }
-  const selectedId = raw && devices.some(d => d.id === raw.selectedId) ? raw.selectedId : null;
+  const selectedRaw = raw && (raw.selectedId ?? raw.selectedDeviceId ?? raw.currentDeviceId);
+  const selectedId = devices.some(d => d.id === selectedRaw) ? selectedRaw
+    : raw && devices.some(d => d.name === raw.selectedName) ? devices.find(d => d.name === raw.selectedName).id : null;
   return { schemaVersion: SAYL_DEVICE_SCHEMA_VERSION, version: SAYL_DEVICE_SCHEMA_VERSION, selectedId, devices };
 }
 function deviceComputedArea(profile) {
@@ -238,6 +271,223 @@ function mergeDeviceRegistryImport(existingRaw, incomingRaw) {
   if (!existing.selectedId && incoming.selectedId) existing.selectedId = incoming.selectedId;
   return existing;
 }
+/* تصدير واحد يرجع كل حالة محفوظة، واستيراد يدمج ولا يستبدل.
+   القيم الحالية غير الفارغة تكسب؛ التعارض في قوائم مسماة يبقى نسخة
+   إضافية باسم مميز، فلا جهاز أو تصميم يضيع ولا قيمة مستخدم تتكتب فوقها. */
+const SAYL_EXPORT_SCHEMA_VERSION = 1;
+const SAYL_STORAGE_KEYS = {
+  registry: SAYL_DEVICES_KEY,
+  savedDesigns: 'sayl-saved-designs-v1',
+  speedDevices: 'sayl-speed-devices-v1',
+  areaSettings: 'sayl-area-settings-v1',
+  sheetState: 'pivot-nozzle-design-v2',
+  deviceRecord: 'sayl-device-record-v1',
+  sheetViews: 'sayl-sheet-views-v1',
+  sheetResults: 'sayl-sheet-results-v1',
+  sheetSumAreaOptOut: 'sayl-sheet-sum-area-optout-v1',
+  sheetFilterLossOptOut: 'sayl-sheet-filter-loss-optout-v1',
+  sheetSpanNozzlesOptOut: 'sayl-sheet-span-nozzles-optout-v1',
+  speedResults: 'sayl-speed-results-v1',
+  areaResults: 'sayl-area-results-v1',
+  areaResultsVersion: 'sayl-area-results-version',
+  theme: 'sayl-theme'
+};
+function saylClone(v) {
+  return v == null ? v : JSON.parse(JSON.stringify(v));
+}
+function saylStorageRead(storage, key) {
+  try {
+    const raw = storage.getItem(key);
+    if (raw == null) return null;
+    try { return JSON.parse(raw); } catch (e) { return raw; }
+  } catch (e) { return null; }
+}
+function saylStorageWrite(storage, key, value) {
+  if (value == null) return;
+  storage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+}
+function buildSaylFullExport(storage, exportedAt) {
+  const values = {};
+  Object.entries(SAYL_STORAGE_KEYS).forEach(([field, key]) => {
+    values[field] = saylStorageRead(storage, key);
+  });
+  const registry = sanitizeDeviceRegistry(values.registry);
+  const areaSettings = values.areaSettings && typeof values.areaSettings === 'object'
+    ? values.areaSettings : null;
+  const storageSnapshot = {};
+  Object.entries(SAYL_STORAGE_KEYS).forEach(([field, key]) => {
+    storageSnapshot[key] = saylClone(values[field]);
+  });
+  return {
+    kind: 'sayl-full-export',
+    exportSchemaVersion: SAYL_EXPORT_SCHEMA_VERSION,
+    schemaVersion: SAYL_DEVICE_SCHEMA_VERSION,
+    exportedAt: exportedAt || new Date().toISOString(),
+    registry,
+    devices: registry,
+    savedDesigns: Array.isArray(values.savedDesigns) ? values.savedDesigns : [],
+    speedDevices: Array.isArray(values.speedDevices) ? values.speedDevices : [],
+    areaSettings,
+    areaSeason: areaSettings ? {
+      planted: Array.isArray(areaSettings.planted) ? areaSettings.planted
+        : Array.isArray(areaSettings.plantedRidges) ? areaSettings.plantedRidges : [],
+      plantedSide: areaSettings.plantedSide || null
+    } : null,
+    sheetState: values.sheetState,
+    state: values.sheetState,
+    deviceRecord: values.deviceRecord,
+    record: values.deviceRecord,
+    sheetViews: values.sheetViews,
+    sheetResults: values.sheetResults,
+    sheetOptOuts: {
+      sumArea: values.sheetSumAreaOptOut,
+      filterLoss: values.sheetFilterLossOptOut,
+      spanNozzles: values.sheetSpanNozzlesOptOut
+    },
+    speedResults: values.speedResults,
+    areaResults: values.areaResults,
+    areaResultsVersion: values.areaResultsVersion,
+    theme: values.theme,
+    storage: storageSnapshot
+  };
+}
+function writeSaylBackup(storage, reason, data) {
+  try {
+    const prior = saylStorageRead(storage, SAYL_DEVICES_BACKUP_KEY);
+    const snapshots = prior && Array.isArray(prior.snapshots) ? prior.snapshots.slice(-4)
+      : prior ? [{ backedUpAt: prior.backedUpAt || null, reason: prior.reason || 'prior',
+          data: prior.data }] : [];
+    const entry = { backedUpAt: new Date().toISOString(), reason, data: saylClone(data) };
+    snapshots.push(entry);
+    storage.setItem(SAYL_DEVICES_BACKUP_KEY, JSON.stringify({
+      ...entry, snapshots }));
+    return true;
+  } catch (e) { return false; }
+}
+function saylIsEmpty(v) {
+  return v == null || v === '' || (Array.isArray(v) && !v.length) ||
+    (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length);
+}
+function mergeSaylValue(existing, incoming, key) {
+  if (saylIsEmpty(existing)) return saylClone(incoming);
+  if (saylIsEmpty(incoming)) return saylClone(existing);
+  if (Array.isArray(existing) && Array.isArray(incoming)) {
+    const primitive = [...existing, ...incoming].every(x => x == null ||
+      ['string','number','boolean'].includes(typeof x));
+    if (!primitive) return saylClone(existing);
+    if (['results','selectedResults','selectedViews'].includes(key))
+      return [...new Set([...existing, ...incoming])];
+    const out = [];
+    for (let i = 0; i < Math.max(existing.length, incoming.length); i++)
+      out[i] = saylIsEmpty(existing[i]) ? saylClone(incoming[i]) : saylClone(existing[i]);
+    return out;
+  }
+  if (existing && incoming && typeof existing === 'object' && typeof incoming === 'object' &&
+      !Array.isArray(existing) && !Array.isArray(incoming)) {
+    const out = { ...saylClone(existing) };
+    Object.entries(incoming).forEach(([k, v]) => {
+      out[k] = k in out ? mergeSaylValue(out[k], v, k) : saylClone(v);
+    });
+    return out;
+  }
+  return saylClone(existing);
+}
+function mergeSaylNamedList(existingRaw, incomingRaw, suffix) {
+  const out = Array.isArray(existingRaw) ? saylClone(existingRaw).filter(x => x && typeof x === 'object') : [];
+  const incoming = Array.isArray(incomingRaw) ? incomingRaw : [];
+  incoming.forEach(item => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+    const name = saylText(item.name, 80);
+    if (!name) return;
+    const same = out.find(x => (item.id && x.id === item.id) ||
+      saylText(x.name, 80).toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'));
+    if (!same) { out.push(saylClone(item)); return; }
+    if (JSON.stringify(same) === JSON.stringify(item)) return;
+    let copyName = (name + suffix).slice(0, 80), n = 2;
+    while (out.some(x => saylText(x.name, 80).toLocaleLowerCase('ar') ===
+        copyName.toLocaleLowerCase('ar')))
+      copyName = (name + suffix + ' ' + (n++)).slice(0, 80);
+    let copyId = typeof item.id === 'string' && item.id ? (item.id + '-import').slice(0, 80) : null;
+    n = 2;
+    while (copyId && out.some(x => x.id === copyId))
+      copyId = (item.id + '-import-' + (n++)).slice(0, 80);
+    out.push({ ...saylClone(item), ...(copyId ? { id: copyId } : {}), name: copyName });
+  });
+  return out;
+}
+function normalizeSaylImportPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+    throw new Error('ملف JSON مش صالح للاستيراد');
+  const fromStorage = {};
+  const snapshot = payload.storage && typeof payload.storage === 'object' ? payload.storage
+    : payload.data && payload.data.storage && typeof payload.data.storage === 'object'
+      ? payload.data.storage : null;
+  if (snapshot) Object.entries(SAYL_STORAGE_KEYS).forEach(([field, key]) => {
+    if (key in snapshot) fromStorage[field] = snapshot[key];
+  });
+  const data = payload.data && typeof payload.data === 'object' ? payload.data : {};
+  const pick = (...vals) => vals.find(v => v !== undefined);
+  const areaSettings = pick(payload.areaSettings, data.areaSettings, fromStorage.areaSettings,
+    payload.areaSeason && (payload.areaSeason.lengths || payload.areaSeason.towerCount != null)
+      ? payload.areaSeason : undefined);
+  const season = payload.areaSeason && typeof payload.areaSeason === 'object'
+    ? payload.areaSeason : data.areaSeason;
+  return {
+    registry: pick(payload.registry, payload.devices, data.registry, data.devices,
+      fromStorage.registry),
+    savedDesigns: pick(payload.savedDesigns, data.savedDesigns, data.designs,
+      fromStorage.savedDesigns, payload.designs),
+    speedDevices: pick(payload.speedDevices, data.speedDevices, fromStorage.speedDevices),
+    areaSettings: season && areaSettings && typeof areaSettings === 'object'
+      ? mergeSaylValue(areaSettings, {
+          planted: season.planted ?? season.plantedRidges,
+          plantedSide: season.plantedSide }, 'areaSettings')
+      : season && !areaSettings
+        ? { planted: season.planted ?? season.plantedRidges ?? [],
+            plantedSide: season.plantedSide || 'center' }
+        : areaSettings,
+    sheetState: pick(payload.sheetState, payload.state, data.sheetState, data.state,
+      fromStorage.sheetState),
+    deviceRecord: pick(payload.deviceRecord, payload.record, data.deviceRecord, data.record,
+      fromStorage.deviceRecord),
+    sheetViews: pick(payload.sheetViews, data.sheetViews, fromStorage.sheetViews),
+    sheetResults: pick(payload.sheetResults, data.sheetResults, fromStorage.sheetResults),
+    sheetSumAreaOptOut: pick(payload.sheetOptOuts && payload.sheetOptOuts.sumArea,
+      fromStorage.sheetSumAreaOptOut),
+    sheetFilterLossOptOut: pick(payload.sheetOptOuts && payload.sheetOptOuts.filterLoss,
+      fromStorage.sheetFilterLossOptOut),
+    sheetSpanNozzlesOptOut: pick(payload.sheetOptOuts && payload.sheetOptOuts.spanNozzles,
+      fromStorage.sheetSpanNozzlesOptOut),
+    speedResults: pick(payload.speedResults, data.speedResults, fromStorage.speedResults),
+    areaResults: pick(payload.areaResults, data.areaResults, fromStorage.areaResults),
+    areaResultsVersion: pick(payload.areaResultsVersion, data.areaResultsVersion,
+      fromStorage.areaResultsVersion),
+    theme: pick(payload.theme, data.theme, fromStorage.theme)
+  };
+}
+function mergeSaylFullImport(storage, payload) {
+  const incoming = normalizeSaylImportPayload(payload);
+  writeSaylBackup(storage, 'before-import', buildSaylFullExport(storage));
+  const current = buildSaylFullExport(storage);
+  const merged = {};
+  merged.registry = mergeDeviceRegistryImport(current.registry, incoming);
+  merged.savedDesigns = mergeSaylNamedList(current.savedDesigns, incoming.savedDesigns,
+    ' (من استيراد)');
+  merged.speedDevices = mergeSaylNamedList(current.speedDevices, incoming.speedDevices,
+    ' (من استيراد)');
+  ['areaSettings','sheetState','deviceRecord','sheetViews','sheetResults',
+   'sheetSumAreaOptOut','sheetFilterLossOptOut','sheetSpanNozzlesOptOut',
+   'speedResults','areaResults','areaResultsVersion','theme'].forEach(field => {
+    merged[field] = mergeSaylValue(current[field], incoming[field], field);
+  });
+  Object.entries(SAYL_STORAGE_KEYS).forEach(([field, key]) => {
+    if (merged[field] !== undefined) saylStorageWrite(storage, key, merged[field]);
+  });
+  /* البيانات القديمة المستوردة تتحول لملفات جهاز أيضًا، من غير ما
+     تتخطى عشان فيه سجل موجود أصلًا. */
+  merged.registry = migrateLegacyDevices(storage);
+  return merged;
+}
 function profileFromSheetState(name, state, source) {
   const st = state || {}, metric = st.units !== 'imperial';
   const q = saylNum(st.Q, { positive: true });
@@ -267,12 +517,15 @@ function profileFromSpeedDevice(d) {
 }
 function profileFromAreaState(state) {
   const st = state || {};
-  const lengths = Array.isArray(st.lengths)
-    ? st.lengths.map(x => saylNum(x, { positive: true })).filter(x => x != null) : [];
-  if (!lengths.length && saylNum(st.nominalFeddan) == null) return null;
-  return sanitizeDeviceProfile({ name: 'جهاز المساحة المحفوظ', source: 'حاسبة المساحة',
+  const rawLengths = st.lengths ?? st.towerLengths ?? st.spanLengths;
+  const lengths = Array.isArray(rawLengths)
+    ? rawLengths.map(x => saylNum(x, { positive: true })).filter(x => x != null) : [];
+  const nominal = st.nominalFeddan ?? st.nominalAreaFeddan ?? st.nominal;
+  if (!lengths.length && saylNum(nominal) == null) return null;
+  return sanitizeDeviceProfile({ name: st.deviceName || 'جهاز المساحة المحفوظ',
+    source: 'حاسبة المساحة',
     spans: lengths.map(lengthM => ({ lengthM, outlets: null, plugs: [] })),
-    nominalAreaFeddan: st.nominalFeddan, ridgeWidthM: st.ridgeWidth });
+    nominalAreaFeddan: nominal, ridgeWidthM: st.ridgeWidth ?? st.ridgeWidthM });
 }
 function addMigratedProfile(registry, profile) {
   if (!profile) return null;
@@ -313,17 +566,23 @@ function migrateLegacyDevices(storage) {
   const rawRegistry = read(SAYL_DEVICES_KEY);
   const registry = sanitizeDeviceRegistry(rawRegistry);
   let changed = false;
-  if (rawRegistry && JSON.stringify(rawRegistry) !== JSON.stringify(registry)) {
-    try { storage.setItem(SAYL_DEVICES_BACKUP_KEY, JSON.stringify({
-      backedUpAt: new Date().toISOString(), reason: 'schema-migration', data: rawRegistry })); } catch (e) {}
-    changed = true;
-  }
   const designs = read('sayl-saved-designs-v1');
-  if (!rawRegistry && (designs || read('sayl-speed-devices-v1') || read('sayl-area-settings-v1'))) {
-    try { storage.setItem(SAYL_DEVICES_BACKUP_KEY, JSON.stringify({
-      backedUpAt: new Date().toISOString(), reason: 'legacy-migration',
-      data: { designs, speedDevices: read('sayl-speed-devices-v1'),
-        areaSettings: read('sayl-area-settings-v1') } })); } catch (e) {}
+  const speedLegacy = read('sayl-speed-devices-v1');
+  const areaLegacy = read('sayl-area-settings-v1');
+  const registryNeedsConversion = !!rawRegistry &&
+    JSON.stringify(rawRegistry) !== JSON.stringify(registry);
+  const legacyNeedsMigration =
+    (Array.isArray(designs) && designs.some(d => d && typeof d === 'object' &&
+      !registry.devices.some(p => p.id === d.deviceId))) ||
+    (Array.isArray(speedLegacy) && speedLegacy.some(d => d && d.name &&
+      !registry.devices.some(p => p.name.toLocaleLowerCase('ar') ===
+        String(d.name).toLocaleLowerCase('ar')))) ||
+    (!!profileFromAreaState(areaLegacy) &&
+      !registry.devices.some(p => p.name === 'جهاز المساحة المحفوظ'));
+  if (registryNeedsConversion || legacyNeedsMigration) {
+    writeSaylBackup(storage, registryNeedsConversion ? 'schema-migration' : 'legacy-migration',
+      buildSaylFullExport(storage));
+    changed = true;
   }
   if (Array.isArray(designs)) {
     let designsChanged = false;
@@ -345,11 +604,10 @@ function migrateLegacyDevices(storage) {
       try { storage.setItem('sayl-saved-designs-v1', JSON.stringify(next)); } catch (e) {}
     }
   }
-  const speed = read('sayl-speed-devices-v1');
-  if (Array.isArray(speed)) speed.forEach(d => {
+  if (Array.isArray(speedLegacy)) speedLegacy.forEach(d => {
     if (addMigratedProfile(registry, profileFromSpeedDevice(d))) changed = true;
   });
-  const areaProfile = profileFromAreaState(read('sayl-area-settings-v1'));
+  const areaProfile = profileFromAreaState(areaLegacy);
   if (areaProfile && addMigratedProfile(registry, areaProfile)) changed = true;
   if (changed) {
     try { storage.setItem(SAYL_DEVICES_KEY, JSON.stringify(registry)); } catch (e) {}
@@ -381,7 +639,8 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
   migrateLegacyDevices(localStorage);
   window.SaylDevices = { key: SAYL_DEVICES_KEY, sanitizeDeviceRegistry, mergeDeviceRegistryImport, backupKey: SAYL_DEVICES_BACKUP_KEY,
     sanitizeDeviceProfile, deviceMissing, deviceDiff, deviceComputedArea, deviceAreaHa,
-    stripSheetDeviceFacts,
+    stripSheetDeviceFacts, buildFullExport: () => buildSaylFullExport(localStorage),
+    mergeFullImport: payload => mergeSaylFullImport(localStorage, payload),
     load() { try { return sanitizeDeviceRegistry(JSON.parse(localStorage.getItem(SAYL_DEVICES_KEY) || 'null')); }
       catch (e) { return sanitizeDeviceRegistry(null); } },
     save(registry) { localStorage.setItem(SAYL_DEVICES_KEY,
@@ -533,31 +792,17 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       refresh(message || (profile ? 'اتعبّى ملف «' + profile.name + '» في الأداة.' : ''));
     }
     $('saylDevicesExport').addEventListener('click', () => {
-      const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };
-      const payload = { kind: 'sayl-devices-export', schemaVersion: SAYL_DEVICE_SCHEMA_VERSION,
-        exportedAt: new Date().toISOString(), registry: window.SaylDevices.load(),
-        savedDesigns: read('sayl-saved-designs-v1') || [],
-        areaSeason: read('sayl-area-settings-v1') };
+      const payload = buildSaylFullExport(localStorage);
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = 'sayl-devices.json'; a.click(); URL.revokeObjectURL(a.href);
+      a.download = 'sayl-full-export.json'; a.click(); URL.revokeObjectURL(a.href);
     });
     $('saylDevicesImport').addEventListener('change', async e => {
       const file = e.target.files && e.target.files[0]; if (!file) return;
       try {
         const payload = JSON.parse(await file.text());
-        try { localStorage.setItem(SAYL_DEVICES_BACKUP_KEY, JSON.stringify({
-          backedUpAt: new Date().toISOString(), reason: 'before-import',
-          data: window.SaylDevices.load() })); } catch (err) {}
-        const merged = mergeDeviceRegistryImport(window.SaylDevices.load(), payload);
-        window.SaylDevices.save(merged);
-        if (Array.isArray(payload.savedDesigns)) {
-          const current = (() => { try { return JSON.parse(localStorage.getItem('sayl-saved-designs-v1') || '[]'); } catch (err) { return []; } })();
-          const names = new Set(current.map(d => d && d.name));
-          payload.savedDesigns.forEach(d => { if (d && d.name && !names.has(d.name)) current.push(d); });
-          localStorage.setItem('sayl-saved-designs-v1', JSON.stringify(current));
-        }
-        applySelected('اتستورد JSON بلا حذف أجهزة وبلا كتابة فوق قيم موجودة؛ الناقص بس اتملأ.');
+        mergeSaylFullImport(localStorage, payload);
+        applySelected('اتدمج JSON الشامل بلا حذف وبلا استبدال؛ القيم الموجودة فضلت، والتعارض بقى نسخة إضافية.');
       } catch (err) { $('saylDeviceStatus').textContent = 'تعذر الاستيراد: ' + err.message; }
       e.target.value = '';
     });
@@ -642,4 +887,6 @@ if (typeof module !== 'undefined') module.exports = {
   SAYL_DEVICES_KEY, sanitizeDeviceProfile, sanitizeDeviceRegistry, mergeDeviceRegistryImport, backupKey: SAYL_DEVICES_BACKUP_KEY, sanitizeDeviceSpan,
   deviceComputedArea, deviceAreaHa, deviceMissing, deviceDiff, mergeDeviceFacts,
   profileFromSheetState, profileFromSpeedDevice, profileFromAreaState,
-  stripSheetDeviceFacts, migrateLegacyDevices, fillEmptyDeviceFields, mergeDeviceRegistryImport, parseDeviceSpansText, deviceSpansText };
+  stripSheetDeviceFacts, migrateLegacyDevices, fillEmptyDeviceFields, mergeDeviceRegistryImport, parseDeviceSpansText, deviceSpansText,
+  SAYL_STORAGE_KEYS, buildSaylFullExport, normalizeSaylImportPayload, mergeSaylFullImport,
+  mergeSaylValue, mergeSaylNamedList, writeSaylBackup };

@@ -5050,45 +5050,40 @@ if (typeof document !== 'undefined') {
       }
     });
     on('exportRecord', 'click', () => {
-      const payload = { kind: 'sayl-device-record', record: deviceRecord() ||
-        { name: $('metaDevice').value.trim(), version: currentVersion() },
-        state: stripProjectData(collectState(), true),
-        savedDesigns: savedDesignsForShare(savedDesigns, true),
-        devices: window.SaylDevices ? window.SaylDevices.load() : null };
+      saveState();
+      const payload = window.SaylDevices && window.SaylDevices.buildFullExport
+        ? window.SaylDevices.buildFullExport()
+        : { kind: 'sayl-full-export', record: deviceRecord() ||
+            { name: $('metaDevice').value.trim(), version: currentVersion() },
+            state: stripProjectData(collectState(), true),
+            savedDesigns: savedDesignsForShare(savedDesigns, true) };
+      if (!payload.deviceRecord) {
+        payload.deviceRecord = deviceRecord() ||
+          { name: $('metaDevice').value.trim(), version: currentVersion() };
+        payload.record = payload.deviceRecord;
+      }
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = 'sayl-device-record.json'; a.click(); URL.revokeObjectURL(a.href);
+      a.download = 'sayl-full-export.json'; a.click(); URL.revokeObjectURL(a.href);
     });
     on('importRecordFile', 'change', async e => {
       const file = e.target.files && e.target.files[0]; if (!file) return;
       try {
         const payload = JSON.parse(await file.text());
-        if (!payload || !payload.state) throw new Error('ملف بلا حالة جهاز');
-        const existing = deviceRecord();
-        if (existing && !confirm('استيراد سجل جهاز سيكتب فوق سجلك المحلي الحالي (' +
-          (existing.name || 'بلا اسم') + ' إصدار ' + existing.version + '). أكتب فوقه؟')) return;
-        const rec = payload.record || {};
-        transferredFrom = rec.name || 'جهاز آخر';
-        localStorage.setItem(RECORD_KEY, JSON.stringify({ name: rec.name || '',
-          version: rec.version || 1, hash: stateHash(stripProjectData(payload.state, true)),
-          origin: 'imported', transferredFrom, updatedAt: new Date().toISOString() }));
+        if (!payload || typeof payload !== 'object') throw new Error('ملف JSON مش صالح');
+        if (!window.SaylDevices || !window.SaylDevices.mergeFullImport)
+          throw new Error('وحدة ملف الجهاز غير محملة');
+        const merged = window.SaylDevices.mergeFullImport(payload);
         importedFromLink = false; linkVersion = null;
-        const importState = { ...payload.state };
-        if (payload.devices && window.SaylDevices) {
-          try { localStorage.setItem(window.SaylDevices.backupKey, JSON.stringify({
-            backedUpAt: new Date().toISOString(), reason: 'import',
-            data: window.SaylDevices.load() })); } catch (err) {}
-          window.SaylDevices.save(window.SaylDevices.mergeDeviceRegistryImport(
-            window.SaylDevices.load(), payload));
-        }
-        const importedDesigns = sanitizeSavedDesigns(payload.savedDesigns || importState.savedDesigns);
+        savedDesigns = sanitizeSavedDesigns(merged.savedDesigns);
+        const importState = { ...(merged.sheetState || {}) };
         delete importState.savedDesigns;
         applyState(importState); hasCalculated = true; editingInputs = false;
-        if (importedDesigns.length)
-          setSavedDesigns(mergeSavedDesigns(savedDesigns, importedDesigns),
-            'اتستوردت ' + importedDesigns.length + ' تصاميم محفوظة.');
+        setSavedDesigns(savedDesigns,
+          'اتدمج JSON الشامل بلا حذف وبلا استبدال؛ التعارض بقى نسخة إضافية.');
         renderSpanBoxes(); syncRecipe(); run(false); renderViewBoxes(); applyViews(); renderDeviceRecord();
-      } catch (err) { alert('تعذر استيراد سجل الجهاز: ' + err.message); }
+        document.dispatchEvent(new CustomEvent('sayl:apply-device', { detail: {} }));
+      } catch (err) { alert('تعذر استيراد JSON الشامل: ' + err.message); }
       e.target.value = '';
     });
     on('windFetch', 'click', fetchWind);
