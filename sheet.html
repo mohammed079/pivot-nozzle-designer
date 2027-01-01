@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101-forced-min-size-v1">
+<link rel="stylesheet" href="styles.css?v=20270101-items5-7-v1">
 </head>
 <body class="sheet-page not-calculated">
 <header class="hero"><div class="hero-inner">
@@ -130,6 +130,16 @@
     <div class="field"><label for="Q" id="QLabel">تصرف البير (م³/ساعة)</label><input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
     <div class="field"><label for="IDmm">القطر الداخلي العام للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
     <div class="field"><label for="C">معامل الاحتكاك العام C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="80" max="160" step="any"><small>بين 80 و160. قطر/C خاص ببحر من مربعه، والفارغ يرث العام.</small><p class="err" id="err-C" hidden></p></div>
+    <details class="meta-fold field-wide" id="pipeIdHelper">
+      <summary>مساعد القطر الداخلي من الخارجي والسماكة (اختياري)</summary>
+      <p class="note">الحساب يستخدم القطر الداخلي وC المدخلين فوق. الصيغة <span dir="ltr">ID = OD − 2t</span>؛ كتابة الخارجي والسماكة لا تغيّر القطر الداخلي ولا الحساب، ولا تُملأ الخانة إلا بالزر.</p>
+      <div class="grid">
+        <div class="field"><label for="pipeOuterMm">القطر الخارجي للأنبوب (مم)</label><input id="pipeOuterMm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-pipeOuterMm" hidden></p></div>
+        <div class="field"><label for="pipeWallMm">سماكة جدار الأنبوب (مم)</label><input id="pipeWallMm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-pipeWallMm" hidden></p></div>
+      </div>
+      <button type="button" id="applyPipeIdHelper" class="ghost">احسب واملأ القطر الداخلي</button>
+      <p class="note" id="pipeIdHelperStatus" aria-live="polite"></p>
+    </details>
     <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
     <div class="field"><label for="dropHoseIdMm">القطر الداخلي لخرطوم الدروب (مم، اختياري)</label><input id="dropHoseIdMm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = فقد غير محسوب" min="0" max="200" step="any"><small>الفعلي لا الاسمي؛ إدخاله يفعّل فقد الخرطوم والوصلة.</small><p class="err" id="err-dropHoseIdMm" hidden></p></div>
     <div class="field"><label for="dropHoseLengthM">طول خرطوم الدروب الفعلي (م، اختياري)</label><input id="dropHoseLengthM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الدروب" min="0" max="20" step="any"><p class="err" id="err-dropHoseLengthM" hidden></p></div>
@@ -378,7 +388,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20270101-forced-min-size-v1"></script>
+<script src="app.js?v=20270101-items5-7-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>

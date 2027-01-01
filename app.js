@@ -1,7 +1,7 @@
 'use strict';
 /* سَيل — محرك عام بالمعادلات.
    الأساس: تصرف مطلوب بمساحة الحلقة، احتكاك Hazen-Williams قطعة قطعة،
-   q = k·n²·√P، مقاسات كاملة رتيبة افتراضيًا وأنصاف اختيارية مطفأة افتراضيًا. لا جداول مصنّع خلية بخلية،
+   q = k·n²·√P، مقاسات كاملة لأقرب مقاس موجود افتراضيًا بلا إجبار تدرج، وup97 خيار صريح، وأنصاف اختيارية مطفأة افتراضيًا. لا جداول مصنّع خلية بخلية،
    وغير الموثّق مخفي من الواجهة تمامًا حتى يتوثق بمصدر رسمي أو قياس حاسم. */
 const FAMILIES_DATA = (typeof FAMILIES !== 'undefined') ? FAMILIES
   : (typeof require !== 'undefined' ? require('./families.js') : []);
@@ -127,6 +127,20 @@ function hwPsi(Qgpm, Lm, C, IDm) {
   if (Qgpm <= 0 || Lm <= 0) return 0;
   const Q = Qgpm * 6.30902e-5; // m³/s
   return 10.67 * Lm * Math.pow(Q, 1.852) / (Math.pow(C, 1.852) * Math.pow(IDm, 4.8704)) * PSI_PER_M;
+}
+/* مساعد قطر اختياري فقط: ID = OD − 2t. لا يدخل الحساب ولا يملأ خانة
+   القطر الداخلي من نفسه؛ واجهة الشيت تستدعيه عند ضغط زر صريح فقط. */
+function pipeInnerDiameterMm(outerMm, wallMm) {
+  const outer = parseNumberInput(outerMm, { required: true,
+    label: 'القطر الخارجي للأنبوب', min: 0, exclusiveMin: true });
+  if (outer.error) throw new Error(outer.message);
+  const wall = parseNumberInput(wallMm, { required: true,
+    label: 'سماكة جدار الأنبوب', min: 0, exclusiveMin: true });
+  if (wall.error) throw new Error(wall.message);
+  const innerMm = Number((outer.value - 2 * wall.value).toFixed(6));
+  if (!(innerMm > 0)) throw new Error(
+    'سماكة جدار الأنبوب كبيرة: القطر الداخلي = الخارجي − 2×السماكة يجب أن يكون أكبر من صفر.');
+  return { outerMm: outer.value, wallMm: wall.value, innerMm };
 }
 /* فقد خرطوم الدروب والوصلة: اختياري كليًا. بلا قطر داخلي مدخل لا فقد
    محسوبًا ويبقى مسار main حرفيًا؛ وبقطر مدخل: احتكاك Hazen–Williams على
@@ -4718,9 +4732,37 @@ if (typeof document !== 'undefined') {
       renderSpanBoxes(); syncRecipe(); applyUnitLabels(); saveState(); run(false);
       renderViewBoxes(); applyViews();
     });
+    if ($('applyPipeIdHelper')) $('applyPipeIdHelper').addEventListener('click', () => {
+      const status = $('pipeIdHelperStatus');
+      const outerEl = $('pipeOuterMm'), wallEl = $('pipeWallMm');
+      try {
+        const helper = pipeInnerDiameterMm(outerEl ? outerEl.value : '',
+          wallEl ? wallEl.value : '');
+        const previous = $('IDmm') ? $('IDmm').value.trim() : '';
+        if ($('IDmm')) $('IDmm').value = String(helper.innerMm);
+        touchedFields.add('IDmm'); setFieldError('IDmm', '');
+        setFieldError('pipeOuterMm', ''); setFieldError('pipeWallMm', '');
+        if (status) status.textContent = 'القطر الداخلي = ' + helper.outerMm +
+          ' − 2×' + helper.wallMm + ' = ' + helper.innerMm + ' مم، واتملت خانته بالزر.' +
+          (previous && previous !== String(helper.innerMm)
+            ? ' القيمة السابقة كانت ' + previous + ' مم.' : '');
+        saveState(); run(false);
+      } catch (e) {
+        const outerParsed = parseNumberInput(outerEl ? outerEl.value : '',
+          { required: true, label: 'القطر الخارجي للأنبوب', min: 0, exclusiveMin: true });
+        const wallParsed = parseNumberInput(wallEl ? wallEl.value : '',
+          { required: true, label: 'سماكة جدار الأنبوب', min: 0, exclusiveMin: true });
+        setFieldError('pipeOuterMm', outerParsed.error ? outerParsed.message : '');
+        setFieldError('pipeWallMm', wallParsed.error ? wallParsed.message :
+          (!outerParsed.error ? e.message : ''));
+        if (status) status.textContent = e.message + ' لم تتغير خانة القطر الداخلي.';
+        const focusEl = outerParsed.error ? outerEl : wallEl;
+        if (focusEl) focusEl.focus();
+      }
+    });
     /* مغادرة حقل = إظهار خطئه هو فقط قبل أول حساب */
     document.querySelectorAll('.inputs input,.inputs select,.inputs textarea').forEach(el => {
-      if (!el.id) return;
+      if (!el.id || ['pipeOuterMm', 'pipeWallMm'].includes(el.id)) return;
       el.addEventListener('blur', () => markTouched(el.id === 'spans' ? 'spans' : el.id));
     });
     document.querySelectorAll('[data-preset]').forEach(btn =>
@@ -4787,6 +4829,7 @@ if (typeof document !== 'undefined') {
     });
     document.querySelectorAll('.inputs input,.inputs select').forEach(el =>
       el.addEventListener('change', () => {
+        if (['pipeOuterMm', 'pipeWallMm'].includes(el.id)) return;
         if (el.id) touchedFields.add(el.id);
         if (['family', 'system', 'autosys'].includes(el.id)) {
           /* نوع الرشاش يطبق فورًا حتى أثناء تعديل المدخلات، لا ينتظر «احسب» */
@@ -5023,7 +5066,7 @@ if (typeof document !== 'undefined') {
 }
 if (typeof module !== 'undefined') module.exports = { design, forward, roundNozzleSize, normalizeAllowHalfSizes, halfSizesAllowed, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, checkRegulator, REGULATOR_MODELS, REGULATOR_MODEL_IDS, regulatorFlowRange, verifyInstallation,
   assertSameSystem, convertSize, sizeDiameterMm, resolveSprinklerSelection,
-  DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
+  DEFAULT_FAMILY_BY_SYSTEM, toCSV, hwPsi, pipeInnerDiameterMm, positions, SYSTEMS, FAMILIES: FAMILIES_DATA,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, addAlternatePlugs, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
