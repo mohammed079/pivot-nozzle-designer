@@ -1,6 +1,6 @@
 /* سَيل PWA — تخزين إصدار عند التثبيت، بلا معالج fetch: الشبكة دائمًا أولًا ولا نسخة قديمة تحجب التحديث. */
 'use strict';
-const CACHE = 'sayl-pwa-v4';
+const CACHE = 'sayl-pwa-v5';
 const ASSETS = [
   './', './index.html', './sheet.html', './speed.html', './area.html',
   './help.html', './guide.html', './assumptions.html', './families.html', './report.html', './about.html',

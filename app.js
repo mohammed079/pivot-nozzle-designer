@@ -4170,6 +4170,47 @@ if (typeof document !== 'undefined') {
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
       ' — إصدار ' + currentVersion();
   }
+  function jumpToResult(view, targetId) {
+    const resultByView = { spanNozzles: 'spanNozzlesList', materials: 'materialsList',
+      install: 'installSheet' };
+    if (view && view !== 'warnings' && !selectedViews.includes(view)) {
+      selectedViews.push(view);
+      try { localStorage.setItem(VIEWS_KEY, JSON.stringify(selectedViews)); } catch (e) {}
+    }
+    const resultId = resultByView[view];
+    if (resultId && !selectedResults.includes(resultId)) {
+      selectedResults.push(resultId);
+      try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults)); } catch (e) {}
+    }
+    if (view === 'summary' && !selectedResults.some(id =>
+        RESULT_DEFS.some(d => d.id === id && d.view === 'summary'))) {
+      selectedResults.push('sumForward');
+      try { localStorage.setItem('sayl-sheet-results-v1', JSON.stringify(selectedResults)); } catch (e) {}
+    }
+    applyViews();
+    const target = $(targetId);
+    if (!target) return false;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.add('warn-flash');
+    setTimeout(() => target.classList.remove('warn-flash'), 2000);
+    return true;
+  }
+  function renderInstallJump(r, outputBlocked) {
+    const box = $('installJump'), spans = $('installJumpSpans'), input = $('installJumpOutlet');
+    if (!box || !spans) return;
+    const blocked = !!(outputBlocked && outputBlocked.length);
+    box.hidden = blocked || !r || !r.rows || !r.rows.length;
+    if (box.hidden) { spans.innerHTML = ''; return; }
+    spans.innerHTML = '<span>بحر:</span>' + r.spanMeta.map(meta =>
+      '<button type="button" data-install-span="' + meta.span + '">بحر ' + meta.span + '</button>').join('');
+    spans.querySelectorAll('[data-install-span]').forEach(btn =>
+      btn.addEventListener('click', () => jumpToResult('install', 'install-span-' + btn.dataset.installSpan)));
+    if (input) {
+      input.placeholder = '1–' + r.rows.length;
+      input.dataset.maxOutlet = String(r.rows.length);
+    }
+    const msg = $('installJumpMsg'); if (msg) msg.textContent = '';
+  }
   function renderGate(input, r) {
     const gate = $('calcGate'); if (!gate) return;
     gate.hidden = !hasCalculated;
@@ -4529,14 +4570,14 @@ if (typeof document !== 'undefined') {
 
       const outputBlocked = outputBlockers(r);
       let prevSpan = 0;
-      const zeroSep = m => `<tr class="tower-sep"><td colspan="13">بحر ${m.span} (برج ${m.span}) — طول البحر ${f2(m.lengthM, 1)} م · بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا مسافات ولا توزيع</td></tr>`;
+      const zeroSep = m => `<tr class="tower-sep" id="install-span-${m.span}"><td colspan="13">بحر ${m.span} (برج ${m.span}) — طول البحر ${f2(m.lengthM, 1)} م · بلا بخاخات — طول أنبوب فقط، بلا مواضع ولا مسافات ولا توزيع</td></tr>`;
       const sheetRows = r.rows.map(x => {
         let sep = '';
         if (x.span !== prevSpan) {
           const zeroBefore = r.spanMeta.filter(m => m.pipeOutlets === 0 && m.span > prevSpan && m.span < x.span)
             .map(zeroSep).join('');
           const meta = r.spanMeta[x.span - 1];
-          sep = `<tr class="tower-sep"><td colspan="13">${x.span === 1 ? 'المركز — بداية بحر 1 (برج 1)' : 'برج ' + (x.span - 1) + ' — بداية بحر ' + x.span + ' الذي يحمله برج ' + x.span} · طول البحر ${f2(meta.lengthM, 1)} م · ${meta.pipeOutlets} موضع أنبوب · ${meta.sprinklers} رشاش${meta.plugs ? ' · ' + meta.plugs + ' سدادة' : ''} · خطوة مخرج ${f2(meta.outletStepM)} م</td></tr>`;
+          sep = `<tr class="tower-sep" id="install-span-${x.span}"><td colspan="13">${x.span === 1 ? 'المركز — بداية بحر 1 (برج 1)' : 'برج ' + (x.span - 1) + ' — بداية بحر ' + x.span + ' الذي يحمله برج ' + x.span} · طول البحر ${f2(meta.lengthM, 1)} م · ${meta.pipeOutlets} موضع أنبوب · ${meta.sprinklers} رشاش${meta.plugs ? ' · ' + meta.plugs + ' سدادة' : ''} · خطوة مخرج ${f2(meta.outletStepM)} م</td></tr>`;
           prevSpan = x.span;
           sep = zeroBefore + sep;
         }
@@ -4559,6 +4600,8 @@ if (typeof document !== 'undefined') {
         : '<p class="note">طول الدروب موحّد لكل المخارج: ' + f2(input.dropM) + ' م' + (r.dropHose.enabled ? '؛ ' + esc(r.dropHose.basis) : '؛ فقد خرطومه غير محسوب لفراغ قطره الداخلي') + ' (ملاحظة لا عمود مكرر).</p>' +
         '<table class="sheet-table"><thead><tr><th>مخرج جهاز</th><th>موضع داخل البحر</th><th>رشاش شغال</th><th>مسافة من المركز م</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>مقاس ولون توضيحي</th><th>قطر فتحة</th><th>علامة</th><th>منظم</th><th>ضغط أنبوب عند المخرج / ضغط رشاش ' + (m ? 'بار' : 'psi') + '</th><th>تصرف مطلوب/فعلي ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>انحراف عن المطلوب %</th></tr></thead><tbody>' +
         sheetRows + '</tbody></table>';
+
+      renderInstallJump(r, outputBlocked);
 
       if ($('spanNozzles')) $('spanNozzles').innerHTML = outputBlocked.length
         ? '<p class="warn" role="alert"><b>فواني كل بحر محجوبة بمانع</b> — لا مقاسات تركيب حتى يزول المانع: ' +
@@ -4762,7 +4805,7 @@ if (typeof document !== 'undefined') {
       ['inputsPanel','inputsLine','savedDesignsPanel'].forEach(id => { if ($(id)) $(id).hidden = true; });
       if ($('viewPanel')) $('viewPanel').hidden = true;
       if ($('viewLine')) $('viewLine').hidden = true;
-      document.querySelectorAll('#calcMobile,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
+      document.querySelectorAll('#calcMobile,.result-jump,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
         .forEach(el => { el.hidden = true; });
     }
     const doCalc = () => {
@@ -4774,6 +4817,22 @@ if (typeof document !== 'undefined') {
     };
     if ($('calcMobile')) $('calcMobile').addEventListener('click', doCalc);
     if ($('calcMain')) $('calcMain').addEventListener('click', doCalc);
+    document.querySelectorAll('[data-jump-view]').forEach(btn =>
+      btn.addEventListener('click', () => jumpToResult(btn.dataset.jumpView, btn.dataset.jumpTarget)));
+    if ($('installJumpForm')) $('installJumpForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = $('installJumpOutlet'), msg = $('installJumpMsg');
+      const max = input ? Number(input.dataset.maxOutlet || 0) : 0;
+      const parsed = parseNumberInput(input ? input.value : '',
+        { required: true, label: 'رقم المخرج', integer: true, min: 1 });
+      if (parsed.error || !max || parsed.value > max) {
+        if (msg) msg.textContent = max ? 'اكتب رقم مخرج من 1 إلى ' + max + '.' : 'احسب الأول.';
+        if (input) input.focus();
+        return;
+      }
+      if (msg) msg.textContent = '';
+      jumpToResult('install', 'outlet-' + parsed.value);
+    });
     $('refresh').addEventListener('click', doCalc);
     if ($('fillExample')) $('fillExample').addEventListener('click', () => {
       const m = units === 'metric';

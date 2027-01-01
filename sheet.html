@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101-shared-device-v1">
+<link rel="stylesheet" href="styles.css?v=20270101-mobile-jump-v1">
 </head>
 <body class="sheet-page not-calculated">
 <header class="hero"><div class="hero-inner">
@@ -294,6 +294,14 @@
 <section class="panel calc-gate" id="calcGate" hidden aria-live="polite">
   <h2>التحذيرات</h2>
   <div id="mandatoryWarnings"></div>
+  <nav class="result-jump" aria-label="قفز لأقسام النتائج">
+    <span>روح لـ:</span>
+    <button type="button" data-jump-view="warnings" data-jump-target="calcGate">التحذيرات</button>
+    <button type="button" data-jump-view="spanNozzles" data-jump-target="spanNozzlesSection">فواني كل بحر</button>
+    <button type="button" data-jump-view="materials" data-jump-target="materialsSection">قائمة الشراء</button>
+    <button type="button" data-jump-view="install" data-jump-target="installSection">شيت التركيب</button>
+    <button type="button" data-jump-view="summary" data-jump-target="summary">التفاصيل الفنية</button>
+  </nav>
   <div class="units-row results-units"><span class="units-label">الوحدات</span>
     <div class="seg" role="group" aria-label="تبديل وحدات النتائج">
       <button type="button" id="unitMetric3" class="seg-btn on">متري</button>
@@ -341,6 +349,15 @@
 <section class="panel sheetwrap" id="installSection" data-view="install">
   <h2>شيت التركيب — مخرجًا بمخرج</h2>
   <p class="note">لون المقاس توضيحي لا لون مصنّع — طابِق رقم الفوهة. هامش الدخول هو الحاكم.</p>
+  <div class="install-jump" id="installJump" hidden>
+    <div class="install-jump-spans" id="installJumpSpans" aria-label="قفز لبحر في شيت التركيب"></div>
+    <form class="install-jump-outlet" id="installJumpForm">
+      <label for="installJumpOutlet">مخرج رقم</label>
+      <input id="installJumpOutlet" type="text" inputmode="numeric" autocomplete="off" dir="ltr">
+      <button type="submit">روح للمخرج</button>
+      <span class="install-jump-msg" id="installJumpMsg" aria-live="polite"></span>
+    </form>
+  </div>
   <div id="sheet" data-result="installSheet"></div>
 </section>
 
@@ -389,7 +406,7 @@
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
 <script src="devices.js?v=20270101-full-export-v1"></script>
-<script src="app.js?v=20270101-full-export-v1"></script>
+<script src="app.js?v=20270101-mobile-jump-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
