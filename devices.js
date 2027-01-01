@@ -648,7 +648,7 @@ function deviceSpansText(profile) {
 if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
   migrateLegacyDevices(localStorage);
   window.SaylDevices = { key: SAYL_DEVICES_KEY, sanitizeDeviceRegistry, mergeDeviceRegistryImport, backupKey: SAYL_DEVICES_BACKUP_KEY,
-    sanitizeDeviceProfile, deviceMissing, deviceDiff, deviceComputedArea, deviceAreaHa,
+    sanitizeDeviceProfile, deviceMissing, deviceDiff, deviceComputedArea, deviceAreaHa, parseDeviceSpansText, deviceSpansText,
     stripSheetDeviceFacts, buildFullExport: () => buildSaylFullExport(localStorage),
     mergeFullImport: payload => mergeSaylFullImport(localStorage, payload),
     load() { try { return sanitizeDeviceRegistry(JSON.parse(localStorage.getItem(SAYL_DEVICES_KEY) || 'null')); }
