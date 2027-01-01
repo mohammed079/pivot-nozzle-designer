@@ -1293,7 +1293,8 @@ function design(input) {
       regMarginPipePsi: reg ? pPipeWorst - reg.needPsi : null,
       regNeedPsi: reg ? reg.needPsi : null,
       nCont: mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize, familyId),
-      nFull: null, nFullBeforeCap: null, capAdjusted: false };
+      nFull: null, nFullBeforeCap: null, capAdjusted: false,
+      forcedMin: false, forcedMinReason: null, forcedMinSize: null };
   });
   const endPipe = rows[N - 1].pPipe;
   if (!(endPipe > 0)) throw new Error(
@@ -1466,6 +1467,55 @@ function design(input) {
     unforcedMaxAbsPct: Math.max(0, ...liveRows.filter(x => x.nCont >= effectiveMinSize)
       .map(x => Math.abs(x.deviationPct || 0))),
     basis: 'انحراف تصرف فعلي عن مطلوب لكل مخرج شغال، مرجح بالتصرف المطلوب' };
+  /* بند 4: إظهار المخارج التي فرضها الحد الأدنى الفعلي، بلا تغيير الافتراضي
+     إلى أدنى العائلة وبلا تغيير أي مقاس. السبب يفرق بين أصغر مقاس بداية
+     المختار وأدنى مقاس موجود للعائلة؛ أول مخرج شغال يبقى له تحذيره المنفصل
+     بعتبتيه، ويُسمى هنا إن كان ضمن المفروضة لا يُدمج التحذيران. */
+  const forcedMinReason = selectableRange && minSize < selectableRange[0] ? 'family'
+    : selectableRange && minSize === selectableRange[0] ? 'both' : 'user';
+  const forcedMinReasonAr = forcedMinReason === 'family'
+    ? 'أدنى مقاس موجود للعائلة #' + selectableRange[0] +
+      ' (أصغر مقاس بداية المختار #' + minSize + ' لا يخفضه)'
+    : forcedMinReason === 'both'
+      ? 'أصغر مقاس بداية المختار وأدنى مقاس موجود للعائلة معًا #' + effectiveMinSize
+      : 'أصغر مقاس بداية المختار #' + effectiveMinSize +
+        (selectableRange ? ' (أدنى مقاس موجود للعائلة #' + selectableRange[0] + ')' : '');
+  rows.forEach(row => {
+    row.forcedMin = row.mark !== 'plug' && row.nCont != null &&
+      row.nCont < effectiveMinSize - 1e-9;
+    row.forcedMinReason = row.forcedMin ? forcedMinReason : null;
+    row.forcedMinSize = row.forcedMin ? effectiveMinSize : null;
+  });
+  const forcedMinRows = liveRows.filter(row => row.forcedMin);
+  const forcedMin = {
+    count: forcedMinRows.length,
+    effectiveMinSize, userMinSize: minSize,
+    familyMinSize: selectableRange ? selectableRange[0] : null,
+    reason: forcedMinReason, reasonAr: forcedMinReasonAr,
+    outlets: forcedMinRows.map(row => row.i),
+    spans: [...new Set(forcedMinRows.map(row => row.span))],
+    rows: forcedMinRows.map(row => ({
+      outlet: row.i, span: row.span, spanOutlet: row.spanOutlet,
+      distanceM: row.r, mark: row.mark, continuousSize: row.nCont,
+      selectedSize: row.nFull, forcedMinSize: effectiveMinSize,
+      reason: forcedMinReason,
+      requiredGpm: row.qReq, deliveredGpm: row.qActual,
+      requiredPerNozzleGpm: row.qSide,
+      deliveredPerNozzleGpm: row.qActual / (row.mark === 'dual' ? 2 : 1),
+      deviationPct: row.deviationPct,
+      isFirstLiveOutlet: liveRows.length > 0 && row.i === liveRows[0].i })),
+    requiredGpm: forcedMinRows.reduce((a, row) => a + row.qReq, 0),
+    deliveredGpm: forcedMinRows.reduce((a, row) => a + row.qActual, 0),
+    firstLiveOutlet: liveRows.length ? liveRows[0].i : null,
+    firstLiveForced: forcedMinRows.some(row => liveRows.length && row.i === liveRows[0].i),
+    basis: 'مخرج مفروض مقاسًا إذا كان مقاسه المستمر دون الحد الأدنى الفعلي؛ العرض والتحذير فقط، بلا تغيير الافتراضي أو المقاس أو الحساب' };
+  forcedMin.excessGpm = forcedMin.deliveredGpm - forcedMin.requiredGpm;
+  forcedMin.excessPct = forcedMin.requiredGpm > 0
+    ? forcedMin.excessGpm / forcedMin.requiredGpm * 100 : null;
+  forcedMin.minDeviationPct = forcedMinRows.length
+    ? Math.min(...forcedMinRows.map(row => row.deviationPct)) : null;
+  forcedMin.maxDeviationPct = forcedMinRows.length
+    ? Math.max(...forcedMinRows.map(row => row.deviationPct)) : null;
 
   const counts = {};
   rows.forEach(row => { if (row.nFull != null) counts[row.nFull] = (counts[row.nFull] || 0) + (row.mark === 'dual' ? 2 : 1); });
@@ -1569,6 +1619,23 @@ function design(input) {
         '، وحلقة أول شغال ' + firstLiveRow.b0.toFixed(2) + '–' +
         firstLiveRow.b1.toFixed(2) + ' م. تحذير لا مانع ولا يغيّر المقاسات: ' +
         'أول فوهة لا تتحجّم صغيرًا كفاية لهذا المطلوب، فراجع سد أول موضع/المواضع الأولى أو خفض أصغر مقاس بداية إن وُجد مقاس منشور أصغر أو تغيير العائلة قبل الاعتماد.' });
+  if (forcedMin.count) warnings.push({ code: 'FORCED_MIN_SIZE',
+    text: forcedMin.count + ' مخرجًا مفروضًا على ' + forcedMinReasonAr +
+      ': ' + forcedMin.rows.map(row => 'مخرج ' + row.outlet + ' (بحر ' + row.span +
+        '، مستمر #' + row.continuousSize.toFixed(2) + ' ومختار #' + row.selectedSize +
+        '، مطلوب ' + row.requiredGpm.toFixed(2) + ' ومسلَّم ' +
+        row.deliveredGpm.toFixed(2) + ' جالون/دقيقة، انحراف ' +
+        (row.deviationPct >= 0 ? '+' : '') + row.deviationPct.toFixed(1) + '%)').join('؛ ') +
+      '. مجموع مطلوبها ' + forcedMin.requiredGpm.toFixed(2) +
+      ' ومسلَّمها ' + forcedMin.deliveredGpm.toFixed(2) +
+      ' جالون/دقيقة، بزيادة ' + forcedMin.excessGpm.toFixed(2) + ' (' +
+      (forcedMin.excessPct >= 0 ? '+' : '') + forcedMin.excessPct.toFixed(1) +
+      '%). ' + (forcedMin.firstLiveForced
+        ? 'أولها هو أول مخرج شغال (مخرج ' + forcedMin.firstLiveOutlet +
+          ')، وتحذير أول مخرج المنفصل يبقى بعتبة مطلوب 0.2 جالون/دقيقة واختبار 25% ولا يُدمج هنا. '
+        : 'أول مخرج شغال (مخرج ' + forcedMin.firstLiveOutlet +
+          ') ليس ضمن المفروضة، وتحذيره المنفصل يبقى بعتبتيه. ') +
+      'تحذير عرض فقط: لا يغيّر الافتراضي إلى أدنى العائلة ولا أي مقاس أو حساب؛ راجع أصغر مقاس بداية والعائلة وسد/تباعد المواضع الأولى قبل الاعتماد أو طلب قطع الغيار.' });
   const flowBasis = flowBasisFor(systemId, familyId);
   const approxRows = rows.filter(x => x.nFull != null && x.flowCoeffApproximate);
   if (approxRows.length) warnings.push({ code: 'FLOW_COEFF_APPROXIMATE',
@@ -1867,7 +1934,7 @@ function design(input) {
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
     capAdjustedOutlets: capAdjustedRows.map(row => row.i), frictionSegments,
-    radialUniformityPct, cuhPct: radialUniformityPct, requiredDeviation, firstOutletCheck,
+    radialUniformityPct, cuhPct: radialUniformityPct, requiredDeviation, forcedMin, firstOutletCheck,
     avgCont: rows.filter(x => x.nCont != null).reduce((a, x) => a + x.nCont, 0) / rows.filter(x => x.nCont != null).length,
     avgFull: rows.filter(x => x.nFull != null).reduce((a, x) => a + x.nFull, 0) / rows.filter(x => x.nFull != null).length,
     forward: fwd, forwardDiffPct,
@@ -2130,7 +2197,7 @@ function toCSV(result, meta) {
     return ['# BLOCKED / PURCHASE BLOCKED - مانع يوقف الشيت وقائمة المواد وCSV والطباعة، لا مقاسات ولا أعداد',
       ...blockers.map(w => '# ' + w.code + ': ' + w.text)].join('\n');
   }
-  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','elevation_m','elevation_head_psi','span_pipe_id_mm','span_pipe_c','drop_hose_id_mm','drop_hose_length_m','drop_hose_c','drop_fitting_k','drop_hose_loss_design_psi','drop_hose_loss_actual_psi','regulator_position','regulator_inlet_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full','size_before_cap','cap_adjusted','elevation_amplitude_m','pipe_worst_azimuth_psi','regulator_inlet_worst_azimuth_psi','sprinkler_worst_azimuth_psi'];
+  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','elevation_m','elevation_head_psi','span_pipe_id_mm','span_pipe_c','drop_hose_id_mm','drop_hose_length_m','drop_hose_c','drop_fitting_k','drop_hose_loss_design_psi','drop_hose_loss_actual_psi','regulator_position','regulator_inlet_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full','size_before_cap','cap_adjusted','elevation_amplitude_m','pipe_worst_azimuth_psi','regulator_inlet_worst_azimuth_psi','sprinkler_worst_azimuth_psi','forced_min_size','forced_min_reason','forced_min_effective_size'];
   const lines = [head.join(',')];
   result.rows.forEach(x => lines.push([x.i, x.span, x.spanOutlet == null ? '' : x.spanOutlet,
     x.sprinklerNo == null ? '' : x.sprinklerNo, x.r.toFixed(2), x.outletStep.toFixed(3),
@@ -2158,7 +2225,9 @@ function toCSV(result, meta) {
     x.elevationAmplitudeM == null ? '' : x.elevationAmplitudeM.toFixed(3),
     x.pPipeWorst == null ? '' : x.pPipeWorst.toFixed(2),
     x.pRegInletWorst == null ? '' : x.pRegInletWorst.toFixed(2),
-    x.pNozWorst == null ? '' : x.pNozWorst.toFixed(2)].join(',')));
+    x.pNozWorst == null ? '' : x.pNozWorst.toFixed(2),
+    x.forcedMin ? 'yes' : '', x.forcedMinReason || '',
+    x.forcedMinSize == null ? '' : x.forcedMinSize].join(',')));
   lines.push('', 'size,count');
   Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]).forEach(([n, c]) => lines.push(n + ',' + c));
   if (meta) lines.unshift('# ' + meta);
@@ -2459,7 +2528,7 @@ function metricSummary(result) {
     endPipeBar: result.forward.pipeEnd * PSI_TO_BAR, endNozzleBar: result.forward.pNozEnd * PSI_TO_BAR,
     avgFull: result.avgFull, avgCont: result.avgCont, depthMmDay: result.grossDepthMmDay,
     radialUniformityPct: result.radialUniformityPct, cuhPct: result.radialUniformityPct,
-    requiredDeviation: result.requiredDeviation,
+    requiredDeviation: result.requiredDeviation, forcedMin: result.forcedMin,
     irrigatedAreaHa: result.irrigatedAreaM2 / 10000, totalAreaHa: result.totalAreaM2 / 10000,
     unirrigatedAreaHa: result.unirrigatedAreaM2 / 10000, roundingMode: result.roundingMode,
     allowHalfSizes: !!result.allowHalfSizes, sizeStep: result.sizeStep || 1,
@@ -2598,6 +2667,7 @@ const RESULT_DEFS = [
   { id: 'sumArea', view: 'summary', label: 'مساحة مروية وغير مروية' },
   { id: 'sumCuh', view: 'summary', label: 'انتظام التوزيع الشعاعي النظري' },
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
+  { id: 'sumForcedMin', view: 'summary', label: 'المخارج المفروضة على أصغر مقاس' },
   { id: 'sumVelocity', view: 'summary', label: 'سرعة الماء في أقصى قطعة' },
   { id: 'sumSpeedIntensity', view: 'summary', label: 'سرعة البرج الأخير وشدة آخر رشاش' },
   { id: 'sumFilterLoss', view: 'summary', label: 'سيناريو فقد المرشح المتسخ' },
@@ -2667,6 +2737,7 @@ function warningTarget(w, result) {
   else if (w.code === 'COUNT_OVER_14') { view = 'install';
     const m = /#(\d+(?:\.\d+)?)/.exec(w.text); outlet = m ? first(r => r.nFull === +m[1]) : null; }
   else if (w.code === 'FIRST_OUTLET_DEVIATION_HIGH') { view = 'install'; outlet = first(r => r.mark !== 'plug'); }
+  else if (w.code === 'FORCED_MIN_SIZE') { view = 'install'; outlet = first(r => r.forcedMin); }
   else if (w.code === 'FAMILY_PRESSURE') { view = 'install'; outlet = rows.length ? rows[rows.length - 1].i : null; }
   else if (w.code === 'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED') { view = 'materials';
     const m = /بحر (\d+)/.exec(w.text); span = m ? +m[1] : null; }
@@ -2793,6 +2864,14 @@ function neoPrintHTML(result, opts = {}) {
       ['معدل التطبيق على المساحة المروية (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
       ['انتظام التوزيع الشعاعي النظري', n(result.radialUniformityPct, 1) + '% (تصرفات فونية مرجحة بالبعد؛ بلا نمط رشاش أو تراكب أو عرض مبلل أو رياح)'],
       ['انحراف عن التصرف المطلوب', 'متوسط مطلق ' + n(result.requiredDeviation.meanAbsPct, 1) + '% مرجح بالمطلوب؛ أقصى بلا قيد أصغر مقاس ' + n(result.requiredDeviation.unforcedMaxAbsPct, 1) + '%'],
+      ['المخارج المفروضة على أصغر مقاس', result.forcedMin && result.forcedMin.count
+        ? n(result.forcedMin.count, 0) + ' مخرجًا على ' + esc(result.forcedMin.reasonAr) +
+          ' — مخارج ' + result.forcedMin.outlets.join('، ') + ' (بحور ' +
+          result.forcedMin.spans.join('، ') + ')؛ مطلوبها ' + flow(result.forcedMin.requiredGpm) +
+          ' ومسلَّمها ' + flow(result.forcedMin.deliveredGpm) + '، انحرافها ' +
+          n(result.forcedMin.minDeviationPct, 1) + '% إلى ' +
+          n(result.forcedMin.maxDeviationPct, 1) + '%'
+        : 'لا شيء'],
       ['تقريب المقاس', (result.roundingMode === 'nearest' ? 'أقرب مقاس' : 'لأعلى بحد تصرف 97%') +
         (result.allowHalfSizes ? ' — أنصاف مقاسات مفعّلة بخطوات 0.5 (#7.5، #8.5 …)' : ' — مقاسات كاملة بلا أنصاف') ],
       ['حد عدد القطع لكل مقاس', result.cap14 == null ? 'مقفول — بلا حد' :
@@ -2934,12 +3013,13 @@ function neoPrintHTML(result, opts = {}) {
     sr.map(x => {
       const outletRows = result.rows.filter(r => r.span === x.span).map(r => {
         const plug = r.mark === 'plug';
-        return '<tr' + (r.capAdjusted ? ' class="cap-adjusted"' : '') + '><td>' + r.i + '</td><td>' + (r.spanOutlet == null ? '—' : r.spanOutlet) +
+        return '<tr' + (r.capAdjusted || r.forcedMin ? ' class="' + [r.capAdjusted ? 'cap-adjusted' : '', r.forcedMin ? 'forced-min' : ''].filter(Boolean).join(' ') + '"' : '') + '><td>' + r.i + '</td><td>' + (r.spanOutlet == null ? '—' : r.spanOutlet) +
           '</td><td>' + (plug ? '—' : r.sprinklerNo) + '</td><td>' +
           n(r.r, 1) + '</td><td>' + n(r.outletStep) + '</td><td>' + n(r.sprinklerSpacing) +
           '</td><td><b>' + (plug ? 'سدادة' : '#' + r.nFull) + '</b>' +
           (r.capAdjusted ? ' <span class="cap-mark">منقول لحد ' + result.cap14 + ': كان #' + r.nFullBeforeCap + '</span>' : '') + '</td><td>' +
           (r.mark === 'pc' ? 'جزئي الدائرة' : r.mark === 'dual' ? 'مزدوج ÷2' : plug ? 'سدادة' : '') +
+          (r.forcedMin ? ' مفروض على #' + r.forcedMinSize : '') +
           (r.capAdjusted ? ' منقول لفوق لحد العدد' : '') +
           '</td><td>' + (result.regulator && !plug
             ? 'مخرج ' +
@@ -3880,6 +3960,7 @@ if (typeof document !== 'undefined') {
     APPLICATION_INTENSITY_UNCHECKED: 'قطر ابتلال آخر رشاش من وثيقة المصنّع أو قياس عينة',
     DRY_SPAN_RENORMALIZED: 'مراجعة علامات السد الكامل والتصرف الكلي المقصود قبل الاعتماد',
     EDGE_PLUGS_UNIRRIGATED: 'مراجعة علامات السد في أول الجهاز وطرفه والتصرف الكلي المقصود قبل الاعتماد',
+    FORCED_MIN_SIZE: 'مراجعة أصغر مقاس بداية المختار وأدنى مقاس موجود للعائلة وسد/تباعد المواضع الأولى قبل الاعتماد أو طلب قطع الغيار',
     FIRST_OUTLET_DEVIATION_HIGH: 'مراجعة سد أول موضع/المواضع الأولى أو خفض أصغر مقاس بداية إن وُجد مقاس منشور أصغر أو تغيير العائلة، لأن أصغر مقاس متاح يسلّم أكثر من مطلوب أول مخرج شغال',
     DROP_HOSE_LOSS: 'قياس القطر الداخلي الفعلي لخرطوم الدروب وطوله ومعامل وصلته، أو ضغط الفوهة أثناء التشغيل',
     FILTER_LOSS_FOULING: 'قياس فقد المرشح نظيفًا ومتسخًا عند التصرف نفسه وضغط أول الخط أثناء التشغيل، وحد صيانة موديل المرشح من وثيقته',
@@ -4334,7 +4415,9 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumVelocity"><b>${f2(r.pipeVelocity.maxMps)} م/ث</b><span>سرعة الماء في أقصى قطعة (${esc(r.pipeVelocity.segmentLabel)}) — حد فحص معتاد 2.10 م/ث${r.pipeVelocity.overLimit ? ' — فوق الحد' : ''}</span></div>
           <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ شدة آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م' : 'غير مفحوصة بلا قطر ابتلال موثّق'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
+          <div class="card" data-result="sumForcedMin"><b>${r.forcedMin.count} مخرجًا</b><span>مفروضة على ${esc(r.forcedMin.reasonAr)}${r.forcedMin.count ? ' — مخارج ' + r.forcedMin.outlets.join('، ') + ' (بحور ' + r.forcedMin.spans.join('، ') + ')؛ مطلوبها ' + flow(r.forcedMin.requiredGpm) + ' ومسلَّمها ' + flow(r.forcedMin.deliveredGpm) : ''}</span></div>
         </div>
+        ${r.forcedMin.count ? '<details class="more-details" data-result="sumForcedMin"><summary>تفاصيل المخارج المفروضة على أصغر مقاس (' + r.forcedMin.count + ')</summary><div class="tablewrap"><table><thead><tr><th>المخرج</th><th>البحر</th><th>مستمر</th><th>مختار</th><th>مطلوب ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>مسلَّم ' + (m ? 'م³/ساعة' : 'GPM') + '</th><th>انحراف %</th><th>سبب الفرض</th></tr></thead><tbody>' + r.forcedMin.rows.map(x => '<tr><td>' + x.outlet + (x.isFirstLiveOutlet ? ' — أول شغال' : '') + '</td><td>' + x.span + '</td><td>#' + f2(x.continuousSize) + '</td><td>#' + x.selectedSize + '</td><td>' + f2(m ? x.requiredGpm * GPM_TO_M3H : x.requiredGpm) + '</td><td>' + f2(m ? x.deliveredGpm * GPM_TO_M3H : x.deliveredGpm) + '</td><td>' + f2(x.deviationPct, 1) + '</td><td>' + esc(r.forcedMin.reasonAr) + '</td></tr>').join('') + '</tbody></table></div><p class="note">عرض وتحذير فقط؛ الافتراضي والمقاسات والحساب لم تتغير. تحذير أول مخرج شغال منفصل بعتبة مطلوب 0.2 جالون/دقيقة واختبار 25%.</p></details>' : ''}
         ${filterLossCardHTML(r, press, flow)}
         <p class="note">${r.pipeOutlets} موضع أنبوب، ${r.sprinklerCount} رشاشًا${r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''} —
         احتكاك تصميمي حتى آخر مخرج ${press(r.fric)}، ضغط فوهة آخر مخرج الفعلي بعد الدروب ${press(r.forward.pNozEnd)}، متوسط مستمر #${f2(ms.avgCont)}.</p>
@@ -4436,10 +4519,10 @@ if (typeof document !== 'undefined') {
         const col = x.nFull != null ? sizeColor(input.systemId, x.nFull) : null;
         const pUnit = m ? 'بار' : 'psi', qUnit = m ? 'م³/ساعة' : 'GPM';
         const pv = psi => f2(m ? psi * PSI_TO_BAR : psi), qv = gpm => f2(m ? gpm * GPM_TO_M3H : gpm);
-        return sep + `<tr id="outlet-${x.i}"${x.capAdjusted ? ' class="cap-adjusted"' : ''}><td data-label="مخرج جهاز">${x.i}</td><td data-label="موضع داخل البحر">${x.spanOutlet}</td><td data-label="رشاش شغال">${isPlug ? '—' : x.sprinklerNo}</td><td data-label="مسافة من المركز م">${f2(x.r, 1)}</td><td data-label="خطوة مخرج م">${f2(x.outletStep)}</td><td data-label="تباعد رشاشات م">${f2(x.sprinklerSpacing)}</td>
+        return sep + `<tr id="outlet-${x.i}"${x.capAdjusted || x.forcedMin ? ' class="' + [x.capAdjusted ? 'cap-adjusted' : '', x.forcedMin ? 'forced-min' : ''].filter(Boolean).join(' ') + '"' : ''}><td data-label="مخرج جهاز">${x.i}</td><td data-label="موضع داخل البحر">${x.spanOutlet}</td><td data-label="رشاش شغال">${isPlug ? '—' : x.sprinklerNo}</td><td data-label="مسافة من المركز م">${f2(x.r, 1)}</td><td data-label="خطوة مخرج م">${f2(x.outletStep)}</td><td data-label="تباعد رشاشات م">${f2(x.sprinklerSpacing)}</td>
           <td class="size" data-label="مقاس ولون توضيحي">${isPlug ? 'سدادة' : '<span class="chip" style="background:' + col.css + '"></span>#' + x.nFull}${x.capAdjusted ? '<span class="cap-mark">منقول لحد ' + r.cap14 + ': كان #' + x.nFullBeforeCap + '</span>' : ''}</td>
           <td data-label="قطر فتحة">${col ? f2(col.diameterMm) + ' مم' : '—'}</td>
-          <td data-label="علامة">${x.mark === 'pc' ? 'جزئي الدائرة' : x.mark === 'dual' ? 'مزدوج ÷2' : isPlug ? 'سدادة' : ''}${x.capAdjusted ? ' منقول لفوق لحد العدد' : ''}</td>
+          <td data-label="علامة">${x.mark === 'pc' ? 'جزئي الدائرة' : x.mark === 'dual' ? 'مزدوج ÷2' : isPlug ? 'سدادة' : ''}${x.forcedMin ? ' مفروض على #' + x.forcedMinSize : ''}${x.capAdjusted ? ' منقول لفوق لحد العدد' : ''}</td>
           <td data-label="منظم">${r.regulatorPosition === 'outlet' && r.regulatorSetPsi != null && !isPlug ? 'مخرج ' + press(r.regulatorSetPsi) + (x.regOk ? '' : ' — جائع') + '<br>هامش دخول ' + pv(x.regMarginInletPsi) + ' ' + pUnit + '<br>هامش أنبوب وحده ' + pv(x.regMarginPipePsi) + ' ' + pUnit : '—'}</td>
           <td data-label="ضغط أنبوب عند المخرج / ضغط رشاش ${pUnit}">${pv(x.pPipe)} / ${pv(x.pNozActual)}</td>
           <td data-label="تصرف مطلوب/فعلي ${qUnit}">${qv(x.qReq)} / ${qv(x.qActual)}</td><td data-label="انحراف عن المطلوب %">${isPlug ? '—' : f2(x.deviationPct, 1)}</td></tr>`;

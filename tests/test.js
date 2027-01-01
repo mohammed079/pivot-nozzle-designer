@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*sheet-no-examples/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*forced-min-size/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1628,7 +1628,7 @@ t('عيوب طباعة Instinct: تعريف وحدات واحد وتسميات �
   /* جداول المخارج دفعات قصيرة: كل دفعة ≤20 صفًا وبرأسها تعريف البحر،
      و«تابع» للدفعات التالية، فكل صفحة مستمرة تقرأ لوحدها */
   const chunks = [...html.matchAll(/<table class="neo-table neo-outlet-chunk"><thead><tr class="neo-table-title"><th colspan="13">([^<]+)<\/th><\/tr>[\s\S]*?<tbody>([\s\S]*?)<\/tbody><\/table>/g)]
-    .map(m => ({ title: m[1], rows: (m[2].match(/<tr>/g) || []).length }));
+    .map(m => ({ title: m[1], rows: (m[2].match(/<tr(?:\s|>)/g) || []).length }));
   assert.ok(chunks.length >= 8, 'دفعات مخارج لكل بحر: ' + chunks.length);
   assert.ok(chunks.every(c => c.rows >= 1 && c.rows <= 20), 'كل دفعة 20 صفًا كحد أقصى');
   assert.strictEqual(chunks.reduce((a, c) => a + c.rows, 0), 283, 'كل المخارج في الدفعات');
@@ -1968,9 +1968,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-sheet-no-examples-v1') &&
-    report.includes('app.js?v=20270101-sheet-no-examples-v1') &&
-    sheet.includes('styles.css?v=20270101-sheet-no-examples-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-forced-min-size-v1') &&
+    report.includes('app.js?v=20270101-forced-min-size-v1') &&
+    sheet.includes('styles.css?v=20270101-forced-min-size-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -3073,7 +3073,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*sheet-no-examples/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*forced-min-size/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3119,8 +3119,9 @@ t('خطأ إدخال الموبايل: حالة واحدة جنب احسب وف�
   const calculatedOnly = design({ Q: 500, spans: Array.from({ length: 6 }, () => [50, 25]),
     IDmm: 150, C: 150, dropM: 1.8, endP: 15, endBasis: 'pipe', minSize: 4,
     systemId: 'senninger_up3', familyId: 'senninger.super_spray' });
-  assert.strictEqual(visibleWarnings(calculatedOnly.warnings).length, 0,
-    'حالة اختبار بلا تحذيرات قائمة: ' + calculatedOnly.warnings.map(w => w.code).join(','));
+  assert.deepStrictEqual(visibleWarnings(calculatedOnly.warnings).map(w => w.code),
+    ['FORCED_MIN_SIZE'], 'المفروضة تحذير قائم لا يختفي');
+  calculatedOnly.warnings = []; /* عزل تحذير الضغط المحسوب وحده لاختبار عبارة الطباعة */
   assert.ok(!neoPrintHTML(calculatedOnly, {}).includes('لا تحذيرات خطر فعلي'),
     'الطباعة لا تنفي التحذير مع تحذير الضغط المحسوب وحده');
 });
@@ -3210,4 +3211,49 @@ t('فواني بلا أرقام مثال جاهزة: فتح فارغ وحفظ ي
     [['',''],[54,30]], 'حفظ فارغ وبحور فارغة تستعيد كما هي');
   assert.throws(() => design({ ...base, endP: '' }), /ضغط النهاية مطلوب/);
   assert.strictEqual(timingTable({ Q: 1000, L: 300 }).revHours100, null, 'لا زمن لفة افتراضي');
+});
+
+t('بند4: مخارج مفروضة على أصغر مقاس مبينة ومحذرة بلا تغيير افتراضي أو مقاس', () => {
+  const r = design({ ...base, minSize: 5 });
+  assert.strictEqual(r.effectiveMinSize, 5, 'الافتراضي/المختار #5 كما عبدالله، لا أدنى عائلة #4');
+  assert.strictEqual(r.forcedMin.count, 11);
+  assert.deepStrictEqual(r.forcedMin.outlets, [1,2,3,4,5,6,7,8,9,10,11]);
+  assert.deepStrictEqual(r.forcedMin.spans, [1]);
+  assert.strictEqual(r.forcedMin.reason, 'user');
+  assert.strictEqual(r.forcedMin.familyMinSize, 4);
+  assert.ok(Math.abs(r.forcedMin.requiredGpm - 5.3777777778) < 1e-9);
+  assert.ok(Math.abs(r.forcedMin.deliveredGpm - 10.7235739875) < 1e-9);
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'لا رقم أمامي اتحرك');
+  assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'لا متوسط مقاس اتحرك');
+  assert.ok(r.rows.slice(0, 11).every(x => x.forcedMin && x.nFull === 5 &&
+    x.forcedMinReason === 'user' && x.forcedMinSize === 5));
+  const w = r.warnings.find(x => x.code === 'FORCED_MIN_SIZE');
+  assert.ok(w && w.text.includes('11 مخرجًا مفروضًا على أصغر مقاس بداية المختار #5') &&
+    w.text.includes('مخرج 11 (بحر 1') && w.text.includes('مطلوب') &&
+    w.text.includes('مسلَّم') && w.text.includes('انحراف') &&
+    w.text.includes('تحذير أول مخرج المنفصل'), 'تحذير كامل بالمواضع والأرقام');
+  assert.ok(!r.warnings.some(x => x.code === 'FIRST_OUTLET_DEVIATION_HIGH'),
+    'أول مخرج مفروض لا يطلق تحذيره المنفصل دون عتبة 0.2');
+  assert.strictEqual(r.forcedMin.firstLiveForced, true);
+  const both = design({ ...base, minSize: 4 });
+  assert.strictEqual(both.forcedMin.count, 7);
+  assert.strictEqual(both.forcedMin.reason, 'both');
+  assert.ok(Math.abs(both.forward.Q - 1001.6113388674) < 1e-9);
+  const family = design({ ...base, minSize: 3 });
+  assert.strictEqual(family.effectiveMinSize, 4);
+  assert.strictEqual(family.forcedMin.count, 7);
+  assert.strictEqual(family.forcedMin.reason, 'family');
+  assert.strictEqual(family.forward.Q, both.forward.Q, 'المختار دون العائلة لا يخفض الحد ولا يغير حسابًا');
+  const csv = toCSV(r);
+  assert.ok(csv.split('\n')[0].endsWith('forced_min_size,forced_min_reason,forced_min_effective_size'));
+  assert.ok(csv.split('\n')[1].endsWith(',yes,user,5'), 'CSV يسمي أول مفروض وسببه');
+  const print = neoPrintHTML(r, { units: 'imperial', systemId: 'senninger_up3' });
+  assert.ok(print.includes('المخارج المفروضة على أصغر مقاس') &&
+    print.includes('مفروض على #5') && print.includes('FORCED_MIN_SIZE') === false,
+    'الطباعة تبين العدد والمواضع بلا كود داخلي');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.ok(app.includes("id: 'sumForcedMin'") &&
+    app.includes('تفاصيل المخارج المفروضة على أصغر مقاس') &&
+    app.includes("x.forcedMin ? ' مفروض على #'"), 'ملخص وتفاصيل وشيت تركيب');
+  assert.strictEqual(warningTarget(w, r).outlet, 1);
 });
