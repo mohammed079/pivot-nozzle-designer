@@ -1971,7 +1971,7 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'الجزئية تخرج إشعار المانع فقط');
   assert.ok(sheet.includes('app.js?v=20270101-shaqran-compose-v2') &&
     report.includes('app.js?v=20270101-shaqran-compose-v2') &&
-    sheet.includes('styles.css?v=20270101-mobile-jump-v1'),
+    sheet.includes('styles.css?v=20270101-devices-page-v2'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -2349,7 +2349,7 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
   assert.ok(ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.35") &&
     ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.3") &&
     /src="area\.js\?v=[^"]+"/.test(html) &&
-    html.includes('href="styles.css?v=20270101-shared-device-v1"') &&
+    html.includes('href="styles.css?v=20270101-devices-page-v2"') &&
     !html.includes('class="area-strip"'),
     'لا تفتيح قبل أول تفاعل، وكسر كاش، ولا رسم مثال ثابت بلا JS');
   assert.ok(ajs.includes('Math.abs(y - centerY)') && ajs.includes('getBoundingClientRect'),
@@ -3692,6 +3692,8 @@ t('صفحة أجهزتي المستقلة: كروت ومحرر نفس الملف
       f + ' رابط أجهزتي في topnav وbottomnav');
     assert.ok(h.indexOf('href="devices.html"') < h.indexOf('href="help.html"'),
       f + ' أجهزتي قبل مساعدة');
+    assert.ok(h.includes('href="styles.css?v=20270101-devices-page-v2"'),
+      f + ' كسر كاش CSS الكروت v2');
   }
   assert.strictEqual((page.match(/href="devices\.html" aria-current="page">أجهزتي/g) || []).length, 2,
     'أجهزتي صفحة حالية في التنقلين');
