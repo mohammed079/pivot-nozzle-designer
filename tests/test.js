@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*mobile-structure/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*calc-one-bar/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -789,7 +789,7 @@ t('مربعات بحور ومدخلات ووحدات وحفظ ورابط في ا
   assert.ok(css.includes('.field{') && css.includes('.span-box{'));
   assert.ok(html.includes('id="unitMetric"') && html.includes('id="unitImperial"') && app.includes('convertUnitInputs'));
   assert.ok(app.includes('localStorage') && app.includes('designLink') && html.includes('id="copyLink"'));
-  assert.ok(html.includes('class="action-bar"') && css.includes('.action-bar{position:fixed'));
+  assert.ok(html.includes('class="action-bar"') && css.includes('.action-bar{position:relative'));
   assert.ok(/\.action-bar button\{flex:1;min-height:48px;height:48px/.test(css), 'أزرار صف واحد 48px');
   assert.ok(html.includes('class="meta-fold"') && !/<details class="meta-fold" open/.test(html), 'بيانات التقرير مطوية');
   const assumpPage = fs.readFileSync(path.join(__dirname, '..', 'assumptions.html'), 'utf8');
@@ -1967,9 +1967,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-mobile-structure-v1') &&
-    report.includes('app.js?v=20270101-mobile-structure-v1') &&
-    sheet.includes('styles.css?v=20270101-mobile-structure-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-calc-one-bar-v1') &&
+    report.includes('app.js?v=20270101-calc-one-bar-v1') &&
+    sheet.includes('styles.css?v=20270101-calc-one-bar-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -2048,7 +2048,7 @@ t('ملاحظات 4-7: شريط ووحدات فوق النتائج وتحذير 
   const html = read('sheet.html'), app = read('app.js'), css = read('styles.css');
   const bar = html.split('class="action-bar"')[1].split('</nav>')[0];
   const visible = bar.split('id="actionMenu"')[0];
-  assert.strictEqual((visible.match(/<button/g) || []).length, 2, 'زرا الشريط الظاهران: احسب والمزيد والطباعة في المزيد');
+  assert.strictEqual((visible.match(/<button/g) || []).length, 1, 'المزيد وحده في التدفق والطباعة في قائمته');
   for (const id of ['printBtn','copyLink','techLink','csv','refresh'])
     assert.ok(bar.split('id="actionMenu"')[1].includes('id="' + id + '"'), id + ' في قائمة المزيد');
   assert.ok(css.includes('.action-menu{position:absolute') && app.includes("on('moreBtn', 'click'"), 'قائمة المزيد تفتح وتقفل');
@@ -3072,7 +3072,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*mobile-structure/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*calc-one-bar/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3107,8 +3107,8 @@ t('خطأ إدخال الموبايل: حالة واحدة جنب احسب وف�
     app.includes('parent.tagName === \'DETAILS\'') && app.includes('el.focus({ preventScroll: true })'),
     'الخانة الغلط تفتح بحرها وطياتها وتركز');
   assert.ok(css.includes('.mobile-status{flex:1 1 auto;min-width:0') &&
-    css.includes('bottom:var(--mobile-bar-h,52px)'),
-    'الحالة تتمدد جنب احسب وشريط الإجراءات فوقها بلا تغطية');
+    !css.includes('body.sheet-page .action-bar{bottom:'),
+    'الحالة تتمدد جنب احسب وشريط ثابت واحد بلا شريط إجراءات فوقه');
   assert.deepStrictEqual(resultStatus([], [], true), { kind: 'warn', text: 'تحذيرات: 1' },
     'تحذير الضغط المحسوب محسوب في الحالة');
   assert.deepStrictEqual(resultStatus([{ code: 'PIPE_VELOCITY_HIGH', text: 'x' }], [], false),
@@ -3176,4 +3176,17 @@ t('مساحة موبايل وبلا أمثلة: إجمالي فوق ومزروع
   const ex = areaCalc({ lengths: [56, 54, 54, 54, 54, 54], planted: [30, 30, 15] });
   assert.strictEqual(ex.halfFeddan.toFixed(3), '39.747');
   assert.strictEqual(ex.plantedFeddan.toFixed(3), '20.318');
+});
+
+t('احسب واحد في التدفق وشريط حالة ثابت واحد على الموبايل', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const html = read('sheet.html'), app = read('app.js'), css = read('styles.css');
+  assert.strictEqual((html.match(/>احسب<\/button>/g) || []).length, 2, 'احسب تدفق + احسب شريط حالة فقط');
+  assert.ok(!html.includes('id="calc"') && html.includes('id="calcMain"') && html.includes('id="calcMobile"'));
+  const mobile = html.split('id="mobileBar"')[1].split('</div>')[0];
+  assert.strictEqual((mobile.match(/<button/g) || []).length, 1, 'زرار واحد في شريط الحالة');
+  assert.ok(css.includes('.action-bar{position:relative') && !css.includes('.action-bar{position:fixed'));
+  assert.ok(html.indexOf('id="calcMain"') < html.indexOf('class="action-bar"') &&
+    html.indexOf('class="action-bar"') < html.indexOf('id="savedDesignsPanel"'), 'المزيد في التدفق بعد احسب');
+  assert.ok(!app.includes("$('calc').addEventListener"));
 });

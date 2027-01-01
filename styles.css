@@ -77,7 +77,7 @@ input.bad,select.bad,textarea.bad{border:2.5px solid var(--warn);outline-color:v
 .plug-btn{width:48px;height:48px;min-height:48px;padding:0;border-radius:0;background:var(--paper);color:var(--ink);border:1.5px solid var(--line);font-weight:600;direction:ltr}
 .plug-btn.plugged{background:var(--straw);border-color:var(--copper);color:var(--copper);text-decoration:line-through;text-decoration-thickness:3px}
 .span-err{color:var(--warn);font-weight:700}
-.action-bar{position:fixed;inset-inline:0;bottom:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--paper);border-top:2px solid var(--ink)}
+.action-bar{position:relative;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .action-note{flex-basis:100%;margin:0;font-size:14px;color:var(--muted);text-align:center}
 .action-bar button{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap}
 .action-bar a{flex:1;min-height:48px;height:48px;padding:0 8px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700}
@@ -139,7 +139,6 @@ details.assumptions summary h2{display:inline}
   .span-card dd{margin:0;font-weight:700}
   .wordmark{font-size:32px}table{font-size:15px}td.size{font-size:1.2rem}
   .panel{padding:14px 0}
-  .action-bar{bottom:56px}
   .action-bar button,.action-bar a{font-size:15px;padding:0 4px}
   .bottomnav{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:51;background:var(--straw);border-top:2px solid var(--ink)}
   .bottomnav a{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;font-weight:700;font-size:15px}
@@ -357,9 +356,8 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
   .topnav{display:block;overflow-x:visible}
   .topnav nav{flex-wrap:wrap;min-width:0;width:100%;box-sizing:border-box;padding:0 6px;gap:0}
   .topnav a{flex:1 1 auto;justify-content:center;padding:8px 7px;font-size:15px;white-space:nowrap}
-  body.sheet-page{padding-bottom:calc(118px + var(--mobile-bar-h,52px))}
+  body.sheet-page{padding-bottom:calc(12px + var(--mobile-bar-h,52px))}
   body.sheet-page .bottomnav{display:none}
-  body.sheet-page .action-bar{bottom:var(--mobile-bar-h,52px)}
   .mobile-bar{display:flex;position:fixed;inset-inline:0;bottom:0;z-index:52;min-height:52px;align-items:center;gap:10px;padding:4px 12px;background:var(--ink);color:#fff;font-weight:700}
   .mobile-bar .mobile-name{color:var(--straw);flex:none}
   .mobile-status{flex:1 1 auto;min-width:0;font-size:13.5px;line-height:1.35;overflow-wrap:anywhere}
@@ -367,7 +365,7 @@ ul.warn li.blocking{border-inline-start-width:14px;background:#FBE9E2}
   .mobile-status[data-kind="warn"],.mobile-status[data-kind="stale"]{color:#FFD166}
   .mobile-status[data-kind="ok"]{color:#A7E8BD}
   .mobile-bar button{flex:none;margin-inline-start:auto;background:var(--water);color:#fff;font-size:17px;font-weight:700;padding:4px 22px;min-height:44px}
-  .inputs input,.inputs select,.inputs textarea{scroll-margin-top:16px;scroll-margin-bottom:190px}
+  .inputs input,.inputs select,.inputs textarea{scroll-margin-top:16px;scroll-margin-bottom:76px}
 }
 @media print{
   .calc-gate .view-panel,.calc-gate .view-line,.print-choice,.inputs-line,.mobile-bar{display:none!important}
