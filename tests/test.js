@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*calc-one-bar/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*sheet-no-examples/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -841,7 +841,7 @@ t('مربع البخاخات: ملء تلقائي وتسامح وإعادة حس
     'تغيير العدد يرسم الحقول ويحدّث حقل الوصفة المتقدم فورًا');
   assert.ok(app.includes('<details class="plug-fold"') && !app.includes('plug-fold" open'),
     'شبكات السدادات مطوية افتراضيًا');
-  assert.ok(html.includes('value="227.1247"'), 'تصرف افتراضي مخزن 227.1247');
+  assert.ok(!html.includes('value="227.1247"'), 'تصرف البير فارغ عند الفتح');
   const r = design({ Q: 227.1247 / 0.227125, spans: Array(6).fill([50, 25]), IDmm: 150, C: 150,
     dropM: 1.8, endBasis: 'pipe', endP: 1.0342 / 0.0689476, systemId: 'senninger_up3',
     familyId: 'senninger.super_spray', minSize: 5 });
@@ -1125,7 +1125,7 @@ t('حاسبة سرعة البيفوت: زمن لفة 100% فوري وبلا أم
     sjs.includes('(شغال عليها)'), 'الكارت يعرض الزمن والكمية والعمق والجدول يعلّم الصف');
   assert.ok(spd.includes('id="speedAreaHa"') && sjs.includes('عمق اللفة (مم)') && sjs.includes('speedDepth'), 'خانة مساحة وعمود عمق بعلامة اختيار');
   assert.ok(read('styles.css').includes('label.check input[type=checkbox]{width:20px'), 'مربع الجدول الكامل لا يتمدد');
-  assert.ok(idx.includes('placeholder="مثال: 153.2"') && idx.includes('placeholder="مثال: 2.3"') && idx.includes('placeholder="مثال: 1.03"'), 'أمثلة قطر ودروب وضغط نهاية');
+  assert.ok(!idx.includes('placeholder="مثال: 153.2"') && !idx.includes('placeholder="مثال: 2.3"') && !idx.includes('placeholder="مثال: 1.03"'), 'لا أمثلة قطر ودروب وضغط نهاية في الخانات');
   assert.ok(idx.includes('نسخ رابط بلا بيانات مشروع') && idx.includes('رابط فني للقراءة بس'), 'توضيح زري الرابط');
   assert.ok(read('area.html').includes('نصف الدائرة مساحة الجهاز، والعجلة ضعفها'), 'شرح نصف الدائرة والعجلة');
   const css = read('styles.css'), ajs = read('area.js');
@@ -1754,15 +1754,16 @@ t('ملاحظات استخدام: مثال جاهز وبوابة أخطاء وت
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const html = read('sheet.html'), app = read('app.js'), css = read('styles.css');
   /* قيم افتراضية كاملة + زر مثال يعيد ملأها ويصفر بوابة الأخطاء */
-  for (const v of ['value="227.1247"', 'value="150"', 'value="1.8"', 'value="1.0342"',
-                   'value="4"', 'value="360"', 'value="180"', 'value="12"'])
-    assert.ok(html.includes(v), 'افتراضي ' + v);
+  for (const v of ['value="227.1247"', 'value="150"', 'value="1.8"', 'value="1.0342"'])
+    assert.ok(!html.includes(v), 'لا مثال جاهز ' + v);
+  for (const v of ['value="360"', 'value="180"'])
+    assert.ok(html.includes(v), 'افتراضي تصميم ' + v);
   assert.ok(html.includes('id="fillExample"') && html.includes('املأ مثالاً جاهزاً'));
   assert.ok(app.includes("$('fillExample').addEventListener('click'") &&
     app.includes('calcAttempted = false; touchedFields.clear()') &&
     app.includes("family: 'senninger.super_spray'"), 'زر المثال يملأ مثالًا كاملًا');
-  /* حالة محفوظة فارغة لا تمسح الافتراضيات، وبحر صفر يسقط كله لا يضغط */
-  assert.ok(app.includes("st[id] === '' && REQUIRED_DEFAULTS.includes(id)"));
+  /* حالة محفوظة فارغة تبقى فارغة بلا أرقام مثال، وبحر صفر يسقط كله لا يضغط */
+  assert.ok(!app.includes('REQUIRED_DEFAULTS') && app.includes("if (st[id] != null && $(id)) $(id).value = st[id];"));
   assert.strictEqual(sanitizeState({ spanBoxes: [{ len: 0, cnt: 25 }, { len: 50, cnt: 25 }] }).spanBoxes,
     undefined, 'بحر بطول صفر لا يضغط البحور');
   /* الأخطاء بعد أول حساب أو مغادرة الحقل فقط */
@@ -1967,9 +1968,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-calc-one-bar-v1') &&
-    report.includes('app.js?v=20270101-calc-one-bar-v1') &&
-    sheet.includes('styles.css?v=20270101-calc-one-bar-v1'),
+  assert.ok(sheet.includes('app.js?v=20270101-sheet-no-examples-v1') &&
+    report.includes('app.js?v=20270101-sheet-no-examples-v1') &&
+    sheet.includes('styles.css?v=20270101-sheet-no-examples-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -3072,7 +3073,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*calc-one-bar/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*sheet-no-examples/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3189,4 +3190,24 @@ t('احسب واحد في التدفق وشريط حالة ثابت واحد ع�
   assert.ok(html.indexOf('id="calcMain"') < html.indexOf('class="action-bar"') &&
     html.indexOf('class="action-bar"') < html.indexOf('id="savedDesignsPanel"'), 'المزيد في التدفق بعد احسب');
   assert.ok(!app.includes("$('calc').addEventListener"));
+});
+
+t('فواني بلا أرقام مثال جاهزة: فتح فارغ وحفظ يستعيد ومثال صريح', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const html = read('sheet.html'), app = read('app.js');
+  for (const id of ['Q','IDmm','C','dropM','baseP','endP','revH100'])
+    assert.ok(!new RegExp('id="' + id + '"[^>]*\\svalue="[^"]+"').test(html), id + ' فارغ عند الفتح');
+  assert.ok(html.includes('تصرف البير') && !html.includes('التصرف الثابت'));
+  assert.ok(/<textarea id="spans"[^>]*><\/textarea>/.test(html), 'وصفة البحور فارغة');
+  assert.ok(app.includes("let spanBoxes = Array.from({ length: 1 }, () => ({ len: '', cnt: ''") &&
+    app.includes("spanBoxes.push({ len: '', cnt: ''"), 'بحر أول وإضافة بحر فارغان');
+  assert.ok(!app.includes("$('Q').value = '1000'") && !app.includes("$('endP').value = '15'") &&
+    !app.includes('fieldValue(\'revH100\') || 12'), 'لا ملء إمبراطوري أو زمن افتراضي');
+  assert.ok(html.includes('id="fillExample"') && app.includes("$('fillExample').addEventListener('click'"),
+    'المثال بفعل صريح فقط');
+  assert.deepStrictEqual(sanitizeState({ Q:'', IDmm:'', C:'', dropM:'', baseP:'', endP:'', revH100:'',
+    spanBoxes:[{len:'',cnt:''},{len:54,cnt:30}] }).spanBoxes.map(b => [b.len,b.cnt]),
+    [['',''],[54,30]], 'حفظ فارغ وبحور فارغة تستعيد كما هي');
+  assert.throws(() => design({ ...base, endP: '' }), /ضغط النهاية مطلوب/);
+  assert.strictEqual(timingTable({ Q: 1000, L: 300 }).revHours100, null, 'لا زمن لفة افتراضي');
 });
