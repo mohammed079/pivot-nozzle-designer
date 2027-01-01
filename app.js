@@ -3084,6 +3084,8 @@ function sanitizeSavedDesigns(raw) {
     delete rawState.savedDesigns;
     const state = sanitizeState(rawState);
     const design = { id, name, state };
+    if (typeof item.deviceId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(item.deviceId))
+      design.deviceId = item.deviceId;
     if (typeof item.updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(item.updatedAt))
       design.updatedAt = item.updatedAt.slice(0, 40);
     seenIds.add(id); seenNames.add(name); out.push(design);
@@ -3101,6 +3103,9 @@ function upsertSavedDesign(list, name, state, opts = {}) {
       : (typeof opts.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(opts.id) ? opts.id
         : 'design-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)),
     name: cleanName, state: cleanState,
+    ...(typeof (opts.deviceId || (state && state.deviceId)) === 'string' &&
+      /^[A-Za-z0-9_-]{1,80}$/.test(opts.deviceId || state.deviceId)
+      ? { deviceId: opts.deviceId || state.deviceId } : {}),
     updatedAt: opts.updatedAt || new Date().toISOString() };
   if (idx >= 0) designs[idx] = design;
   else designs.unshift(design);
@@ -3180,6 +3185,7 @@ function sanitizeState(st) {
   ['windSeasonStart','windSeasonEnd'].forEach(id => {
     const x = numericValue(st[id], { integer: true, min: 1, max: 12 }); if (x != null) out[id] = String(x);
   });
+  if (typeof st.deviceId === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(st.deviceId)) out.deviceId = st.deviceId;
   if (typeof st.family === 'string' && /^[a-z0-9_.-]+$/i.test(st.family)) out.family = st.family;
   if (typeof st.autosys === 'boolean') out.autosys = st.autosys;
   if (typeof st.allowHalfSizes === 'boolean') out.allowHalfSizes = st.allowHalfSizes;
@@ -3660,7 +3666,10 @@ if (typeof document !== 'undefined') {
     savedDesigns.forEach(design => {
       const row = document.createElement('div'); row.className = 'saved-design-row';
       const name = document.createElement('strong'); name.className = 'saved-design-name';
-      name.textContent = design.name; row.appendChild(name);
+      const linked = window.SaylDevices && window.SaylDevices.load().devices
+        .find(d => d.id === design.deviceId);
+      name.textContent = design.name + (linked ? ' — جهاز: ' + linked.name : '');
+      row.appendChild(name);
       [['load', 'تحميل'], ['rename', 'إعادة تسمية'], ['delete', 'حذف']].forEach(([action, label]) => {
         const btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'ghost saved-design-btn';
@@ -3699,7 +3708,9 @@ if (typeof document !== 'undefined') {
     'revH100', 'lastTowerR', 'maxTowerSpeed', 'soilInfiltration', 'wettedDiameter', 'sectorAngle', 'pcAngle', 'placeName', 'windFetchPeriodType', 'windSeasonStart', 'windSeasonEnd', 'windManual', 'windPeriodType', 'windPeriodDate',
     'windLat', 'windLon'];
   function collectState() {
-    const st = { units, spanBoxes, autosys: $('autosys').checked,
+    const selectedDevice = window.SaylDevices && window.SaylDevices.selected();
+    const st = { units, spanBoxes, deviceId: selectedDevice ? selectedDevice.id : undefined,
+      autosys: $('autosys').checked,
       allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
       views: selectedViews, results: selectedResults, sumAreaOptOut, filterLossOptOut, spanNozzlesOptOut,
       filterLossEnabled: filterLossOn() };
@@ -4676,6 +4687,58 @@ if (typeof document !== 'undefined') {
         windManualTag($('windPeriodType') ? $('windPeriodType').value : '',
           $('windPeriodDate') ? $('windPeriodDate').value : ''));
   }
+
+  /* محول ملف الجهاز المشترك: حقائق فقط، وإعدادات التصميم تبقى في السيناريو. */
+  window.SaylDeviceAdapters = window.SaylDeviceAdapters || {};
+  window.SaylDeviceAdapters.sheet = {
+    collect() {
+      const st = collectState();
+      return window.SaylDevices
+        ? (() => { const p = profileFactsFromSheet(st); return p; })()
+        : {};
+    },
+    apply(profile) {
+      const m = units === 'metric';
+      const reg = profile.regulator || {};
+      const st = { metaDevice: profile.name,
+        Q: profile.wellFlowM3h == null ? '' : m ? profile.wellFlowM3h : profile.wellFlowM3h / GPM_TO_M3H,
+        IDmm: profile.pipeIdMm ?? '', C: profile.pipeC ?? '',
+        baseP: profile.lineStartPsi == null ? '' : m ? profile.lineStartPsi * PSI_TO_BAR : profile.lineStartPsi,
+        revH100: profile.revH100 ?? '', dropM: profile.dropM ?? '',
+        family: profile.sprinklerFamily || undefined,
+        system: profile.sprinklerSystem || undefined,
+        regulatorPosition: reg.model || reg.setPsi != null ? 'outlet' : 'none',
+        regulatorModel: reg.model || 'auto',
+        regSet: reg.setPsi == null ? '' : m ? reg.setPsi * PSI_TO_BAR : reg.setPsi,
+        regFlowMin: reg.minGpm ?? '', regFlowMax: reg.maxGpm ?? '',
+        spanBoxes: (profile.spans || []).map(x => ({ len: x.lengthM ?? '', cnt: x.outlets ?? '',
+          plugs: x.plugs || [], marks: x.marks || '', unequal: !!x.unequal,
+          distances: x.distances || null, distAuto: x.distAuto !== false,
+          offset: x.offsetM ?? '', elev: x.elevM ?? '',
+          pipeId: x.pipeIdMm ?? '', pipeC: x.pipeC ?? '' })) };
+      applyState(st);
+      saveState(); renderSpanBoxes(); syncRecipe(); run(false); renderDeviceRecord();
+    }
+  };
+  function profileFactsFromSheet(st) {
+    const metric = st.units !== 'imperial';
+    const q = numericValue(st.Q), base = numericValue(st.baseP), regSet = numericValue(st.regSet);
+    return { spans: (st.spanBoxes || []).map(b => ({ lengthM: numericValue(b.len),
+        outlets: numericValue(b.cnt, { integer: true }), plugs: b.plugs || [],
+        marks: b.marks || '', pipeIdMm: numericValue(b.pipeId), pipeC: numericValue(b.pipeC),
+        elevM: numericValue(b.elev, { allowNegative: true }), offsetM: numericValue(b.offset),
+        unequal: !!b.unequal, distances: b.distances || null, distAuto: b.distAuto !== false })),
+      pipeIdMm: numericValue(st.IDmm), pipeC: numericValue(st.C),
+      lineStartPsi: base == null ? null : metric ? base / PSI_TO_BAR : base,
+      wellFlowM3h: q == null ? null : metric ? q : q * GPM_TO_M3H,
+      revH100: numericValue(st.revH100), dropM: numericValue(st.dropM),
+      sprinklerFamily: st.family || null, sprinklerSystem: st.system || null,
+      regulator: st.regulatorPosition === 'outlet' || regSet != null ? {
+        model: st.regulatorModel || 'auto',
+        setPsi: regSet == null ? null : metric ? regSet / PSI_TO_BAR : regSet,
+        minGpm: numericValue(st.regFlowMin), maxGpm: numericValue(st.regFlowMax) }
+        : { model: null, setPsi: null, minGpm: null, maxGpm: null } };
+  }
   document.addEventListener('DOMContentLoaded', () => {
     fillFamilies();
     /* صفحة جديدة: افتراضي نسبة التشكيل الخطي 0، قبل أن يكتب
@@ -4943,9 +5006,13 @@ if (typeof document !== 'undefined') {
       if (!name) { savedDesignMessage('اكتب اسم التصميم أولًا، مثل: رشاش ٧'); $('savedDesignName').focus(); return; }
       if (savedDesigns.some(d => d.name === name) &&
           !confirm('فيه تصميم محفوظ باسم «' + name + '». أكتب فوقه بالتصميم الحالي؟')) return;
-      const state = collectState();
+      let state = collectState();
+      const selectedDevice = window.SaylDevices && window.SaylDevices.selected();
+      if (selectedDevice && window.SaylDevices.stripSheetDeviceFacts)
+        state = window.SaylDevices.stripSheetDeviceFacts(state, selectedDevice);
       try { state.recipe = spansToRecipe(spanBoxes.map(boxToSpan)); } catch (e) { delete state.recipe; }
-      if (setSavedDesigns(upsertSavedDesign(savedDesigns, name, state),
+      if (setSavedDesigns(upsertSavedDesign(savedDesigns, name, state,
+          { deviceId: selectedDevice ? selectedDevice.id : undefined }),
           'اتحفظ التصميم «' + name + '» على الجهاز.'))
         $('savedDesignName').value = name;
     });
@@ -4957,6 +5024,9 @@ if (typeof document !== 'undefined') {
       const design = savedDesigns.find(d => d.id === btn.dataset.designId); if (!design) return;
       if (btn.dataset.designAction === 'load') {
         importedFromLink = false; linkVersion = null; transferredFrom = null;
+        if (design.deviceId)
+          document.dispatchEvent(new CustomEvent('sayl:apply-device',
+            { detail: { id: design.deviceId } }));
         applyState(design.state);
         hasCalculated = true; editingInputs = false; calcAttempted = true;
         if ($('savedDesignName')) $('savedDesignName').value = design.name;
@@ -4983,7 +5053,8 @@ if (typeof document !== 'undefined') {
       const payload = { kind: 'sayl-device-record', record: deviceRecord() ||
         { name: $('metaDevice').value.trim(), version: currentVersion() },
         state: stripProjectData(collectState(), true),
-        savedDesigns: savedDesignsForShare(savedDesigns, true) };
+        savedDesigns: savedDesignsForShare(savedDesigns, true),
+        devices: window.SaylDevices ? window.SaylDevices.load() : null };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = 'sayl-device-record.json'; a.click(); URL.revokeObjectURL(a.href);
@@ -5003,6 +5074,13 @@ if (typeof document !== 'undefined') {
           origin: 'imported', transferredFrom, updatedAt: new Date().toISOString() }));
         importedFromLink = false; linkVersion = null;
         const importState = { ...payload.state };
+        if (payload.devices && window.SaylDevices) {
+          try { localStorage.setItem(window.SaylDevices.backupKey, JSON.stringify({
+            backedUpAt: new Date().toISOString(), reason: 'import',
+            data: window.SaylDevices.load() })); } catch (err) {}
+          window.SaylDevices.save(window.SaylDevices.mergeDeviceRegistryImport(
+            window.SaylDevices.load(), payload));
+        }
         const importedDesigns = sanitizeSavedDesigns(payload.savedDesigns || importState.savedDesigns);
         delete importState.savedDesigns;
         applyState(importState); hasCalculated = true; editingInputs = false;

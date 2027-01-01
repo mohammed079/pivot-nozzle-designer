@@ -991,7 +991,8 @@ if (typeof document !== 'undefined') {
     printFolded = [];
   });
   function collectAreaState() {
-    return sanitizeAreaState({ towerCount: $('towerCount').value,
+    const selectedDevice = window.SaylDevices && window.SaylDevices.selected();
+    return { ...sanitizeAreaState({ towerCount: $('towerCount').value,
       ridgeWidth: $('ridgeWidth').value, feddanM2: $('feddanM2').value,
       nominalFeddan: $('nominalFeddan').value, plantedSide: $('plantedSide').value,
       circleMode: $('areaCircleMode') ? $('areaCircleMode').value : 'custom',
@@ -1000,7 +1001,7 @@ if (typeof document !== 'undefined') {
       planted: Array.from({ length: 20 }, (_, i) => $('planted' + (i + 1)).value),
       resultsVersion: 5,
       results: [...document.querySelectorAll('[data-area-result]:checked')]
-        .map(x => x.dataset.areaResult) });
+        .map(x => x.dataset.areaResult) }), deviceId: selectedDevice ? selectedDevice.id : null };
   }
   function setAreaStatus(msg) { const e = $('areaSaveStatus'); if (e) e.textContent = msg; }
   function saveAreaSettings(msg) {
@@ -1028,6 +1029,32 @@ if (typeof document !== 'undefined') {
     });
     return true;
   }
+
+  window.SaylDeviceAdapters = window.SaylDeviceAdapters || {};
+  window.SaylDeviceAdapters.area = {
+    collect() {
+      const lengths = [];
+      for (let i = 1; i <= 20; i++) {
+        const v = numericValue($('len' + i).value);
+        if (v != null) lengths.push(v);
+      }
+      const selected = window.SaylDevices && window.SaylDevices.selected();
+      return { spans: lengths.map((lengthM, i) => ({ ...(selected && selected.spans[i] || {}),
+          lengthM, outlets: selected && selected.spans[i] ? selected.spans[i].outlets : null,
+          plugs: selected && selected.spans[i] ? selected.spans[i].plugs : [] })),
+        nominalAreaFeddan: numericValue($('nominalFeddan').value),
+        ridgeWidthM: numericValue($('ridgeWidth').value) };
+    },
+    apply(profile) {
+      const lengths = (profile.spans || []).map(x => x.lengthM).filter(x => x != null);
+      $('towerCount').value = lengths.length || '';
+      for (let i = 1; i <= 20; i++) $('len' + i).value = lengths[i - 1] ?? '';
+      $('nominalFeddan').value = profile.nominalAreaFeddan ?? '';
+      if (profile.ridgeWidthM != null) $('ridgeWidth').value = profile.ridgeWidthM;
+      /* الجرر المزروعة طبقة موسم منفصلة: اختيار الجهاز لا يمسها. */
+      renderArea(); saveAreaSettings('اتعبّى ملف الجهاز «' + profile.name + '»؛ المزروعة الموسمية زي ما هي.');
+    }
+  };
   document.addEventListener('DOMContentLoaded', () => {
     if (!$('areaCalc')) return; /* منطق المساحات مضمّن في الملف الواحد المبني من الشيت */
     /* سطر تأكيد تحت خانة كل جرر مزروعة */
