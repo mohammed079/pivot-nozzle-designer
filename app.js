@@ -3153,6 +3153,62 @@ function savedDesignsForShare(list, includeProject) {
     state: stripProjectData(d.state, !!includeProject) }));
 }
 
+/* تركيب تصميم محفوظ مع ملف جهازه تركيبًا متزامنًا، بلا اعتماد على حدث
+   واجهة قد لا يصل أو اختيار نفس الجهاز فلا يطلق change. حقائق الجهاز
+   بأسماء السجل القانونية تتحول هنا لأسماء خانات الشيت، وإعدادات التصميم
+   غير الفارغة تكسب؛ فراغ صريح في حقيقة مرتبطة لا يمسح ملف الجهاز. */
+function deviceProfileSheetState(profile, unitsName) {
+  if (!profile || typeof profile !== 'object') return {};
+  const metric = unitsName !== 'imperial';
+  const reg = profile.regulator || {};
+  const st = {};
+  if (profile.name) st.metaDevice = profile.name;
+  const flow = numericValue(profile.wellFlowM3h);
+  if (flow != null) st.Q = String(metric ? flow : flow / GPM_TO_M3H);
+  const pipeId = numericValue(profile.pipeIdMm);
+  if (pipeId != null) st.IDmm = String(pipeId);
+  const pipeC = numericValue(profile.pipeC);
+  if (pipeC != null) st.C = String(pipeC);
+  const linePsi = numericValue(profile.lineStartPsi);
+  if (linePsi != null) st.baseP = String(metric ? linePsi * PSI_TO_BAR : linePsi);
+  const revH100 = numericValue(profile.revH100);
+  if (revH100 != null) st.revH100 = String(revH100);
+  const dropM = numericValue(profile.dropM);
+  if (dropM != null) st.dropM = String(dropM);
+  if (profile.sprinklerFamily) st.family = profile.sprinklerFamily;
+  if (profile.sprinklerSystem) st.system = profile.sprinklerSystem;
+  if (reg.model || reg.setPsi != null) {
+    st.regulatorPosition = 'outlet';
+    if (reg.model) st.regulatorModel = reg.model;
+    const setPsi = numericValue(reg.setPsi);
+    if (setPsi != null) st.regSet = String(metric ? setPsi * PSI_TO_BAR : setPsi);
+    const minGpm = numericValue(reg.minGpm), maxGpm = numericValue(reg.maxGpm);
+    if (minGpm != null) st.regFlowMin = String(minGpm);
+    if (maxGpm != null) st.regFlowMax = String(maxGpm);
+  }
+  if (Array.isArray(profile.spans) && profile.spans.length)
+    st.spanBoxes = profile.spans.map(x => ({ len: x.lengthM ?? '', cnt: x.outlets ?? '',
+      plugs: x.plugs || [], marks: x.marks || '', unequal: !!x.unequal,
+      distances: x.distances || null, distAuto: x.distAuto !== false,
+      offset: x.offsetM ?? '', elev: x.elevM ?? '',
+      pipeId: x.pipeIdMm ?? '', pipeC: x.pipeC ?? '' }));
+  return st;
+}
+function composeSavedDesignState(design, profile) {
+  const designState = sanitizeState(design && design.state || {});
+  const deviceState = deviceProfileSheetState(profile, designState.units);
+  const composed = { ...deviceState };
+  Object.entries(designState).forEach(([key, value]) => {
+    if (value === '' || value == null) return;
+    if (key === 'spanBoxes' && Array.isArray(value) &&
+        !value.some(b => b && b.len !== '' && b.len != null)) return;
+    composed[key] = value;
+  });
+  if (design && design.deviceId) composed.deviceId = design.deviceId;
+  else if (profile && profile.id) composed.deviceId = profile.id;
+  return sanitizeState(composed);
+}
+
 /* تحقق حالة رابط/حفظ/استيراد قبل أي innerHTML: أنواع وأرقام وقوائم بيضاء فقط،
    فلا تدخل قيم #d= الخبيثة في قالب HTML ولا تكسر الصفحة. */
 function sanitizeState(st) {
@@ -4751,31 +4807,8 @@ if (typeof document !== 'undefined') {
         : {};
     },
     apply(profile) {
-      const m = units === 'metric';
-      const reg = profile.regulator || {};
-      /* حقائق موجودة فقط: اختيار جهاز لا يمسح إعداد تصميم، وحقيقة ناقصة
-         في الملف لا تتحول فراغًا صريحًا فوق قيمة الصفحة. */
-      const st = { metaDevice: profile.name };
-      if (profile.wellFlowM3h != null) st.Q = m ? profile.wellFlowM3h : profile.wellFlowM3h / GPM_TO_M3H;
-      if (profile.pipeIdMm != null) st.IDmm = profile.pipeIdMm;
-      if (profile.pipeC != null) st.C = profile.pipeC;
-      if (profile.lineStartPsi != null) st.baseP = m ? profile.lineStartPsi * PSI_TO_BAR : profile.lineStartPsi;
-      if (profile.revH100 != null) st.revH100 = profile.revH100;
-      if (profile.dropM != null) st.dropM = profile.dropM;
-      if (profile.sprinklerFamily) st.family = profile.sprinklerFamily;
-      if (profile.sprinklerSystem) st.system = profile.sprinklerSystem;
-      if (reg.model || reg.setPsi != null) {
-        st.regulatorPosition = 'outlet';
-        if (reg.model) st.regulatorModel = reg.model;
-        if (reg.setPsi != null) st.regSet = m ? reg.setPsi * PSI_TO_BAR : reg.setPsi;
-        if (reg.minGpm != null) st.regFlowMin = reg.minGpm;
-        if (reg.maxGpm != null) st.regFlowMax = reg.maxGpm;
-      }
-      if ((profile.spans || []).length) st.spanBoxes = profile.spans.map(x => ({ len: x.lengthM ?? '', cnt: x.outlets ?? '',
-          plugs: x.plugs || [], marks: x.marks || '', unequal: !!x.unequal,
-          distances: x.distances || null, distAuto: x.distAuto !== false,
-          offset: x.offsetM ?? '', elev: x.elevM ?? '',
-          pipeId: x.pipeIdMm ?? '', pipeC: x.pipeC ?? '' }));
+      /* نفس محول تركيب التصميم: حقائق موجودة فقط، فلا يمسح إعداد تصميم. */
+      const st = deviceProfileSheetState(profile, units);
       applyState(st);
       saveState(); renderSpanBoxes(); syncRecipe(); run(false); renderDeviceRecord();
     }
@@ -5100,10 +5133,13 @@ if (typeof document !== 'undefined') {
       const design = savedDesigns.find(d => d.id === btn.dataset.designId); if (!design) return;
       if (btn.dataset.designAction === 'load') {
         importedFromLink = false; linkVersion = null; transferredFrom = null;
+        const profile = design.deviceId && window.SaylDevices
+          ? window.SaylDevices.load().devices.find(d => d.id === design.deviceId) : null;
+        if (profile && window.SaylDevices.select) window.SaylDevices.select(profile.id);
+        applyState(composeSavedDesignState(design, profile));
         if (design.deviceId)
           document.dispatchEvent(new CustomEvent('sayl:apply-device',
-            { detail: { id: design.deviceId } }));
-        applyState(design.state);
+            { detail: { id: design.deviceId, skipApply: true } }));
         hasCalculated = true; editingInputs = false; calcAttempted = true;
         if ($('savedDesignName')) $('savedDesignName').value = design.name;
         if ($('inputsPanel')) $('inputsPanel').hidden = false;
@@ -5222,4 +5258,5 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, representativePressurePsi, invertRepresentativePressurePsi, ELEVATION_AZIMUTH_SAMPLES, ELEVATION_NO_REGULATOR_TEXT, ELEVATION_MODES, REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION, LEGACY_SPAN_REGULATOR_TEXT, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, resultStatus, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
-  upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };
+  upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare,
+  deviceProfileSheetState, composeSavedDesignState };

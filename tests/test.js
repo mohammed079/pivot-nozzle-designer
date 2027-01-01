@@ -5,7 +5,7 @@ const { design, checkRegulator, verifyInstallation, assertSameSystem, convertSiz
   resolveSprinklerSelection, roundNozzleSize, nozzleCoeff, continuousNozzleSize, flowBasisFor, flowCoeffApproximate, FLOW_TABLES, UP3_SIZE_K, UP3_HALF_K, NELSON_SIZE_K, KOMET_SIZE_K, RAINTEK_RVN_SIZE_K, toCSV, pipeInnerDiameterMm,
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, parseSpansText, positions, statusAr, basisAr, metricSummary, FAMILIES,
-  normalizeDigits, validateInputs, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, resultStatus, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
+  normalizeDigits, validateInputs, deviceProfileSheetState, composeSavedDesignState, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, resultStatus, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
 const { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, SPEED_DEVICES_KEY,
   sanitizeSpeedDevices, upsertSpeedDevice } = require('../speed.js');
 const { areaCalc, sanitizeAreaState, areaStateToHash, areaStateFromHash, AREA_DEFAULTS,
@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*mobile-jump/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*shaqran-compose/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1969,8 +1969,8 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-mobile-jump-v1') &&
-    report.includes('app.js?v=20270101-full-export-v1') &&
+  assert.ok(sheet.includes('app.js?v=20270101-shaqran-compose-v2') &&
+    report.includes('app.js?v=20270101-shaqran-compose-v2') &&
     sheet.includes('styles.css?v=20270101-mobile-jump-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
@@ -2136,7 +2136,7 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
   for (const id of ['speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.includes('devices.js?v=20270101-full-export-v1') &&
+  assert.ok(html.includes('devices.js?v=20270101-shaqran-compose-v2') &&
     !html.includes('id="speedDevices"'), 'أجهزة السرعة القديمة رحلت لملف الجهاز المشترك');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
   assert.ok(js.includes('localStorage.getItem(SPEED_DEVICES_KEY)') &&
@@ -2880,7 +2880,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v5'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v6'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3072,7 +3072,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*mobile-jump/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*shaqran-compose/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3141,7 +3141,7 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     sheet.includes('id="savedDesignsPanel" hidden') &&
     sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
     'تصاميم الفواني تحت المزيد لا قبل الإدخال');
-  assert.ok(speed.includes('devices.js?v=20270101-full-export-v1') &&
+  assert.ok(speed.includes('devices.js?v=20270101-shaqran-compose-v2') &&
     !speed.includes('id="speedDevices"'), 'السرعة تقرأ ملف الجهاز المشترك لا حفظًا منفصلًا');
   const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
     .map(x => sheet.indexOf(x));
@@ -3362,7 +3362,7 @@ t('ملف جهاز مشترك: حقائق فقط وترحيل بلا فقد ول
   assert.ok(!('planted' in areaProfile), 'مزروعة موسمية بره الملف');
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   for (const f of ['sheet.html','speed.html','area.html'])
-    assert.ok(read(f).includes('devices.js?v=20270101-full-export-v1'), f + ' ملف مشترك');
+    assert.ok(read(f).includes('devices.js?v=20270101-shaqran-compose-v2'), f + ' ملف مشترك');
   assert.ok(read('devices.js').includes('أجهزتي') &&
     read('devices.js').includes('ملف الجهاز — إدخال وتعديل في مكان واحد') &&
     read('devices.js').includes('حدّث ملف الجهاز من الأداة') &&
@@ -3558,7 +3558,7 @@ t('تركيب تصميم+جهاز: الغائب لا يمسح والفراغ ا�
      restored.sectorAngle, restored.pcAngle, restored.minSize],
     ['980','150','150','1.2','11.995','360','180','6']);
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  assert.ok(app.includes('حقائق موجودة فقط: اختيار جهاز لا يمسح إعداد تصميم'));
+  assert.ok(app.includes('حقائق موجودة فقط، فلا يمسح إعداد تصميم'));
   assert.ok(!app.includes("regulatorPosition: reg.model || reg.setPsi != null ? 'outlet' : 'none'"),
     'جهاز بلا منظم لا يفرض بلا منظم فوق إعداد التصميم');
   const shaq = design({ Q: 979.999, spans: [{len:54.6,cnt:31,plugs:Array.from({length:31},(_,i)=>i+1)},
@@ -3567,4 +3567,81 @@ t('تركيب تصميم+جهاز: الغائب لا يمسح والفراغ ا�
     systemId: 'senninger_up3', familyId: 'senninger.super_spray', minSize: 6, shapePct: 20 });
   assert.ok(Math.abs(shaq.forward.Q - 978.332564) < 0.000001,
     'شقران مركب 978.332564 لا 981.5: ' + shaq.forward.Q);
+});
+
+
+t('شقران حي: deviceId يركب حقائق السجل مع إعدادات التصميم في الاتجاهين', () => {
+  const dev = require('../devices.js');
+  const profile = dev.sanitizeDeviceProfile({
+    id: 'device-lbcxx4g1', name: 'شقران',
+    spans: [
+      { lengthM: 54.6, outlets: 31, plugs: Array.from({length:31},(_,i)=>i+1) },
+      { lengthM: 54.8, outlets: 31 }, { lengthM: 54.8, outlets: 31 },
+      { lengthM: 48, outlets: 27 }, { lengthM: 48, outlets: 27 },
+      { lengthM: 47.6, outlets: 28 }],
+    pipeIdMm: 150, pipeC: 150, dropM: 1.2,
+    wellFlowM3h: 979.999 * 0.22712470752, revH100: 12,
+    sprinklerFamily: 'senninger.super_spray', sprinklerSystem: 'senninger_up3'
+  });
+  assert.strictEqual(profile.id, 'device-lbcxx4g1');
+  assert.strictEqual(profile.revH100, 12);
+  const savedDesign = { id: 'design-shaqran', name: 'شقران', deviceId: 'device-lbcxx4g1',
+    state: { units: 'imperial', Q: '', IDmm: '', C: '', dropM: '', revH100: '',
+      endP: '11.995', endBasis: 'nozzle', sectorAngle: '360', pcAngle: '180',
+      minSize: '6', shape: '20' } };
+  const composed = composeSavedDesignState(savedDesign, profile);
+  assert.deepStrictEqual(
+    [composed.deviceId, composed.IDmm, composed.C, composed.dropM,
+     composed.revH100, composed.endP, composed.sectorAngle, composed.pcAngle,
+     composed.minSize],
+    ['device-lbcxx4g1','150','150','1.2','12','11.995','360','180','6']);
+  assert.ok(Math.abs(Number(composed.Q) - 979.999) < 1e-5, 'wellFlowM3h -> Q');
+  assert.strictEqual(composed.spanBoxes.length, 6);
+  assert.strictEqual(composed.spanBoxes[0].plugs.length, 31);
+  const deviceOnly = deviceProfileSheetState(profile, 'imperial');
+  assert.deepStrictEqual(
+    [deviceOnly.IDmm, deviceOnly.C, deviceOnly.dropM, deviceOnly.revH100],
+    ['150','150','1.2','12']);
+  assert.strictEqual(deviceOnly.endP, undefined, 'اختيار الجهاز لا يمسح ضغط نهاية التصميم');
+  const shaq = design({ Q: Number(composed.Q),
+    spans: composed.spanBoxes.map(b => ({ len: b.len, cnt: b.cnt, plugs: b.plugs })),
+    IDmm: Number(composed.IDmm), C: Number(composed.C), dropM: Number(composed.dropM),
+    endP: Number(composed.endP), endBasis: composed.endBasis,
+    systemId: composed.system, familyId: composed.family,
+    minSize: Number(composed.minSize), shapePct: Number(composed.shape) });
+  assert.ok(Math.abs(shaq.forward.Q - 978.332564) < 0.000002,
+    'تركيب شقران 978.332564: ' + shaq.forward.Q);
+
+  const store = new Map([
+    ['sayl-devices-v1', JSON.stringify({ schemaVersion: 1,
+      selectedId: 'device-lbcxx4g1', devices: [profile] })],
+    ['sayl-saved-designs-v1', JSON.stringify([savedDesign])]
+  ]);
+  const storage = { getItem: k => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => store.set(k, String(v)) };
+  const migrated1 = dev.migrateLegacyDevices(storage);
+  const migrated2 = dev.migrateLegacyDevices(storage);
+  assert.strictEqual(migrated1.devices[0].id, 'device-lbcxx4g1');
+  assert.strictEqual(migrated2.devices[0].id, 'device-lbcxx4g1');
+  assert.strictEqual(JSON.parse(store.get('sayl-saved-designs-v1'))[0].deviceId,
+    'device-lbcxx4g1');
+  const imported = dev.mergeDeviceRegistryImport(migrated2,
+    { devices: [{ ...profile, wellFlowM3h: 222.58 }] });
+  assert.strictEqual(imported.devices[0].id, 'device-lbcxx4g1',
+    'الاستيراد/الترحيل لا يغير المعرف');
+  assert.strictEqual(dev.sanitizeDeviceProfile({ name: 'شقران' }).id,
+    dev.sanitizeDeviceProfile({ name: 'شقران' }).id,
+    'معرف غائب يشتق ثابتًا لا عشوائيًا كل قراءة');
+
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const devices = fs.readFileSync(path.join(__dirname, '..', 'devices.js'), 'utf8');
+  const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
+  const sw = fs.readFileSync(path.join(__dirname, '..', 'sw.js'), 'utf8');
+  assert.ok(app.includes('applyState(composeSavedDesignState(design, profile))'),
+    'تحميل التصميم يركب الجهاز متزامنًا لا بحدث فقط');
+  assert.ok(devices.includes('id="saylDeviceApply"') &&
+    devices.includes('skipApply'), 'تطبيق صريح لنفس الجهاز وبلا إعادة مسح');
+  assert.ok(sheet.includes('devices.js?v=20270101-shaqran-compose-v2') &&
+    sheet.includes('app.js?v=20270101-shaqran-compose-v2') &&
+    sw.includes("sayl-pwa-v6"), 'نسخ كاش جديدة تتجاوز app.js القديم');
 });
