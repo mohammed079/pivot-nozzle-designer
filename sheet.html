@@ -113,12 +113,12 @@
     <div class="field"><label for="elevationMode">منسوب الأرض</label>
       <select id="elevationMode">
         <option value="flat" selected>مستوية — صفر لكل الأبراج</option>
-        <option value="profile">بروفايل: منسوب كل برج في مربع بحره</option>
-        <option value="slope">انحدار منتظم %</option>
-      </select><small>المنسوب نسبة للمركز؛ موجب صعود للخارج وسالب نزول.</small></div>
-    <div class="field"><label for="slopePct">انحدار الأرض (%، للانحدار المنتظم)</label>
+        <option value="profile">بروفايل مرجعي: سعة منسوب كل برج في مربع بحره</option>
+        <option value="slope">انحدار منتظم % (سعة مرجعية)</option>
+      </select><small>السعة نسبة للمركز في اتجاه مرجعي؛ الارتفاع عند سمت θ هو A(r)cosθ، والتحجيم تمثيلي للفة وفحص الجوع عند الأسوأ. غير المستوي بلا منظم مانع تنفيذي.</small></div>
+    <div class="field"><label for="slopePct">انحدار الأرض (%، سعة للانحدار المنتظم)</label>
       <input id="slopePct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" data-allow-negative="1" step="any" placeholder="مثال: 2 أو -1.5">
-      <small>موجب صعود للخارج، سالب نزول للخارج.</small><p class="err" id="err-slopePct" hidden></p></div>
+      <small>الإشارة تحدد الاتجاه المرجعي؛ مقدار الانحدار يحكم تأرجح اللفة.</small><p class="err" id="err-slopePct" hidden></p></div>
   </div>
 
   <h2><span class="step">2</span> البحور — كل بحر مسافة برج</h2>
@@ -375,7 +375,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20270101-no-span-regulator-v1"></script>
+<script src="app.js?v=20270101-elevation-rotating-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
