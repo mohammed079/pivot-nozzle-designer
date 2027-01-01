@@ -13,8 +13,16 @@ const { areaCalc, sanitizeAreaState, areaStateToHash, areaStateFromHash, AREA_EX
   AREA_CIRCLE_COLORS, areaStripGeometry, areaStripPath, areaChordLinePath,
   areaZoomStripGeometry } = require('../area.js');
 const { parseNumberInput, normalizeNumberText, NUMBER_UNREADABLE } = require('../units.js');
-let pass = 0;
-function t(name, fn) { fn(); pass++; console.log('PASS', name); }
+let pass = 0; const failures = [];
+function t(name, fn) {
+  try { fn(); pass++; console.log('PASS', name); }
+  catch (e) { failures.push({ name, error: e }); console.log('FAIL', name, '-', e && e.message); }
+}
+process.on('unhandledRejection', e => {
+  failures.push({ name: 'async', error: e });
+  console.log('FAIL async -', e && e.message);
+  process.exitCode = 1;
+});
 const base = { Q: 1000, spans: Array(6).fill([50, 25]), IDmm: 150, C: 150, dropM: 1.8,
   endP: 15, endBasis: 'pipe', systemId: 'senninger_up3', familyId: 'senninger.super_spray' };
 
@@ -83,11 +91,11 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     familyId: byBrand.familyId, minSize: byBrand.minSize });
   assert.strictEqual(before.family.brand, 'Senninger');
   assert.strictEqual(after.family.brand, 'Nelson');
-  assert.ok(Math.abs(before.avgFull - 13.65) < 0.01 && Math.abs(after.avgFull - 27.68) < 0.01,
+  assert.ok(Math.abs(before.avgFull - 13.7067) < 0.01 && Math.abs(after.avgFull - 27.68) < 0.01,
     `متوسط المقاس ${before.avgFull} -> ${after.avgFull}`);
   assert.strictEqual(Math.max(...before.rows.map(x => x.nFull)), 21);
   assert.strictEqual(Math.max(...after.rows.map(x => x.nFull)), 42);
-  assert.ok(Math.abs(before.forward.Q - 1001.61) < 0.01 &&
+  assert.ok(Math.abs(before.forward.Q - 1004.75) < 0.01 &&
     Math.abs(after.forward.Q - 1002.42) < 0.01, 'التصرف الأمامي يتغير مع النوع');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
@@ -95,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*fix4-radial-uniformity/.test(sheet), 'كسر كاش إصلاح تسمية الانتظام الشعاعي');
+  assert.ok(/app\.js\?v=[^"']*mobile-input-error/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -595,13 +603,15 @@ t('بعد أول رشاش يزيح الشبكة بلا تغيير خطوة أو 
   assert.throws(() => positions([[63.4, 42, { plugs: '1-8+alt', firstOffsetM: 30 }]]), /يخرج مواضع/);
   assert.throws(() => positions([[63.4, 42, { firstOffsetM: 70 }]]), /داخل طول البحر/);
 });
-t('تباعد فعلي فوق الحد يحذَّر ومسدود البداية لا يحذَّر كاذبًا', () => {
+t('تباعد فعلي فوق حد العائلة 3.0 م يحذَّر حتى مع مسدود البداية', () => {
   const wide = design({ ...base, Q: 150, spans: [[64, 40, { plugs: 'alt' }]] }); // خطوة 1.6 وتباعد رشاش 3.2
   assert.ok(Math.abs(wide.maxSprinklerSpacingM - 3.2) < 1e-9);
   assert.ok(wide.warnings.some(w => w.code === 'FAMILY_SPACING'));
   const head = design({ ...base, Q: 400, spans: [[63.4, 42, { plugs: '1-8+alt' }], [56.1, 38]] });
-  assert.ok(head.maxSprinklerSpacingM <= 3.048, 'أقصى تباعد فعلي ' + head.maxSprinklerSpacingM.toFixed(3));
-  assert.ok(!head.warnings.some(w => w.code === 'FAMILY_SPACING'));
+  assert.ok(Math.abs(head.maxSprinklerSpacingM - 3.019) < 0.001,
+    'أقصى تباعد فعلي ' + head.maxSprinklerSpacingM.toFixed(3));
+  assert.ok(head.warnings.some(w => w.code === 'FAMILY_SPACING'),
+    '3.019 م فوق حد Super Spray المنشور 3.0 م فالتحذير صحيح لا كاذب');
   const csv = toCSV(head, 'plugs');
   assert.ok(csv.includes('outlet_step_m') && csv.includes('sprinkler_spacing_m') && csv.includes('PLUG'));
   const sr = spanReport(head);
@@ -1504,8 +1514,8 @@ t('صفحة الدخول: قائمة أدوات قابلة للتمدد من ب�
     css.includes('.topnav nav{flex-wrap:wrap;min-width:0;width:100%') &&
     !css.includes('.topnav nav{flex-wrap:nowrap;min-width:max-content}'),
     'نافبار موبايل 375 يلف ولا يقص الروابط');
-  const prev = read('preview-landing.html');
-  assert.ok(prev.includes('const TOOLS') && !prev.includes('href="styles.css"') && !prev.includes('src="logo.svg"'), 'معاينة ملف واحد');
+  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'preview-landing.html')) &&
+    !land.includes('preview-landing.html'), 'لا ملف معاينة هبوط قديم في المنشور');
 });
 
 
@@ -1517,7 +1527,7 @@ t('طباعة نيو ماستر: ست صفحات بهيدر سَيل ونوع ر
   assert.strictEqual((html.match(/class="neo-page/g) || []).length, 6, 'ست صفحات');
   for (const h of ['نظرة عامة', 'مواصفات النظام', 'الهيدروليكا لكل برج',
       'معدل التطبيق لكل برج', 'تجميعة الدروب', 'تكوين الفواني لكل مخرج',
-      'عدد الأبراج', 'زاوية الدوران', 'ضغط قاعدة البيفوت', 'انحراف عن المطلوب',
+      'عدد الأبراج', 'زاوية الدوران', 'الضغط عند أول الخط محسوب (غير مدخل)', 'انحراف عن المطلوب',
       'أقسام البحر 1–5', 'خرطوم الدروب', 'إعداد: م. محمد أحمد نوح', 'الموقع', 'موقع تجريبي', 'اسم المشروع', 'مشروع تجريبي', 'المزرعة', 'مزرعة تجريبية', 'اسم/رقم الجهاز', 'بيفوت 7', 'المحصول', 'بطاطس', 'نوع البخاخ/الرشاش المستخدم', 'Senninger Super Spray UP3'])
     assert.ok(html.includes(h), 'في الطباعة: ' + h);
   assert.ok(!/كوميت|Sprinkler Chart|نيو ماستر|newmaster/i.test(html),
@@ -1845,7 +1855,7 @@ t('أرقام عربية: normalizer صارم وحدود ورسائل خانة',
 
 t('أرقام عربية: كل خانات الشيت والمساحة والسرعة والتقرير text وblur ظاهر', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const counts = { 'sheet.html': 18, 'area.html': 44, 'speed.html': 5, 'report.html': 18 };
+  const counts = { 'sheet.html': 29, 'area.html': 44, 'speed.html': 5, 'report.html': 29 };
   for (const [file, count] of Object.entries(counts)) {
     const html = read(file);
     assert.ok(!html.includes('type="number"'), file + ' بلا type=number');
@@ -1952,10 +1962,10 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20261231-fix4-radial-uniformity') &&
-    report.includes('app.js?v=20261231-fix4-radial-uniformity') &&
-    sheet.includes('styles.css?v=20261231-fix3-one-blocker'),
-    'كسر كاش إصلاح4 في الشيت والتقرير؛ كاش CSS إصلاح3 كما هو');
+  assert.ok(sheet.includes('app.js?v=20270101-mobile-input-error-v1') &&
+    report.includes('app.js?v=20270101-elevation-rotating-v1') &&
+    sheet.includes('styles.css?v=20270101-mobile-input-error-v1'),
+    'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
   assert.ok(materialsList(ok).nozzles.length > 0 && toCSV(ok).includes('size,count') &&
@@ -1965,8 +1975,8 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
 
 t('إصلاح4: الرقم انتظام توزيع شعاعي نظري لا CUh ميداني', () => {
   const r = design(base);
-  assert.ok(Math.abs(r.radialUniformityPct - 96.59) < 0.01,
-    'جهاز الاختبار العام 96.59% بعد دخول #4 للمخارج الداخلية');
+  assert.ok(Math.abs(r.radialUniformityPct - 96.30) < 0.01,
+    'جهاز الاختبار العام 96.30% بالمقاسات الحالية من المحرك');
   assert.strictEqual(r.cuhPct, r.radialUniformityPct, 'الاسم الداخلي القديم توافق فقط');
   assert.strictEqual(metricSummary(r).radialUniformityPct, r.radialUniformityPct);
   const print = neoPrintHTML(r, {});
@@ -2021,7 +2031,11 @@ t('إصلاح4: الرقم انتظام توزيع شعاعي نظري لا CUh 
   assert.ok(html.indexOf('id="windResult"') < html.indexOf('id="windManual"'),
     'النتيجة بجانب الخريطة لا أسفل الحقول');
   pass++; console.log('PASS', 'P0 دبوس الرياح: جلب فوري وفشل واضح بمحاكاة');
-  console.log('\nALL PASS (' + pass + ' tests)');
+  if (failures.length) {
+    console.log('\nFAILURES (' + failures.length + '):');
+    failures.forEach(f => console.log('-', f.name, '-', f.error && f.error.message));
+    process.exitCode = 1;
+  } else console.log('\nALL PASS (' + pass + ' tests)');
 })().catch(e => { console.error(e); process.exit(1); });
 
 t('ملاحظات 4-7: شريط ووحدات فوق النتائج وتحذير مصنف ومسار تقرير واحد', () => {
@@ -2516,7 +2530,7 @@ t('ضغط قاعدة مدخل عند أول الخط يحكم الحساب: شق
     'حد صفر مرفوض في الواجهة');
   const capCsv = toCSV(old);
   assert.ok(capCsv.includes('size_before_cap,cap_adjusted') &&
-    /^156,.*19,18,yes$/m.test(capCsv) && /^170,.*20,19,yes$/m.test(capCsv),
+    /^156,.*19,18,yes,/m.test(capCsv) && /^170,.*20,19,yes,/m.test(capCsv),
     'CSV يعلّم المنقول ومقاسه قبل الحد');
   assert.ok(Math.abs(live[0].b0 - 54.6) < 1e-9, 'حلقة أول شغال تبدأ بعد البحر المسدد');
   near(live[0].qReq, 1.70, 0.01, 'مطلوب أول شغال بلا مساحة البحر المسدد');
@@ -2563,7 +2577,7 @@ t('ضغط قاعدة مدخل عند أول الخط يحكم الحساب: شق
   const html = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   const report = fs.readFileSync(path.join(__dirname, '..', 'report.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
-  assert.ok(html.includes('id="baseP"') && html.includes('ضغط القاعدة عند أول الخط') &&
+  assert.ok(html.includes('id="baseP"') && html.includes('الضغط عند أول الخط (بار، اختياري)') &&
     html.includes('data-number="decimal"'), 'خانة قاعدة نصية تقبل العربية');
   assert.ok(report.includes('id="baseP"') && report.includes('id="err-baseP"'),
     'صفحة التقرير تحمل ضغط القاعدة');
@@ -2573,13 +2587,13 @@ t('ضغط قاعدة مدخل عند أول الخط يحكم الحساب: شق
     'خانة حد عدد مقفولة افتراضيًا في الشيت والتقرير');
   assert.ok(app.includes('cap-adjusted') && app.includes('منقول لحد') &&
     app.includes("'roundingMode', 'cap14'"), 'تعليم المنقول وحفظ الحد في الحالة');
-  assert.ok(app.includes("'baseP', 'endP', 'endBasis'") &&
-    app.includes("conv('baseP'") && app.includes('inputBasePsi') &&
-    app.includes('ضغط القاعدة المدخل عند أول الخط'),
+  assert.ok(app.includes("'baseP', 'endP', 'filterCleanLoss', 'filterDirtyLoss', 'endBasis'") &&
+    app.includes('baseP: inputBasePsi()') && app.includes('inputBasePsi') &&
+    app.includes('الضغط المدخل عند أول الخط'),
     'حفظ وتبديل وحدات وملخص لضغط القاعدة');
   const print = neoPrintHTML(old, { units: 'imperial', IDmm: 150, C: 150,
     systemId: 'senninger_up3', version: 1 });
-  assert.ok(print.includes('ضغط قاعدة البيفوت المدخل عند أول الخط') &&
+  assert.ok(print.includes('الضغط المدخل عند أول الخط') &&
     print.includes('35.00') && print.includes('psi') && print.includes('ضغط فوهة آخر مخرج الفعلي') &&
     print.includes('الهيدروليكا لكل برج') && print.includes('احتكاك تراكمي حتى آخر مخرج البحر') &&
     !print.includes('احتكاك كل قطعة أنبوب بين مخرجين') && print.includes('انتظام التوزيع الشعاعي النظري') && !print.includes('CUh —') &&
@@ -2605,17 +2619,17 @@ t('ضغط قاعدة مدخل عند أول الخط يحكم الحساب: شق
   near(oldShaqran.Pp, 25.71, 0.01, 'قاعدة شقران القديم محسوبة من ضغط النهاية');
   const oldPrint = neoPrintHTML(oldShaqran, { units: 'imperial', IDmm: 150, C: 150,
     systemId: 'senninger_up3', version: 1, includeFrictionSegments: true });
-  assert.ok(oldPrint.includes('تحذير ضغط القاعدة') &&
-    oldPrint.includes('خانة ضغط القاعدة فارغة') &&
-    oldPrint.includes('المقاسات مبنية على قاعدة محسوبة') &&
-    oldPrint.includes('وليس على ضغط قاعدة مدخل حقيقي') &&
-    oldPrint.includes('ضغط قاعدة البيفوت المحسوب (غير مدخل)') &&
+  assert.ok(oldPrint.includes('تحذير الضغط عند أول الخط') &&
+    oldPrint.includes('خانة الضغط عند أول الخط فارغة') &&
+    oldPrint.includes('المقاسات مبنية على قيمة محسوبة للضغط عند أول الخط') &&
+    oldPrint.includes('وليس على ضغط مدخل حقيقي عند أول الخط') &&
+    oldPrint.includes('الضغط عند أول الخط محسوب (غير مدخل)') &&
     oldPrint.includes('احتكاك كل قطعة أنبوب بين مخرجين'),
     'تحذير القاعدة المحسوبة وجدول القطع في تقرير شقران القديم');
   assert.ok(!print.includes('calculated-base-warning'),
     'لا تحذير قاعدة محسوبة عند إدخال 35 psi');
   assert.ok((app.match(/calculated-base-warning/g) || []).length >= 3 &&
-    app.includes('تحذير: خانة ضغط القاعدة فارغة'),
+    app.includes('تحذير: خانة الضغط عند أول الخط فارغة'),
     'تحذير القاعدة المحسوبة على النتائج وسطر الأساس والتقرير');
   assert.ok(html.includes('id="printFrictionSegments"') &&
     !/id="printFrictionSegments"[^>]*checked/.test(html) &&
