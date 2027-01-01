@@ -557,9 +557,14 @@ function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange =
     reasons };
 }
 
-/* منسوب الأرض: ارتفاع كل برج (نهاية بحر) بالمتر نسبة للمركز، موجب صعودًا
-   للخارج وسالب نزولًا؛ أو انحدار منتظم % موجب صعودًا للخارج. الفراغ/المستوي
-   = صفر لكل الأبراج، فتبقى النتيجة الحالية حرفيًا. الاستيفاء خطي بين الأبراج. */
+/* منسوب الأرض للبيفوت الدوار: المدخل سعة مرجعية A(r) بالمتر نسبة للمركز
+   (بروفايل أبراج باستيفاء خطي، أو انحدار منتظم A(r)=r×%/100)، والارتفاع
+   الفعلي عند سمت θ هو A(r)×cosθ؛ فالاتجاه المرجعي θ=0 هو المدخل، ومقابله
+   θ=180° عكسه. التحجيم على حالة تمثيلية للفة: ضغط تمثيلي مربع متوسط
+   الجذر التربيعي للضغط على السمت، لأن التصرف يتناسب مع √P لا مع P.
+   وفحص الجوع/الضغط عند أسوأ سمت. الفراغ/المستوي/الصفر = صفر لكل الأبراج
+   ويمر بمسار المستوي الحرفي بلا أي تغيير رقم. ضغط أول الخط ثابت مع السمت
+   والتصرف الأمامي هو المتغير؛ لا يثبتان معًا بلا منحنى مضخة/بير. */
 const ELEVATION_MODES = ['flat', 'profile', 'slope'];
 const REGULATOR_POSITIONS = ['none', 'outlet'];
 /* قيمة قديمة محفوظة فقط للتعرف عليها وإنتاج مانع صريح؛ ليست خيارًا ولا نموذج حساب. */
@@ -649,22 +654,49 @@ function elevationProfile(spans, elevation) {
     return towerElevationsM[towerElevationsM.length - 1] || 0;
   };
   return { bounds, towerElevationsM, isZero: towerElevationsM.every(v => v === 0), at,
+    atAzimuth: (r, cosTheta) => at(r) * cosTheta,
     spanStartElevM: bounds.slice(0, -1).map(r => at(r)),
     spanEndElevM: bounds.slice(1).map(r => at(r)) };
+}
+const ELEVATION_AZIMUTH_SAMPLES = 36;
+const ELEVATION_NO_REGULATOR_TEXT = 'مانع تنفيذي: أرض غير مستوية بلا منظم على كل مخرج؛ المقاسات المعروضة تحجيم تمثيلي للفة وفحص أسوأ سمت للتشخيص فقط، وشيت التركيب وقائمة الشراء/المواد وCSV والطباعة محجوبة حتى يختار منظم كل مخرج ويجتاز هامش دخوله عند أسوأ سمت، أو تصبح الأرض مستوية. لا تحويل صامت ولا اعتماد مقاس من اتجاه واحد.';
+/* ضغط تمثيلي للفة: P_rep=(متوسطθ √(P0−h·cosθ))² حيث P0 الضغط بلا منسوب
+   وh رأس سعة المنسوب psi. عند h=0 يعيد P0 حرفيًا. */
+function representativePressurePsi(p0, headPsi) {
+  if (!headPsi) return p0;
+  let sum = 0;
+  for (let j = 0; j < ELEVATION_AZIMUTH_SAMPLES; j++) {
+    const cosTheta = Math.cos(2 * Math.PI * j / ELEVATION_AZIMUTH_SAMPLES);
+    sum += Math.sqrt(Math.max(p0 - headPsi * cosTheta, 0.01));
+  }
+  const mean = sum / ELEVATION_AZIMUTH_SAMPLES;
+  return mean * mean;
+}
+/* عكس الضغط التمثيلي: إيجاد P0 الذي يعطي ضغطًا تمثيليًا مستهدفًا. */
+function invertRepresentativePressurePsi(targetRepPsi, headPsi) {
+  if (!headPsi) return targetRepPsi;
+  let lo = -Math.abs(headPsi) - 10, hi = targetRepPsi + Math.abs(headPsi) + 10;
+  for (let it = 0; it < 100; it++) {
+    const mid = (lo + hi) / 2;
+    if (representativePressurePsi(mid, headPsi) < targetRepPsi) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
 }
 /* احتكاك تراكمي حتى أي مسافة بتصرفات مخارج معطاة: تصرف القطعة هو ما يتبقى
    بعد مخارج قبل بدايتها، فتصح حدود البحور حتى لو بحر بلا مخارج. */
 function cumFrictionAt(points, outletR, outletQ, totalQ, C, IDm) {
-  return points.map(x => {
-    let loss = 0, prev = 0;
-    const stops = [...outletR.filter(r => r < x), x];
-    for (const stop of stops) {
-      const used = outletR.reduce((a, r, i) => a + (r <= prev + 1e-9 ? outletQ[i] : 0), 0);
-      loss += hwPsi(Math.max(0, totalQ - used), stop - prev, C, IDm);
-      prev = stop;
+  /* نقاط مرتبة تصاعديًا في كل الاستدعاءات: مسح واحد قطعة قطعة بدل إعادة
+     جمع التصرفات عند كل نقطة، بنفس تعريف تصرف القطعة المتبقي. */
+  const out = [];
+  let loss = 0, prev = 0, rem = totalQ, idx = 0;
+  for (const x of points) {
+    while (idx < outletR.length && outletR[idx] < x) {
+      loss += hwPsi(Math.max(0, rem), outletR[idx] - prev, C, IDm);
+      prev = outletR[idx]; rem -= outletQ[idx]; idx++;
     }
-    return loss;
-  });
+    out.push(loss + hwPsi(Math.max(0, rem), x - prev, C, IDm));
+  }
+  return out;
 }
 
 /* احتكاك تراكمي بأسلوب main حرفيًا: قطعة قطعة بين المخارج بتصرف متبقٍ
@@ -1164,22 +1196,33 @@ function design(input) {
     : flatZeroMainPath
       ? mainStyleCumAt(elev.bounds.slice(1), r, qReq, Q, C, IDm)
       : cumFrictionAt(elev.bounds.slice(1), r, qReq, Q, C, IDm);
-  /* ضغط نهاية الأنبوب عند آخر مخرج يخصم الاحتكاك ورأس المنسوب من الضغط عند أول الخط. */
+  /* ضغط نهاية الأنبوب التصميمي عند آخر مخرج: مستوٍ حرفيًا كما كان؛ وغير
+     المستوي قيمة تمثيلية للفة. ضغط نهاية مدخل يعني تمثيليًا لا اتجاهًا واحدًا،
+     فيُعكس منه ضغط أول الخط اللازم. */
   const endHoseLossPsi = dropHoseLossPsi(
     effectiveMarks[N - 1] === 'dual' ? qReq[N - 1] / 2 : qReq[N - 1], dropHose);
-  const endPipeDesignCalc = !dropHose.enabled && flatZeroMainPath
-    ? (baseP != null ? baseP - fric
-      : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M)
-    : baseP != null
-      ? baseP - fric - (flatZeroMainPath ? 0 : elevAtOutlet[N - 1] * PSI_PER_M)
-      : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M + endHoseLossPsi;
+  const endHeadPsi = flatZeroMainPath ? 0 : elevAtOutlet[N - 1] * PSI_PER_M;
+  let endPipeDesignCalc, Pp;
+  if (flatZeroMainPath) {
+    endPipeDesignCalc = !dropHose.enabled
+      ? (baseP != null ? baseP - fric
+        : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M)
+      : baseP != null ? baseP - fric
+        : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M + endHoseLossPsi;
+    Pp = baseP != null ? baseP : endPipeDesignCalc + fric;
+  } else if (baseP != null) {
+    Pp = baseP;
+    endPipeDesignCalc = representativePressurePsi(Pp - fric, endHeadPsi);
+  } else {
+    const endPipeP0 = endBasis === 'pipe'
+      ? invertRepresentativePressurePsi(endP, endHeadPsi)
+      : invertRepresentativePressurePsi(endP, endHeadPsi) - dropM * PSI_PER_M + endHoseLossPsi;
+    endPipeDesignCalc = representativePressurePsi(endPipeP0, endHeadPsi);
+    Pp = endPipeP0 + fric;
+  }
   if (!(endPipeDesignCalc > 0)) throw new Error(baseP != null
-    ? 'الضغط عند أول الخط لا يكفي بعد فاقد الاحتكاك ورأس المنسوب: ضغط نهاية الأنبوب سالب أو صفر، فارفع الضغط عند أول الخط أو راجع المناسيب.'
-    : 'ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
-  const Pp = flatZeroMainPath
-    ? (baseP != null ? baseP : endPipeDesignCalc + fric)
-    : baseP != null ? baseP
-      : endPipeDesignCalc + fric + elevAtOutlet[N - 1] * PSI_PER_M;
+    ? 'الضغط عند أول الخط لا يكفي بعد فاقد الاحتكاك ورأس المنسوب: ضغط نهاية الأنبوب التمثيلي سالب أو صفر، فارفع الضغط عند أول الخط أو راجع المناسيب.'
+    : 'ضغط نهاية الأنبوب التمثيلي سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
   if (Pp * 0.0689476 > 20) warnings.push({ code: 'BASE_PRESSURE_HIGH',
     text: 'الضغط عند أول الخط ' + (baseP != null ? 'المدخل' : 'اللازم') + ' ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي والضغوط.' });
 
@@ -1188,30 +1231,41 @@ function design(input) {
   const regSet = regulatorSetPsi != null && regulatorSetPsi > 0 ? regulatorSetPsi : null;
   if (regulatorSetPsi != null && !(regulatorSetPsi > 0)) throw new Error('ضبط منظم غير صالح: ' + regulatorSetPsi);
   const spanHydraulics = spans.map((_, si) => {
-    const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
+    const inletPipe = flatZeroMainPath ? Pp - cumSpanStart[si]
+      : representativePressurePsi(Pp - cumSpanStart[si], elev.spanStartElevM[si] * PSI_PER_M);
     return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: inletPipe,
-      endPipePsi: Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M,
+      endPipePsi: flatZeroMainPath ? Pp - cumSpanEnd[si]
+        : representativePressurePsi(Pp - cumSpanEnd[si], elev.spanEndElevM[si] * PSI_PER_M),
+      startPipeWorstPsi: Pp - cumSpanStart[si] - Math.abs(elev.spanStartElevM[si]) * PSI_PER_M,
+      endPipeWorstPsi: Pp - cumSpanEnd[si] - Math.abs(elev.spanEndElevM[si]) * PSI_PER_M,
       pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
       pipeIdExplicit: pipe.specs[si].idExplicit, pipeCExplicit: pipe.specs[si].cExplicit,
       startElevM: elev.spanStartElevM[si], endElevM: elev.spanEndElevM[si],
       cumFrictionStartPsi: cumSpanStart[si], cumFrictionEndPsi: cumSpanEnd[si] };
   });
   const rows = r.map((ri, i) => {
-    const si = spanOf[i] - 1, sr = spanHydraulics[si];
-    const pPipe = flatZeroMainPath ? Pp - cum[i]
-      : (sr.startPipePsi + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M) -
-        cum[i] - elevAtOutlet[i] * PSI_PER_M;
+    const si = spanOf[i] - 1;
+    const headPsi = flatZeroMainPath ? 0 : elevAtOutlet[i] * PSI_PER_M;
+    const pPipe0 = Pp - cum[i];
+    const pPipe = flatZeroMainPath ? pPipe0 : representativePressurePsi(pPipe0, headPsi);
+    const pPipeWorst = pPipe0 - Math.abs(headPsi);
+    const pPipeBest = pPipe0 + Math.abs(headPsi);
     const mark = effectiveMarks[i] || null;
     const qSide = mark === 'dual' ? qReq[i] / 2 : qReq[i];
     const hoseLossPsi = dropHoseLossPsi(qSide, dropHose);
-    const pInlet = pPipe + dropM * PSI_PER_M - hoseLossPsi;
+    const pInlet0 = pPipe0 + dropM * PSI_PER_M - hoseLossPsi;
+    const pInlet = flatZeroMainPath ? pPipe + dropM * PSI_PER_M - hoseLossPsi
+      : representativePressurePsi(pInlet0, headPsi);
+    const pInletWorst = pInlet0 - Math.abs(headPsi);
+    const pInletBest = pInlet0 + Math.abs(headPsi);
     const pSize = regulatorPosition === 'outlet' ? regSet : pInlet;
     if (mark !== 'plug' && !(pSize > 0)) throw new Error(
-      'توقف الحساب: ضغط تحجيم المخرج ' + (i + 1) + ' صفر أو أقل (' + pSize.toFixed(2) +
+      'توقف الحساب: ضغط تحجيم المخرج ' + (i + 1) + ' التمثيلي صفر أو أقل (' + pSize.toFixed(2) +
       ' psi) بعد الاحتكاك ورأس المنسوب' + (dropHose.enabled ? ' وفقد خرطوم الدروب' : '') +
       '، فلا مقاس يحقق تصرفه. ارفع الضغط عند أول الخط أو راجع المناسيب والضبط وقطر الخرطوم.');
+    /* هامش المنظم يحكم عند أسوأ سمت (أعلى منسوب لهذا المخرج)، لا التمثيلي. */
     const reg = regulatorPosition === 'outlet' && mark !== 'plug'
-      ? checkRegulator({ setPsi: regSet, inletPsi: pInlet, q: qSide,
+      ? checkRegulator({ setPsi: regSet, inletPsi: pInletWorst, q: qSide,
           flowRange: regulatorRange ? regulatorRange.range : null }) : null;
     const regInletOk = reg ? reg.marginPsi >= 0 : null;
     const regFlowOk = regulatorPosition === 'outlet' && mark !== 'plug' && regulatorRange
@@ -1221,17 +1275,22 @@ function design(input) {
       sprinklerSpacing: sprinklerSpacing[i], spacing: sprinklerSpacing[i],
       b0: bounds[i] ? bounds[i][0] : null, b1: bounds[i] ? bounds[i][1] : null, mark,
       qReq: qReq[i], qSide, qNoShape: qBase[i], sectorAngleDeg, pcAngleDeg: mark === 'pc' ? pcAngleDeg : null, shapeFactor: shapeFactor[i], cumFric: cum[i],
-      elevationM: elevAtOutlet[i], elevationHeadPsi: elevAtOutlet[i] * PSI_PER_M,
+      elevationM: elevAtOutlet[i], elevationAmplitudeM: elevAtOutlet[i],
+      elevationHeadPsi: elevAtOutlet[i] * PSI_PER_M,
       pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
-      pPipe, pNoz: pSize,
+      pPipe, pPipeWorst, pPipeBest, pNoz: pSize,
+      pNozWorst: regulatorPosition === 'outlet' ? null : pInletWorst,
+      pNozBest: regulatorPosition === 'outlet' ? null : pInletBest,
       pRegInlet: regulatorPosition === 'outlet' ? pInlet : null,
+      pRegInletWorst: regulatorPosition === 'outlet' ? pInletWorst : null,
+      pRegInletBest: regulatorPosition === 'outlet' ? pInletBest : null,
       dropHeadPsi: dropM * PSI_PER_M, dropHoseLossPsi: hoseLossPsi,
       regOk: reg ? regInletOk : null,
       regFlowGpm: regulatorPosition === 'outlet' ? qSide : null,
       regFlowOk,
       regMarginPsi: reg ? reg.marginPsi : null,
       regMarginInletPsi: reg ? reg.marginPsi : null,
-      regMarginPipePsi: reg ? pPipe - reg.needPsi : null,
+      regMarginPipePsi: reg ? pPipeWorst - reg.needPsi : null,
       regNeedPsi: reg ? reg.needPsi : null,
       nCont: mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize, familyId),
       nFull: null, nFullBeforeCap: null, capAdjusted: false };
@@ -1410,6 +1469,56 @@ function design(input) {
 
   const counts = {};
   rows.forEach(row => { if (row.nFull != null) counts[row.nFull] = (counts[row.nFull] || 0) + (row.mark === 'dual' ? 2 : 1); });
+  /* فحص دوران المنسوب: مسح سمت كامل بالمقاسات نفسها وضغط أول خط ثابت.
+     الأسوأ للمنظم = أكبر حصة مطلوبة جائعة ثم أدنى هامش؛ وبلا منظم = أدنى
+     تصرف كلي/ضغط فوهة أخير، والأفضل مقابله. التمثيلي هو fwd نفسه. */
+  let elevationRotation = null;
+  if (!elev.isZero) {
+    const scans = [];
+    /* cosθ وحده يحكم، فنصف اللفة 0–180° يغطي كل القيم بلا تكرار. */
+    for (let j = 0; j <= ELEVATION_AZIMUTH_SAMPLES / 2; j++) {
+      const azimuthDeg = 360 * j / ELEVATION_AZIMUTH_SAMPLES;
+      const f = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId,
+        regulatorSetPsi: regSet, regulatorPosition, elevation, dropHose,
+        azimuthCos: Math.cos(azimuthDeg * Math.PI / 180) });
+      const live = liveRows.map(x => x.i - 1);
+      const reqTotal = live.reduce((a, i) => a + rows[i].qReq, 0);
+      const starvedIdx = regSet != null
+        ? live.filter(i => f.pInlet[i] < regSet + 5) : [];
+      scans.push({ azimuthDeg, Q: f.Q, pipeEnd: f.pipeEnd, pNozEnd: f.pNozEnd,
+        minNozzlePsi: Math.min(...live.map(i => f.pNoz[i])),
+        maxNozzlePsi: Math.max(...live.map(i => f.pNoz[i])),
+        minRegMarginPsi: regSet != null
+          ? Math.min(...live.map(i => f.pInlet[i] - (regSet + 5))) : null,
+        starvedCount: starvedIdx.length,
+        starvedRequiredSharePct: reqTotal > 0
+          ? starvedIdx.reduce((a, i) => a + rows[i].qReq, 0) / reqTotal * 100 : 0 });
+    }
+    const worstFlow = scans.reduce((a, x) => x.Q < a.Q ? x : a);
+    const bestFlow = scans.reduce((a, x) => x.Q > a.Q ? x : a);
+    const worstReg = regSet != null ? scans.reduce((a, x) =>
+      x.starvedRequiredSharePct > a.starvedRequiredSharePct ||
+      (x.starvedRequiredSharePct === a.starvedRequiredSharePct &&
+        x.minRegMarginPsi < a.minRegMarginPsi) ? x : a) : null;
+    elevationRotation = { samples: ELEVATION_AZIMUTH_SAMPLES,
+      representativeQ: fwd.Q, representativePipeEndPsi: fwd.pipeEnd,
+      representativeNozzleEndPsi: fwd.pNozEnd,
+      worstFlow, bestFlow, worstRegulator: worstReg,
+      flowSwingPctOfRepresentative: fwd.Q > 0
+        ? (bestFlow.Q - worstFlow.Q) / fwd.Q * 100 : null,
+      basis: 'ارتفاع A(r)cosθ، تحجيم وتصرف تمثيلي بمتوسط √P على اللفة، مسح 36 سمتًا بالمقاسات نفسها وضغط أول خط ثابت، وفحص جوع المنظم عند أسوأ سمت' };
+    if (regulatorPosition === 'none' && !legacySpanRegulator)
+      warnings.push({ code: 'ELEVATION_NO_REGULATOR_BLOCKED',
+        text: ELEVATION_NO_REGULATOR_TEXT + ' أرقام الفحص: تصرف تمثيلي ' +
+          fwd.Q.toFixed(2) + ' جالون/دقيقة، أسوأ سمت ' + worstFlow.azimuthDeg.toFixed(0) +
+          '° تصرفه ' + worstFlow.Q.toFixed(2) + ' وأفضل سمت ' +
+          bestFlow.azimuthDeg.toFixed(0) + '° تصرفه ' + bestFlow.Q.toFixed(2) +
+          ' (تأرجح ' + elevationRotation.flowSwingPctOfRepresentative.toFixed(2) +
+          '% من التمثيلي)، وضغط فوهة الطرف تمثيليًا ' + fwd.pNozEnd.toFixed(2) +
+          ' psi وأدنى/أقصى على اللفة ' +
+          Math.min(...scans.map(x => x.minNozzlePsi)).toFixed(2) + '–' +
+          Math.max(...scans.map(x => x.maxNozzlePsi)).toFixed(2) + ' psi.' });
+  }
   const pcRows = rows.filter(x => x.mark === 'pc');
   if (pcRows.length) warnings.push({ code: 'PART_CIRCLE_COVERAGE',
     text: pcRows.length + ' مخرجًا جزئي الدائرة pc بقوس ' + pcAngleDeg + '°: الفونية محسوبة بتصرف حلقتها الكامل لأن القوس يدور مع الجهاز طوال اللفة، لا بنسبة القوس؛ الشدة اللحظية داخل القوس أعلى بنحو ×' +
@@ -1507,12 +1616,24 @@ function design(input) {
     text: 'قطر ابتلال ' + family.name + ' لا يُحسب هنا (لا نشر خلايا جداول): أساسه الموثّق ' +
       basisAr(family.diameterBasis) + '؛ الحاسم وثيقة المصنّع المرتبطة أو قياس عينة، بلا استقراء' });
   if (!elev.isZero) warnings.push({ code: 'ELEVATION_PROFILE',
-    text: 'منسوب الأرض داخل الحساب: ' + (elevation.mode === 'slope'
-      ? 'انحدار منتظم ' + elevation.slopePct + '% (' +
-        (elevation.slopePct > 0 ? 'صعود للخارج' : elevation.slopePct < 0 ? 'نزول للخارج' : 'مستوٍ') +
-        ')، منسوب الطرف ' + elev.towerElevationsM[elev.towerElevationsM.length - 1].toFixed(2) + ' م نسبة للمركز'
-      : 'مناسيب أبراج نسبة للمركز ' + elev.towerElevationsM.map(v => v.toFixed(2)).join('، ') + ' م') +
-      '؛ رأس المنسوب 1.42233 psi/م يخصم عند الصعود ويضاف عند النزول لكل مخرج باستيفاء خطي بين الأبراج، والفارغ في البروفايل صفر' });
+    text: 'منسوب أرض دوار داخل الحساب: ' + (elevation.mode === 'slope'
+      ? 'انحدار منتظم ' + elevation.slopePct + '% سعة مرجعية، سعة منسوب الطرف ' +
+        elev.towerElevationsM[elev.towerElevationsM.length - 1].toFixed(2) + ' م نسبة للمركز'
+      : 'سعات مناسيب أبراج مرجعية نسبة للمركز ' +
+        elev.towerElevationsM.map(v => v.toFixed(2)).join('، ') + ' م') +
+      '؛ الارتفاع عند سمت θ هو A(r)cosθ، والتحجيم والتصرف الأمامي على حالة تمثيلية للفة بمتوسط √P لا اتجاه واحد، ورأس المنسوب 1.42233 psi/م. فحص 36 سمتًا: تصرف تمثيلي ' +
+      elevationRotation.representativeQ.toFixed(2) + ' جالون/دقيقة، أسوأ/أفضل تصرف ' +
+      elevationRotation.worstFlow.Q.toFixed(2) + '/' + elevationRotation.bestFlow.Q.toFixed(2) +
+      ' عند ' + elevationRotation.worstFlow.azimuthDeg.toFixed(0) + '°/' +
+      elevationRotation.bestFlow.azimuthDeg.toFixed(0) + '°، وضغط فوهة الطرف تمثيليًا ' +
+      elevationRotation.representativeNozzleEndPsi.toFixed(2) + ' psi' +
+      (elevationRotation.worstRegulator
+        ? '، وأسوأ سمت للمنظم ' + elevationRotation.worstRegulator.azimuthDeg.toFixed(0) +
+          '° بأدنى هامش دخول ' + elevationRotation.worstRegulator.minRegMarginPsi.toFixed(2) +
+          ' psi وجائعين ' + elevationRotation.worstRegulator.starvedCount +
+          ' (' + elevationRotation.worstRegulator.starvedRequiredSharePct.toFixed(2) +
+          '% من التصرف المطلوب)' : '') +
+      '. ضغط أول الخط ثابت مع السمت والتصرف متغير؛ بروفايل برج واحد خط مرجعي واحد لا مسح أرض كامل.' });
   if (drySpans.length) warnings.push({ code: 'DRY_SPAN_RENORMALIZED',
     text: 'بحر فارغ/مسدد كليًا (' + drySpans.map(m => m.span).join('، ') +
       ') غير مروي ومستبعد من حلقات التوزيع، لكن التصرف التصميمي الكلي ' + Q.toFixed(2) +
@@ -1740,7 +1861,7 @@ function design(input) {
     pipeVelocity, speedIntensity, filterLoss, regulatorSetPsi: legacySpanRegulator ? legacyRegulatorSetPsi : regSet, regulatorPosition: regulatorPositionInput,
     regulatorModel: regulatorModelResolved, regulatorFlowMinGpm, regulatorFlowMaxGpm,
     elevationMode: elevation.mode, slopePct: elevation.slopePct,
-    towerElevationsM: elev.towerElevationsM, spanHydraulics,
+    towerElevationsM: elev.towerElevationsM, elevationRotation, spanHydraulics,
     legacySpanRegulator, legacyRegulatorSetPsi,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
@@ -1764,7 +1885,8 @@ function design(input) {
 }
 
 function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId = null,
-  regulatorSetPsi = null, regulatorPosition = null, elevation = null, dropHose = null }) {
+  regulatorSetPsi = null, regulatorPosition = null, elevation = null, dropHose = null,
+  azimuthCos = null }) {
   if (!dropHose) dropHose = normalizeDropHose({}, dropM);
   const { r } = positions(spans), N = r.length, IDm = IDmm / 1000;
   const pipe = spanPipeSpecs(spans, IDmm, C);
@@ -1776,14 +1898,28 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
      بلا منظم: ضغط الرشاش = pInlet. منظم كل مخرج سليم الدخول: الضبط؛
      جائع: الدخول − 5 تقدير محافظ موسوم. قيمة span قديمة لا تصل هنا كنموذج. */
   if (regulatorPosition === LEGACY_SPAN_REGULATOR_POSITION) regulatorPosition = 'none';
-  let pInlet = Array(N).fill(20), q, pPipe = Array(N).fill(20);
-  const pSprinkler = i => regulatorPosition !== 'outlet' ? pInlet[i]
-    : pInlet[i] >= regSet + 5 ? regSet : Math.max(0.01, pInlet[i] - 5);
+  /* pInlet0 ضغط الدخول بلا حد منسوب؛ الفعلي عند سمت θ هو pInlet0−h·cosθ.
+     azimuthCos=null يعني الحالة التمثيلية للفة (متوسط √P)، ورقم يعني سمتًا
+     بعينه لفحص الأسوأ/الأفضل. المستوي لا يمر بهذا أصلًا. */
+  let pInlet0 = Array(N).fill(20), q, pPipe = Array(N).fill(20);
+  const headPsiAt = elevAtOutlet.map(v => v * PSI_PER_M);
+  const pSprinklerAt = inlet => regulatorPosition !== 'outlet' ? inlet
+    : inlet >= regSet + 5 ? regSet : Math.max(0.01, inlet - 5);
+  const sqrtSprinklerMean = i => {
+    if (elev.isZero || azimuthCos != null)
+      return Math.sqrt(Math.max(pSprinklerAt(pInlet0[i] - headPsiAt[i] * (azimuthCos || 0)), 0.01));
+    let sum = 0;
+    for (let j = 0; j < ELEVATION_AZIMUTH_SAMPLES; j++) {
+      const cosTheta = Math.cos(2 * Math.PI * j / ELEVATION_AZIMUTH_SAMPLES);
+      sum += Math.sqrt(Math.max(pSprinklerAt(pInlet0[i] - headPsiAt[i] * cosTheta), 0.01));
+    }
+    return sum / ELEVATION_AZIMUTH_SAMPLES;
+  };
   const flow = i => {
     const row = rows[i]; if (row.mark === 'plug' || row.nFull == null) return 0;
     const coeff = systemId && SYSTEMS[systemId] ? nozzleCoeff(systemId, row.nFull, familyId)
       : k * row.nFull * row.nFull;
-    const one = coeff * Math.sqrt(Math.max(pSprinkler(i), 0.01));
+    const one = coeff * sqrtSprinklerMean(i);
     return row.mark === 'dual' ? 2 * one : one;
   };
   let cumFrictionPsi = Array(N).fill(0);
@@ -1806,48 +1942,51 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
             dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
       pPipe = nw.map((v, i) => v - dropM * PSI_PER_M +
         dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
-      if (Math.max(...nw.map((v, i) => Math.abs(v - pInlet[i]))) < 1e-7) { pInlet = nw; break; }
-      pInlet = nw.map((v, i) => 0.5 * v + 0.5 * pInlet[i]);
+      if (Math.max(...nw.map((v, i) => Math.abs(v - pInlet0[i]))) < 1e-7) { pInlet0 = nw; break; }
+      pInlet0 = nw.map((v, i) => 0.5 * v + 0.5 * pInlet0[i]);
       continue;
     }
     cumFrictionPsi = pipe.varies ? pipeCumAt(r, r, q, Q, pipe)
       : cumFrictionAt(r, r, q, Q, C, IDm);
-    const cumSpanStart = pipe.varies ? pipeCumAt(elev.bounds.slice(0, -1), r, q, Q, pipe)
-      : cumFrictionAt(elev.bounds.slice(0, -1), r, q, Q, C, IDm);
-    const cumSpanEnd = pipe.varies ? pipeCumAt(elev.bounds.slice(1), r, q, Q, pipe)
-      : cumFrictionAt(elev.bounds.slice(1), r, q, Q, C, IDm);
-    const nextPipe = Array(N).fill(0);
-    for (let si = 0; si < spans.length; si++) {
-      const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
-      rows.forEach((row, i) => {
-        if (row.span !== si + 1) return;
-        nextPipe[i] = (inletPipe + cumSpanStart[si] +
-          elev.spanStartElevM[si] * PSI_PER_M) - cumFrictionPsi[i] -
-          elevAtOutlet[i] * PSI_PER_M;
-      });
-    }
-    const nw = nextPipe.map((v, i) => v + dropM * PSI_PER_M -
+    const nw0 = cumFrictionPsi.map((c, i) => Pp - c + dropM * PSI_PER_M -
       dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
-    pPipe = nextPipe;
-    if (Math.max(...nw.map((v, i) => Math.abs(v - pInlet[i]))) < 1e-7) { pInlet = nw; break; }
-    pInlet = nw.map((v, i) => 0.5 * v + 0.5 * pInlet[i]);
+    if (Math.max(...nw0.map((v, i) => Math.abs(v - pInlet0[i]))) < 1e-7) { pInlet0 = nw0; break; }
+    pInlet0 = nw0.map((v, i) => 0.5 * v + 0.5 * pInlet0[i]);
   }
   q = rows.map((_, i) => flow(i));
-  const pNoz = pInlet.map((_, i) => pSprinkler(i));
   const dropHoseLosses = rows.map((row, i) =>
     dropHoseLossPsi(row.mark === 'dual' ? q[i] / 2 : q[i], dropHose));
+  let pInlet, pNoz;
   if (flatZeroMainPath) {
+    pInlet = pInlet0;
+    pNoz = pInlet.map(v => pSprinklerAt(v));
     pPipe = pInlet.map((v, i) => v - dropM * PSI_PER_M + dropHoseLosses[i]);
     cumFrictionPsi = dropHose.enabled
         ? pPipe.map(p => Pp - p)
         : pInlet.map(p => Pp + dropM * PSI_PER_M - p);
+  } else if (azimuthCos != null) {
+    pInlet = pInlet0.map((v, i) => v - headPsiAt[i] * azimuthCos);
+    pNoz = pInlet.map(v => pSprinklerAt(v));
+    pPipe = pInlet.map((v, i) => v - dropM * PSI_PER_M + dropHoseLosses[i]);
+  } else {
+    pInlet = pInlet0.map((v, i) => representativePressurePsi(v, headPsiAt[i]));
+    pNoz = rows.map((_, i) => { const m = sqrtSprinklerMean(i); return m * m; });
+    pPipe = cumFrictionPsi.map((c, i) =>
+      representativePressurePsi(Pp - c, headPsiAt[i]));
   }
+  const pInletWorst = pInlet0.map((v, i) => v - Math.abs(headPsiAt[i]));
+  const pInletBest = pInlet0.map((v, i) => v + Math.abs(headPsiAt[i]));
   const segmentLossPsi = cumFrictionPsi.map((c, i) =>
     c - (i ? cumFrictionPsi[i - 1] : 0));
-  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet, pPipe, dropHoseLossPsi: dropHoseLosses,
+  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet, pInlet0, pInletWorst, pInletBest,
+    pPipe, dropHoseLossPsi: dropHoseLosses,
     cumFrictionPsi, segmentLossPsi,
     frictionPsi: cumFrictionPsi[N - 1],
-    pipeEnd: pPipe[N - 1], pNozEnd: pNoz[N - 1], pNoz };
+    azimuthCos, representative: !flatZeroMainPath && azimuthCos == null,
+    pipeEnd: pPipe[N - 1],
+    pipeEndWorst: Pp - cumFrictionPsi[N - 1] - Math.abs(headPsiAt[N - 1]),
+    pipeEndBest: Pp - cumFrictionPsi[N - 1] + Math.abs(headPsiAt[N - 1]),
+    pNozEnd: pNoz[N - 1], pNoz };
 }
 
 /* سيناريو فقد المرشح المتسخ — نموذج مقاومة تربيعية متسق ذاتيًا:
@@ -1911,7 +2050,7 @@ function solveFilterLossScenario({ spans, rows, Pp, dropM, C, IDmm, k, systemId,
     const units = liveIdx.map(i => ({ kind: 'outlet', outlet: rows[i].i,
         span: rows[i].span, distanceM: rows[i].r,
         marginBeforePsi: rows[i].regMarginInletPsi,
-        marginAfterPsi: scen.pInlet[i] - need,
+        marginAfterPsi: (scen.pInletWorst ? scen.pInletWorst[i] : scen.pInlet[i]) - need,
         liveCount: 1, rowIdx: [i] }));
     units.forEach(u => { u.starving = u.marginAfterPsi < 0; });
     out.marginUnits = units.map(({ rowIdx, ...u }) => u);
@@ -1991,7 +2130,7 @@ function toCSV(result, meta) {
     return ['# BLOCKED / PURCHASE BLOCKED - مانع يوقف الشيت وقائمة المواد وCSV والطباعة، لا مقاسات ولا أعداد',
       ...blockers.map(w => '# ' + w.code + ': ' + w.text)].join('\n');
   }
-  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','elevation_m','elevation_head_psi','span_pipe_id_mm','span_pipe_c','drop_hose_id_mm','drop_hose_length_m','drop_hose_c','drop_fitting_k','drop_hose_loss_design_psi','drop_hose_loss_actual_psi','regulator_position','regulator_inlet_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full','size_before_cap','cap_adjusted'];
+  const head = ['outlet','span','span_outlet','sprinkler_no','distance_m','outlet_step_m','sprinkler_spacing_m','mark','q_required_gpm','q_actual_gpm','deviation_from_required_pct','annulus_from_m','annulus_to_m','pipe_psi','elevation_m','elevation_head_psi','span_pipe_id_mm','span_pipe_c','drop_hose_id_mm','drop_hose_length_m','drop_hose_c','drop_fitting_k','drop_hose_loss_design_psi','drop_hose_loss_actual_psi','regulator_position','regulator_inlet_psi','regulator_margin_inlet_pipe_plus_drop_head_psi','regulator_margin_pipe_only_psi','sprinkler_psi','size_continuous','size_full','size_before_cap','cap_adjusted','elevation_amplitude_m','pipe_worst_azimuth_psi','regulator_inlet_worst_azimuth_psi','sprinkler_worst_azimuth_psi'];
   const lines = [head.join(',')];
   result.rows.forEach(x => lines.push([x.i, x.span, x.spanOutlet == null ? '' : x.spanOutlet,
     x.sprinklerNo == null ? '' : x.sprinklerNo, x.r.toFixed(2), x.outletStep.toFixed(3),
@@ -2015,7 +2154,11 @@ function toCSV(result, meta) {
     x.regMarginPipePsi == null ? '' : x.regMarginPipePsi.toFixed(2),
     (x.pNozActual == null ? x.pNoz : x.pNozActual).toFixed(2),
     x.nCont == null ? '' : x.nCont.toFixed(2), x.nFull == null ? 'PLUG' : x.nFull,
-    x.nFullBeforeCap == null ? '' : x.nFullBeforeCap, x.capAdjusted ? 'yes' : ''].join(',')));
+    x.nFullBeforeCap == null ? '' : x.nFullBeforeCap, x.capAdjusted ? 'yes' : '',
+    x.elevationAmplitudeM == null ? '' : x.elevationAmplitudeM.toFixed(3),
+    x.pPipeWorst == null ? '' : x.pPipeWorst.toFixed(2),
+    x.pRegInletWorst == null ? '' : x.pRegInletWorst.toFixed(2),
+    x.pNozWorst == null ? '' : x.pNozWorst.toFixed(2)].join(',')));
   lines.push('', 'size,count');
   Object.entries(result.counts).sort((a, b) => +a[0] - +b[0]).forEach(([n, c]) => lines.push(n + ',' + c));
   if (meta) lines.unshift('# ' + meta);
@@ -2470,7 +2613,7 @@ function withDefaultResults(results, sumAreaOptOut, filterLossOptOut) {
   if (!filterLossOptOut && !list.includes('sumFilterLoss')) list.push('sumFilterLoss');
   return list;
 }
-const BLOCKING_CODES = ['LEGACY_SPAN_REGULATOR_BLOCKED', 'FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
+const BLOCKING_CODES = ['LEGACY_SPAN_REGULATOR_BLOCKED', 'ELEVATION_NO_REGULATOR_BLOCKED', 'FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
   'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'REGULATOR_SHORTFALL', 'REGULATOR_FLOW_RANGE', 'FAMILY_SIZE'];
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
@@ -2639,9 +2782,9 @@ function neoPrintHTML(result, opts = {}) {
       ['معامل تصرف الفوهة', esc(result.system.kBasis)],
       ['منسوب الأرض', result.elevationMode === 'flat' ? 'مستوٍ — صفر لكل الأبراج'
         : result.elevationMode === 'slope'
-          ? 'انحدار منتظم ' + n(result.slopePct) + '% (موجب صعود للخارج)، منسوب الطرف ' +
+          ? 'انحدار منتظم ' + n(result.slopePct) + '% سعة مرجعية دوارة، سعة منسوب الطرف ' +
             n(result.towerElevationsM[result.towerElevationsM.length - 1]) + ' م نسبة للمركز'
-          : 'بروفايل مناسيب أبراج نسبة للمركز: ' +
+          : 'سعات بروفايل أبراج مرجعية دوارة نسبة للمركز: ' +
             result.towerElevationsM.map(v => n(v)).join('، ') + ' م'],
       ['المنظمات', result.regulator
         ? n(mat.regulators.count, 0) + ' منظم بضبط ' + press(result.regulator.setPsi) +
@@ -3205,7 +3348,7 @@ if (typeof document !== 'undefined') {
           <div class="field"><label>المسافة بين البخاخات (م)</label>
             <span class="span-spacing-auto" id="spanSpacing${i}">${spacing ? spacing.toFixed(2) : '—'}</span>
             <small>محسوبة تلقائيًا: الطول ÷ العدد.</small></div>
-          <div class="field"><label for="spanElev${i}">منسوب برج ${i + 1} عند نهاية البحر (م نسبة للمركز)</label>
+          <div class="field"><label for="spanElev${i}">سعة منسوب برج ${i + 1} المرجعية عند نهاية البحر (م نسبة للمركز)</label>
             <input id="spanElev${i}" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" data-allow-negative="1" step="any" value="${esc(b.elev == null ? '' : b.elev)}" data-k="elev" placeholder="0"><p class="err" id="err-spanElev${i}" hidden></p>
             <small>للبروفايل: موجب صعود للخارج، سالب نزول، والفارغ صفر.</small></div>
           <div class="field"><label for="spanOffset${i}">بعد أول رشاش عن بداية البحر (م، اختياري)</label>
@@ -3657,7 +3800,9 @@ if (typeof document !== 'undefined') {
     REGULATOR_MARGIN: 'قياس ضغط دخول المنظم عند آخر مخرج أثناء التشغيل',
     REGULATOR_FLOW_RANGE: 'التحقق من موديل المنظم الفعلي ومدى تصرفه المنشور قبل الشراء',
     REGULATOR_FLOW_UNCHECKED: 'اختيار موديل المنظم الفعلي أو مداه من وثيقته',
-    STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان' };
+    STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED: 'إثبات بنية البحر وعدد مواضعه من الملف أو الميدان',
+    ELEVATION_PROFILE: 'مسح مناسيب الأرض في أكثر من اتجاه وقياس ضغط أول الخط والطرف أثناء اللفة',
+    ELEVATION_NO_REGULATOR_BLOCKED: 'اختيار منظم كل مخرج واجتياز هامش دخوله عند أسوأ سمت، أو إثبات استواء الأرض بمسح مناسيب' };
 
   function forcedViews() {
     const set = new Set(selectedViews);
@@ -3806,7 +3951,7 @@ if (typeof document !== 'undefined') {
           ')، والفارغ يرث العام ' + r.IDmm + ' مم/C=' + r.C
         : 'قطر عام ' + r.IDmm + ' مم وC=' + r.C + ' لكل البحور') : '') +
       (r ? ' — منسوب الأرض: ' + (r.elevationMode === 'flat' ? 'مستوٍ (صفر لكل الأبراج)'
-        : r.elevationMode === 'slope' ? 'انحدار منتظم ' + r.slopePct + '%، موجب صعود للخارج'
+        : r.elevationMode === 'slope' ? 'انحدار منتظم ' + r.slopePct + '% سعة مرجعية دوارة'
         : 'بروفايل مناسيب أبراج نسبة للمركز ' + r.towerElevationsM.map(v => v.toFixed(2)).join('، ') + ' م') : '') +
       (r ? ' — خرطوم الدروب: ' + (r.dropHose.enabled
         ? 'فقد محسوب قطر داخلي ' + r.dropHose.idMm + ' مم وطول ' + r.dropHose.lengthM +
@@ -4101,7 +4246,7 @@ if (typeof document !== 'undefined') {
         ${r.legacySpanRegulator ? '<p class="note warn" role="alert"><b>مانع حالة منظم قديمة:</b> اختر «بلا منظم» أو «على كل مخرج» ثم أعد الحساب؛ الأرقام تشخيص بلا منظم فقط والشيت والمواد وCSV والطباعة محجوبة.</p>' : r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول${r.dropHose.enabled ? ' − فقد خرطومه' : ''} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + r.regulator.starvedCount + ' مخرجًا، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع الضغط عند أول الخط ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب' + (r.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p>'}
         <p class="note">أنبوب: ${r.pipeVaries ? 'قطر/C لكل بحر — ' + r.spanPipeSpecs.map(x => 'بحر ' + x.span + ' ' + f2(x.idMm, 1) + ' مم/C=' + f2(x.C, 0)).join('، ') + '؛ الفارغ يرث العام ' + f2(r.IDmm, 1) + ' مم/C=' + f2(r.C, 0) + '، والقطعة العابرة حد بحر تنقسم عنده.' : 'قطر عام ' + f2(r.IDmm, 1) + ' مم وC=' + f2(r.C, 0) + ' لكل البحور.'}</p>
         <p class="note">خرطوم الدروب: ${r.dropHose.enabled ? esc(r.dropHose.basis) : 'فقد الخرطوم والوصلة غير محسوب — خانة قطره الداخلي فارغة'}.</p>
-        <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% (موجب صعود للخارج)، منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'بروفايل أبراج نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — رأس المنسوب 1.422 psi/م.</p>
+        <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% سعة مرجعية، سعة منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'سعات بروفايل أبراج مرجعية نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — ارتفاع A(r)cosθ وتحجيم تمثيلي للفة وفحص أسوأ سمت؛ رأس المنسوب 1.422 psi/م.</p>
         ${f ? `<p class="note">العائلة: ${esc(f.brand)} ${esc(f.name)}${[f.psi ? 'ضغط منشور ' + press(f.psi[0]) + ' إلى ' + press(f.psi[1]) : '', f.nozzle ? 'مقاسات #' + f.nozzle.join('–#') : '', f.spacingMaxM ? 'حد تباعد ' + f.spacingMaxM + ' م' : ''].filter(Boolean).map(x => ' — ' + x).join('')}، حالة البيانات ${statusAr(f.status)}. <a href="${r.flowBasis.source || f.source}" target="_blank" rel="noopener">جدول تصرف ${esc(r.flowBasis.brand || f.brand)}${r.flowBasis.edition ? ' — ' + esc(r.flowBasis.edition) : ''}</a> — ${esc(r.system.kBasis)}.</p>` : ''}
         ${visibleWarnings(r.warnings).length ? '<ul class="warn">' + visibleWarnings(r.warnings).map(w => `<li data-code="${w.code}" class="${warningKind(w)}"><b>${WARNING_KIND_AR[warningKind(w)]}:</b> <span class="warn-text">${esc(/[.!؟]$/.test(w.text.trim()) ? w.text.trim() : w.text.trim() + '.')}</span> <span class="warn-code" dir="ltr">${w.code}</span><span class="warn-decisive">القياس أو المستند الحاسم: ${esc(WARN_DECISIVE[w.code] || 'قياس ميداني أو وثيقة المصنّع المرتبطة بالعائلة')}.</span></li>`).join('') + '</ul>' : '<p class="ok">لا تحذيرات خطر فعلي.</p>'}`;
 
@@ -4128,7 +4273,7 @@ if (typeof document !== 'undefined') {
         'احتكاك تصميمي حتى آخر مخرج: ' + press(r.fric) + ' — ضغط فوهة آخر مخرج بعد الدروب: ' + press(r.forward.pNozEnd),
         'خرطوم الدروب: ' + (r.dropHose.enabled ? r.dropHose.basis : 'فقد غير محسوب لفراغ قطر الخرطوم'),
         'منسوب الأرض: ' + (r.elevationMode === 'flat' ? 'مستوٍ' : r.elevationMode === 'slope'
-          ? 'انحدار ' + r.slopePct + '%' : 'بروفايل أبراج ' + r.towerElevationsM.join('، ') + ' م') +
+          ? 'انحدار سعة مرجعية دوارة ' + r.slopePct + '%' : 'سعات بروفايل أبراج مرجعية دوارة ' + r.towerElevationsM.join('، ') + ' م') +
           ' — المنظم: ' + (r.legacySpanRegulator ? 'حالة قديمة محجوبة' :
             r.regulatorPosition === 'outlet' ? 'كل مخرج' : 'بلا منظم')
       ].join('\n'));
@@ -4677,7 +4822,7 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, addAlternatePlugs, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
-  validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION, LEGACY_SPAN_REGULATOR_TEXT, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
+  validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, representativePressurePsi, invertRepresentativePressurePsi, ELEVATION_AZIMUTH_SAMPLES, ELEVATION_NO_REGULATOR_TEXT, ELEVATION_MODES, REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION, LEGACY_SPAN_REGULATOR_TEXT, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };

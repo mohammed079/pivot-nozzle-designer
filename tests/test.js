@@ -54,7 +54,7 @@ t('مقاسات موجودة كاملة بلا إجبار تدرج وبداية 
 });
 t('تحذير تباعد 4.19 م', () => {
   const r = design({ ...base, Q: 300, spans: [[54.5, 13], [54.5, 30]] });
-  assert.ok(r.warnings.some(w => w.code === 'SPACING_OVER_3M'));
+  assert.ok(r.warnings.some(w => w.code === 'FAMILY_SPACING'));
 });
 t('رفض خلط نظامي المقاسات برسالة عربية وكود داخلي فقط', () => {
   const isMismatch = e => e.code === 'SIZE_SYSTEM_MISMATCH' && !/MISMATCH/.test(e.message) && /[\u0600-\u06FF]/.test(e.message);
@@ -336,7 +336,7 @@ t('قبول مرجعي منظّم بهندسة سدادات: 283 موضع أنب
   for (const i of [2, 3, 4]) assert.ok(Math.abs(r.spanMeta[i].sprinklerSpacingMeanM - 2.95) < 0.01);
   assert.ok(Math.abs(r.spanMeta[6].sprinklerSpacingMeanM - 1.48) < 0.01, 'بحر7 بلا سدادات: تباعد = خطوة');
   assert.ok(Math.abs(r.spanMeta[7].sprinklerSpacingMeanM - 1.39) < 0.01, 'أوفرهانج 1.39 م');
-  assert.ok(!r.warnings.some(w => w.code === 'SPACING_OVER_3M'),
+  assert.ok(!r.warnings.some(w => w.code === 'FAMILY_SPACING'),
     'لا تحذير تباعد كاذب لبحر1 مسدود البداية: ' + r.warnings.map(w => w.code).join(','));
   assert.strictEqual(r.rows.filter(x => x.mark === 'plug').length, 113);
   assert.ok(r.rows.filter(x => x.mark === 'plug').every(x => x.qReq === 0 && x.nFull === null));
@@ -509,7 +509,7 @@ t('بحر أول كل مواضعه plug مقبول: طول واحتكاك بلا
   assert.ok(Math.abs(r.rows.reduce((a, x) => a + x.qReq, 0) - 400) < 1e-6);
   /* الاحتكاك يمر بالتصرف الكامل عبر البحر المسدود حتى أول رشاش */
   assert.ok(r.rows[26].cumFric > 0 && r.rows[27].cumFric > r.rows[26].cumFric);
-  assert.ok(!r.warnings.some(w => w.code === 'SPACING_OVER_3M'));
+  assert.ok(!r.warnings.some(w => w.code === 'FAMILY_SPACING'));
   const sr = spanReport(r);
   assert.strictEqual(sr[0].sprinklers, 0); assert.strictEqual(sr[0].qRequiredGpm, 0);
   assert.strictEqual(sr[0].deviationPct, null);
@@ -598,10 +598,10 @@ t('بعد أول رشاش يزيح الشبكة بلا تغيير خطوة أو 
 t('تباعد فعلي فوق الحد يحذَّر ومسدود البداية لا يحذَّر كاذبًا', () => {
   const wide = design({ ...base, Q: 150, spans: [[64, 40, { plugs: 'alt' }]] }); // خطوة 1.6 وتباعد رشاش 3.2
   assert.ok(Math.abs(wide.maxSprinklerSpacingM - 3.2) < 1e-9);
-  assert.ok(wide.warnings.some(w => w.code === 'SPACING_OVER_3M'));
+  assert.ok(wide.warnings.some(w => w.code === 'FAMILY_SPACING'));
   const head = design({ ...base, Q: 400, spans: [[63.4, 42, { plugs: '1-8+alt' }], [56.1, 38]] });
   assert.ok(head.maxSprinklerSpacingM <= 3.048, 'أقصى تباعد فعلي ' + head.maxSprinklerSpacingM.toFixed(3));
-  assert.ok(!head.warnings.some(w => w.code === 'SPACING_OVER_3M'));
+  assert.ok(!head.warnings.some(w => w.code === 'FAMILY_SPACING'));
   const csv = toCSV(head, 'plugs');
   assert.ok(csv.includes('outlet_step_m') && csv.includes('sprinkler_spacing_m') && csv.includes('PLUG'));
   const sr = spanReport(head);
@@ -2958,20 +2958,48 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   assert.ok(Math.abs(flatExplicit.forward.Q - flat.forward.Q) < 1e-9);
   const slopeUp = design({ ...base, baseP: 35, endP: '',
     elevationMode: 'slope', slopePct: '٢' });
-  assert.ok(Math.abs(slopeUp.towerElevationsM[5] - 6) < 1e-9, 'انحدار 2% على 300 م = +6 م');
-  assert.ok(Math.abs(slopeUp.rows[149].elevationM - 5.98) < 0.01);
-  assert.ok(slopeUp.forward.pipeEnd < flat.forward.pipeEnd - 8,
-    'الصعود يخصم رأس المنسوب من ضغط الطرف');
-  assert.ok(slopeUp.avgFull > flat.avgFull, 'الصعود يكبّر المقاسات عند قاعدة ثابتة');
+  assert.ok(Math.abs(slopeUp.towerElevationsM[5] - 6) < 1e-9, 'انحدار 2% سعة طرف 6 م على 300 م');
+  assert.ok(Math.abs(slopeUp.rows[149].elevationAmplitudeM - 5.98) < 0.01);
+  assert.ok(Math.abs(slopeUp.forward.pipeEnd - 20.176169830551657) < 1e-9,
+    'ضغط طرف تمثيلي للفة لا اتجاه صعود واحد: ' + slopeUp.forward.pipeEnd);
+  assert.ok(Math.abs(slopeUp.forward.Q - 1005.898435442796) < 1e-9,
+    'تصرف تمثيلي للفة: ' + slopeUp.forward.Q);
+  assert.ok(Math.abs(slopeUp.elevationRotation.worstFlow.Q - 926.7717669028078) < 1e-9 &&
+    Math.abs(slopeUp.elevationRotation.bestFlow.Q - 1083.5667851732562) < 1e-9,
+    'أسوأ/أفضل سمت بالأرقام');
+  assert.ok(outputBlockers(slopeUp).some(w => w.code === 'ELEVATION_NO_REGULATOR_BLOCKED'),
+    'غير المستوي بلا منظم مانع تنفيذي');
+  assert.strictEqual(materialsList(slopeUp).nozzles.length, 0, 'لا شراء مع مانع المنسوب');
+  assert.ok(toCSV(slopeUp, 'x').includes('ELEVATION_NO_REGULATOR_BLOCKED') &&
+    !toCSV(slopeUp, 'x').includes('size_full'), 'CSV إشعار مانع فقط');
+  assert.ok(neoPrintHTML(slopeUp, {}).includes('المخرجات محجوبة بمانع'), 'طباعة إشعار مانع فقط');
   const slopeDown = design({ ...base, baseP: 35, endP: '',
     elevationMode: 'slope', slopePct: -2 });
-  assert.ok(slopeDown.forward.pipeEnd > flat.forward.pipeEnd + 8 &&
-    slopeDown.avgFull < flat.avgFull, 'النزول يضيف رأس المنسوب ويصغّر المقاسات');
+  assert.deepStrictEqual(slopeDown.rows.map(x => x.nFull), slopeUp.rows.map(x => x.nFull),
+    'إشارة الانحدار اتجاه مرجعي فقط؛ المقاسات التمثيلية لا تتغير');
+  assert.ok(Math.abs(slopeDown.forward.Q - slopeUp.forward.Q) < 1e-9);
   const profile = design({ ...base, baseP: 35, endP: '',
     elevationMode: 'profile', towerElevationsM: ['١', 2, 3, 4, '٤٫٥', 5] });
   assert.deepStrictEqual(profile.towerElevationsM, [1, 2, 3, 4, 4.5, 5],
-    'مناسيب عربية الأرقام تقبل');
-  assert.ok(profile.warnings.some(w => w.code === 'ELEVATION_PROFILE'));
+    'سعات مناسيب عربية الأرقام تقبل');
+  assert.ok(profile.warnings.some(w => w.code === 'ELEVATION_PROFILE' && /A\(r\)cosθ/.test(w.text)));
+  assert.ok(outputBlockers(profile).some(w => w.code === 'ELEVATION_NO_REGULATOR_BLOCKED'));
+  const slopeRegWorst = design({ ...base, baseP: 35, endP: '',
+    elevationMode: 'slope', slopePct: 1,
+    regulatorSetPsi: 15, regulatorPosition: 'outlet' });
+  assert.ok(Math.abs(slopeRegWorst.regulator.minMarginPsi - (-1.0597095412542998)) < 1e-9 &&
+    slopeRegWorst.regulator.starvedCount === 29,
+    'هامش المنظم التصميمي عند أسوأ سمت: ' + slopeRegWorst.regulator.minMarginPsi);
+  assert.ok(Math.abs(slopeRegWorst.elevationRotation.worstRegulator.minRegMarginPsi -
+    (-0.9220870799142773)) < 1e-9 &&
+    slopeRegWorst.elevationRotation.worstRegulator.starvedCount === 26,
+    'فحص السمت الأمامي للجوع بالأرقام');
+  const slopeRegOk = design({ ...base, baseP: 45, endP: '',
+    elevationMode: 'slope', slopePct: 2,
+    regulatorSetPsi: 15, regulatorPosition: 'outlet' });
+  assert.ok(slopeRegOk.regulator.minMarginPsi > 0 &&
+    !outputBlockers(slopeRegOk).some(w => w.code === 'ELEVATION_NO_REGULATOR_BLOCKED'),
+    'منظم يجتاز أسوأ سمت فلا مانع منسوب');
   assert.throws(() => design({ ...base, elevationMode: 'profile',
     towerElevationsM: [1, 2] }), /منسوب كل برج لازم بعدد البحور/);
   const regOutlet = design({ ...base, baseP: 35, endP: '',
@@ -3026,7 +3054,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*no-span-regulator/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*elevation-rotating/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
