@@ -43,14 +43,13 @@
 <main>
 <section class="panel speed-panel" id="speedCalc">
   <h1>حاسبة سرعة البيفوت</h1>
-  <p class="note">أدخل نسبة سرعة معروفة وزمن دورتها، ونسبة التشغيل تظهر نتيجتها فورًا.</p>
+  <p class="note">أدخل زمن اللفة الكاملة عند 100% ونسبة التشغيل، وتظهر النتيجة فورًا.</p>
   <div class="grid">
-    <div class="field"><label for="speedKnownPct">نسبة السرعة المعروفة (%)</label><input id="speedKnownPct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="70" min="1" max="100" step="any"><p class="err" id="err-speedKnownPct" hidden></p></div>
-    <div class="field"><label for="speedKnownHours">زمن الدورة عندها (ساعة)</label><input id="speedKnownHours" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12" min="0" step="any"><p class="err" id="err-speedKnownHours" hidden></p></div>
-    <div class="field"><label for="speedCustomPct">نسبة السرعة اللي شغال عليها (%)</label><input id="speedCustomPct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="65" placeholder="مثال: 65" min="1" max="100" step="any"><small>نتيجتها في الكارت تحت فورًا.</small><p class="err" id="err-speedCustomPct" hidden></p></div>
-    <div class="field"><label for="speedFlow" id="speedFlowLabel">تصرف البير (م³/ساعة، اختياري)</label><div class="seg" role="group" aria-label="وحدة تصرف البير"><button type="button" id="speedFlowUnitM3h" class="seg-btn on" aria-pressed="true">م³/ساعة</button><button type="button" id="speedFlowUnitGpm" class="seg-btn" aria-pressed="false">GPM</button></div><input id="speedFlow" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال: 227" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedRevHours100">زمن اللفة الكاملة عند 100% (ساعة)</label><input id="speedRevHours100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" step="any"><small>لكل جهاز زمنه، وبلا رقم افتراضي.</small><p class="err" id="err-speedRevHours100" hidden></p></div>
+    <div class="field"><label for="speedCustomPct">نسبة السرعة اللي شغال عليها (%)</label><input id="speedCustomPct" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="1" max="100" step="any"><small>زمن اللفة يظهر في الكارت تحت فورًا.</small><p class="err" id="err-speedCustomPct" hidden></p></div>
     <div class="field"><label for="speedStart">ساعة بدء الدورة (اختياري)</label><input id="speedStart" type="time" lang="ar-EG"><small id="speedStartDisplay" aria-live="polite"></small><p class="err" id="err-speedStart" hidden></p></div>
-    <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="مثال: 30" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
+    <div class="field"><label for="speedFlow" id="speedFlowLabel">تصرف البير (م³/ساعة، اختياري)</label><div class="seg" role="group" aria-label="وحدة تصرف البير"><button type="button" id="speedFlowUnitM3h" class="seg-btn on" aria-pressed="true">م³/ساعة</button><button type="button" id="speedFlowUnitGpm" class="seg-btn" aria-pressed="false">GPM</button></div><input id="speedFlow" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" step="any"><p class="err" id="err-speedFlow" hidden></p></div>
+    <div class="field"><label for="speedAreaHa">مساحة الجهاز (هكتار، اختياري)</label><input id="speedAreaHa" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" step="any"><small>مع تصرف البير تنتج عمق اللفة بالمليمتر.</small><p class="err" id="err-speedAreaHa" hidden></p></div>
   </div>
   <div id="speedOperatingCard" aria-live="polite"></div>
   <button type="button" id="speedMoreToggle" class="ghost speed-more-toggle" aria-expanded="false" aria-controls="speedDetails">المزيد: أجهزة محفوظة وجدول السرعات</button>
@@ -60,7 +59,7 @@
     <p class="note">احفظ الجهاز باسمه على جهازك بس.</p>
     <div id="speedDeviceList" class="speed-device-list" aria-live="polite"></div>
     <div class="speed-device-save">
-      <div class="field"><label for="speedDeviceName">اسم الجهاز</label><input id="speedDeviceName" type="text" placeholder="مثال: جهاز ٧" maxlength="80" autocomplete="off"><p class="err" id="err-speedDeviceName" hidden></p></div>
+      <div class="field"><label for="speedDeviceName">اسم الجهاز</label><input id="speedDeviceName" type="text" maxlength="80" autocomplete="off"><p class="err" id="err-speedDeviceName" hidden></p></div>
       <button type="button" id="speedDeviceSave">احفظ الجهاز الحالي</button>
     </div>
     <p class="note speed-device-status" id="speedDeviceStatus" aria-live="polite"></p>
@@ -80,7 +79,7 @@
 <nav class="bottomnav" aria-label="تنقل سريع"><a href="sheet.html">الفواني</a><a href="speed.html" aria-current="page">السرعة</a><a href="area.html">المساحة</a><a href="help.html">مساعدة</a></nav>
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
-<script src="speed.js?v=20261230-arabic-numbers1"></script>
+<script src="speed.js?v=20270101-speed-instant-v1"></script>
 <script src="pwa.js"></script>
 </body>
 </html>
