@@ -31,7 +31,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20270101-calc-one-bar-v1">
+<link rel="stylesheet" href="styles.css?v=20270101-sheet-no-examples-v1">
 </head>
 <body class="sheet-page not-calculated">
 <header class="hero"><div class="hero-inner">
@@ -72,12 +72,7 @@
         <button type="button" class="chip-btn" data-recipe="63.4x42 plug:1-8+alt offset:12.8">سدادات وتناوب</button>
         <button type="button" class="chip-btn" data-recipe="50x3 dist:10,15,25">مسافات غير متساوية</button>
       </div>
-      <textarea id="spans" rows="6" dir="ltr">50x25
-50x25
-50x25
-50x25
-50x25
-50x25</textarea>
+      <textarea id="spans" rows="6" dir="ltr"></textarea>
       <small>نمط سدادات بعد البحر مثل <span dir="ltr">plug:1-8+alt</span> و<span dir="ltr">offset:12.8</span> لبعد أول رشاش، و<span dir="ltr">id:121.4 c:140</span> لقطر/C البحر.
       العدد مواضع أنبوب لا رشاشات، والأرقام العربية وعلامة × مقبولة، والتحليل يظهر مباشرة تحت الحقل.</small>
       <p class="recipe-live" id="recipeLive" aria-live="polite"></p>
@@ -132,16 +127,16 @@
 
   <h2><span class="step">2</span> المية والضغط</h2>
   <div class="grid">
-    <div class="field"><label for="Q" id="QLabel">التصرف الثابت (م³/ساعة)</label><input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="227.1247" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
-    <div class="field"><label for="IDmm">القطر الداخلي العام للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" placeholder="مثال: 153.2" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
-    <div class="field"><label for="C">معامل الاحتكاك العام C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="150" min="80" max="160" step="any"><small>بين 80 و160، والأنبوب الجديد غالبًا 150. قطر/C خاص ببحر من مربعه، والفارغ يرث العام.</small><p class="err" id="err-C" hidden></p></div>
-    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" placeholder="مثال: 2.3" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
+    <div class="field"><label for="Q" id="QLabel">تصرف البير (م³/ساعة)</label><input id="Q" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-Q" hidden></p></div>
+    <div class="field"><label for="IDmm">القطر الداخلي العام للأنبوب (مم)</label><input id="IDmm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-IDmm" hidden></p></div>
+    <div class="field"><label for="C">معامل الاحتكاك العام C</label><input id="C" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="80" max="160" step="any"><small>بين 80 و160. قطر/C خاص ببحر من مربعه، والفارغ يرث العام.</small><p class="err" id="err-C" hidden></p></div>
+    <div class="field"><label for="dropM">طول الدروب (م)</label><input id="dropM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="0.05"><p class="err" id="err-dropM" hidden></p></div>
     <div class="field"><label for="dropHoseIdMm">القطر الداخلي لخرطوم الدروب (مم، اختياري)</label><input id="dropHoseIdMm" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = فقد غير محسوب" min="0" max="200" step="any"><small>الفعلي لا الاسمي؛ إدخاله يفعّل فقد الخرطوم والوصلة.</small><p class="err" id="err-dropHoseIdMm" hidden></p></div>
     <div class="field"><label for="dropHoseLengthM">طول خرطوم الدروب الفعلي (م، اختياري)</label><input id="dropHoseLengthM" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الدروب" min="0" max="20" step="any"><p class="err" id="err-dropHoseLengthM" hidden></p></div>
     <div class="field"><label for="dropHoseC">معامل احتكاك خرطوم الدروب C (اختياري)</label><input id="dropHoseC" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = 140" min="80" max="160" step="any"><p class="err" id="err-dropHoseC" hidden></p></div>
     <div class="field"><label for="dropFittingK">معامل فقد الوصلة/الرقبة K (اختياري)</label><input id="dropFittingK" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = صفر" min="0" max="50" step="any"><small>فقد موضعي K·v²/(2g) عند قطر الخرطوم.</small><p class="err" id="err-dropFittingK" hidden></p></div>
-    <div class="field"><label for="baseP" id="basePLabel">الضغط عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="مثال: 2.41" min="0" step="any"><small>الضغط عند أول الخط — عمود Pivot Pressure في شيت Valley، مش Base Pressure. لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
-    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.0342" placeholder="مثال: 1.03" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
+    <div class="field"><label for="baseP" id="basePLabel">الضغط عند أول الخط (بار، اختياري)</label><input id="baseP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="" placeholder="فارغ = ضغط النهاية أساس التصميم" min="0" step="any"><small>الضغط عند أول الخط — عمود Pivot Pressure في شيت Valley، مش Base Pressure. لو كتبته يبقى أساس الحساب، وضغط النهاية محسوب.</small><p class="err" id="err-baseP" hidden></p></div>
+    <div class="field"><label for="endP" id="endPLabel">ضغط النهاية (بار)</label><input id="endP" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="any"><p class="err" id="err-endP" hidden></p></div>
     <div class="field"><label for="endBasis">أساس ضغط النهاية</label>
       <select id="endBasis">
         <option value="pipe" selected>أنبوب عند آخر مخرج</option>
@@ -246,14 +241,14 @@
 
   <h3>التوقيت والشدة — افتراضات نظرية قابلة للتعديل</h3>
   <div class="grid">
-    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="12" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
+    <div class="field"><label for="revH100">زمن لفة كاملة عند مؤقت 100% (ساعة)</label><input id="revH100" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ" min="0" step="0.1"><p class="err" id="err-revH100" hidden></p></div>
     <div class="field"><label for="lastTowerR">مسافة البرج الأخير من المركز (م)</label><input id="lastTowerR" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = طول الجهاز" min="1" step="any"><p class="err" id="err-lastTowerR" hidden></p></div>
     <div class="field"><label for="maxTowerSpeed">حد سرعة البرج الأخير (م/دقيقة، اختياري)</label><input id="maxTowerSpeed" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = غير مفحوصة"><small>من وثيقة شركة الجهاز/العجلات؛ فوقه تحذير لا مانع.</small><p class="err" id="err-maxTowerSpeed" hidden></p></div>
     <div class="field"><label for="soilInfiltration">حد رشح التربة/الشدة (مم/ساعة، اختياري)</label><input id="soilInfiltration" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = غير مفحوصة"><small>رشح تربتك الفعلي؛ يقارن بشدة آخر رشاش.</small><p class="err" id="err-soilInfiltration" hidden></p></div>
     <div class="field"><label for="wettedDiameter">قطر ابتلال آخر رشاش (م، اختياري)</label><input id="wettedDiameter" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" placeholder="فارغ = الشدة غير مفحوصة"><small>من وثيقة المصنّع عند ضغطه وارتفاعه أو قياس عينة.</small><p class="err" id="err-wettedDiameter" hidden></p></div>
   </div>
 
-  <p class="note">المثال الافتراضي عام محايد للتجربة فقط — أدخل فعليات جهازك (بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة) قبل أي شراء.
+  <p class="note">الخانات تبدأ فارغة — أدخل فعليات جهازك (تصرف البير، بحور، مخارج، قطر داخلي، دروب، ضغوط مقاسة، زمن لفة 100%) قبل أي شراء. المثال لا يملأ إلا بزر «املأ مثالاً جاهزاً».
   ترتيب التثبيت مخرجًا بمخرج من المركز للخارج، وطابِق رقم اللوحة عند كل مخرج.</p>
   <button type="button" id="calcMain" class="calc-main">احسب</button>
 <nav class="action-bar" aria-label="إجراءات">
@@ -383,7 +378,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20270101-calc-one-bar-v1"></script>
+<script src="app.js?v=20270101-sheet-no-examples-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>

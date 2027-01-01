@@ -782,7 +782,7 @@ function validateInputs(v) {
     if (parsed.error && (required || parsed.error !== 'empty')) e[key] = parsed.message;
     return parsed;
   };
-  num('Q', 'التصرف الثابت', 0, null, true);
+  num('Q', 'تصرف البير', 0, null, true);
   num('IDmm', 'القطر الداخلي للأنبوب', 0, null, true);
   num('C', 'معامل الاحتكاك C', 80, 160);
   num('dropM', 'طول الدروب', 0);
@@ -900,7 +900,7 @@ function design(input) {
   const { spans, endBasis = 'pipe',
     systemId = 'senninger_up3', marks = {} } = input;
   let { familyId = null } = input;
-  let { Q, endP = null, baseP = null, dropM = 1.8, C = 150, IDmm = 150, minSize = 5, shapePct = 0,
+  let { Q, endP = null, baseP = null, dropM, C, IDmm, minSize = 5, shapePct = 0,
     regulatorSetPsi = null, regulatorPosition = null, regulatorModel = 'auto',
     regulatorFlowMinGpm = null, regulatorFlowMaxGpm = null, sectorAngleDeg = 360, pcAngleDeg = 180, roundingMode = 'nearest',
     allowHalfSizes = false, cap14 = null,
@@ -909,7 +909,7 @@ function design(input) {
     soilInfiltrationMmH = null, wettedDiameterM = null,
     filterLossEnabled = false, filterCleanLossPsi = null, filterDirtyLossPsi = null } = input;
   const parsedDesign = {};
-  [['Q','التصرف الثابت'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
+  [['Q','تصرف البير'],['dropM','طول الدروب'],['C','معامل الاحتكاك C'],
    ['IDmm','القطر الداخلي للأنبوب'],['minSize','أصغر مقاس بداية'],['shapePct','نسبة تشكيل التوزيع'],
    ['sectorAngleDeg','زاوية دوران الجهاز'],['pcAngleDeg','زاوية جزئي الدائرة']]
     .forEach(([key, label]) => {
@@ -959,7 +959,7 @@ function design(input) {
     const parsedEnd = parseNumberInput(endP, { label: 'ضغط النهاية', min: 0, exclusiveMin: true });
     if (parsedEnd.error) throw new Error(parsedEnd.message);
     endP = parsedEnd.value;
-  } else endP = 15;
+  } else throw new Error('ضغط النهاية مطلوب — اكتبه كإدخال تصميم أو اكتب الضغط عند أول الخط.');
   C = parsedDesign.C; IDmm = parsedDesign.IDmm; minSize = parsedDesign.minSize;
   shapePct = parsedDesign.shapePct; sectorAngleDeg = parsedDesign.sectorAngleDeg;
   pcAngleDeg = parsedDesign.pcAngleDeg;
@@ -2230,18 +2230,25 @@ function spanReport(result) {
     x0 = x1; return out;
   });
 }
-/* جدول ماء وتوقيت نظري: زمن لفة 100% وموضع برج أخير افتراضان معلنان قابلان للتعديل. */
-function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: rawLast = null, sectorAngleDeg: rawSector = 360, irrigatedAreaM2: rawIrrigatedArea = null }) {
+/* جدول ماء وتوقيت نظري: زمن لفة 100% مدخل لكل جهاز بلا افتراضي؛ غيابه يعني التوقيت غير محسوب لا 12 ساعة. */
+function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev, lastTowerR: rawLast = null, sectorAngleDeg: rawSector = 360, irrigatedAreaM2: rawIrrigatedArea = null }) {
   const Q = numericValue(rawQ), L = numericValue(rawL), revHours100 = numericValue(rawRev),
     lastTowerR = rawLast == null || rawLast === '' ? null : numericValue(rawLast),
     sectorAngleDeg = numericValue(rawSector);
-  if (!(Q > 0) || !(L > 0) || !(revHours100 > 0)) throw new Error('تصرف وطول وزمن لفة لازمة');
+  if (!(Q > 0) || !(L > 0)) throw new Error('تصرف البير وطول الجهاز لازمان');
   if (!(sectorAngleDeg > 0 && sectorAngleDeg <= 360)) throw new Error('زاوية دوران الجهاز يجب أن تكون أكبر من صفر ولا تزيد عن 360°.');
   const R = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
   const totalAreaM2 = Math.PI * L * L * sectorAngleDeg / 360;
   const areaM2 = rawIrrigatedArea != null && numericValue(rawIrrigatedArea) > 0
     ? numericValue(rawIrrigatedArea) : totalAreaM2;
   const flowM3h = Q * GPM_TO_M3H;
+  if (!(revHours100 > 0)) return { areaHa: areaM2 / 10000, areaM2,
+    irrigatedAreaHa: areaM2 / 10000, totalAreaHa: totalAreaM2 / 10000, totalAreaM2,
+    unirrigatedAreaHa: Math.max(0, totalAreaM2 - areaM2) / 10000,
+    sectorAngleDeg, flowM3h, depth100Mm: null,
+    depthPerDayMm: flowM3h * 24 / areaM2 * 1000, revHours100: null, lastTowerR: R,
+    speed100MMin: null, rows: [], targets: [],
+    basis: 'التوقيت غير محسوب: زمن لفة 100% غير مدخل، ولا قيمة افتراضية' };
   const depth100 = flowM3h * revHours100 / areaM2 * 1000; // مم في لفة عند 100%
   const speed100 = 2 * Math.PI * R / (revHours100 * 60); // م/دقيقة برج أخير عند 100%
   const timers = [100, 80, 70, 60, 50, 40, 30, 20, 15, 10, 8, 6, 5];
@@ -2261,7 +2268,7 @@ function timingTable({ Q: rawQ, L: rawL, revHours100: rawRev = 12, lastTowerR: r
     sectorAngleDeg, flowM3h, depth100Mm: depth100,
     depthPerDayMm: flowM3h * 24 / areaM2 * 1000, revHours100, lastTowerR: R,
     speed100MMin: speed100, rows, targets,
-    basis: 'نظري: زمن لفة 100% وموضع البرج الأخير افتراضان معلنان؛ بلا انزلاق ولا فقد رياح/تبخر' };
+    basis: 'نظري: زمن لفة 100% مدخل لكل جهاز وموضع البرج الأخير معلن؛ بلا انزلاق ولا فقد رياح/تبخر' };
 }
 /* قائمة مواد بالأعداد. الدروبات: من خلوص معلن إن أُعطي ارتفاع أنبوب وخلوص، وإلا طول مدخل موحد موسوم. */
 function materialsList(result, opts = {}) {
@@ -2708,7 +2715,7 @@ function neoPrintHTML(result, opts = {}) {
   const sr = spanReport(result);
   const tm = timingTable({ Q: result.Q, L: result.L, sectorAngleDeg: result.sectorAngleDeg,
     irrigatedAreaM2: result.irrigatedAreaM2,
-    revHours100: opts.revHours100 || 12, lastTowerR: opts.lastTowerR || null });
+    revHours100: opts.revHours100, lastTowerR: opts.lastTowerR || null });
   const mat = materialsList(result, { systemId: opts.systemId,
     pipeHeightM: opts.pipeHeightM == null ? null : opts.pipeHeightM,
     clearanceM: opts.clearanceM == null ? null : opts.clearanceM });
@@ -2781,7 +2788,7 @@ function neoPrintHTML(result, opts = {}) {
       [result.basePInput != null ? 'الضغط المدخل عند أول الخط' : 'الضغط عند أول الخط محسوب (غير مدخل)', press(result.Pp)],
       ['ضغط نهاية الأنبوب الفعلي عند آخر مخرج', press(result.forward.pipeEnd)],
       ['ضغط فوهة آخر مخرج الفعلي بعد الدروب', press(result.forward.pNozEnd)],
-      ['التصرف الثابت', flow(result.Q)],
+      ['تصرف البير', flow(result.Q)],
       ['مجموع الباقة الأمامي', flow(result.forward.Q) + ' (' + n(result.forwardDiffPct) + '% من الثابت)'],
       ['معدل التطبيق على المساحة المروية (عمق يومي عند 24 ساعة)', n(result.grossDepthMmDay) + ' مم/يوم'],
       ['انتظام التوزيع الشعاعي النظري', n(result.radialUniformityPct, 1) + '% (تصرفات فونية مرجحة بالبعد؛ بلا نمط رشاش أو تراكب أو عرض مبلل أو رياح)'],
@@ -2791,7 +2798,7 @@ function neoPrintHTML(result, opts = {}) {
       ['حد عدد القطع لكل مقاس', result.cap14 == null ? 'مقفول — بلا حد' :
         n(result.cap14, 0) + ' قطعة — الزيادة لفوق فقط للمقاس الأكبر المجاور وبالتسلسل؛ مخارج منقولة معلَّمة: ' +
         (result.capAdjustedCount ? n(result.capAdjustedCount, 0) + ' (' + result.capAdjustedOutlets.join('، ') + ')' : 'لا شيء')],
-      ['عمق لفة عند مؤقت 100%', n(tm.depth100Mm) + ' مم في ' + n(tm.revHours100, 1) + ' ساعة (نظري)'],
+      ['عمق لفة عند مؤقت 100%', tm.depth100Mm == null ? 'غير محسوب — زمن لفة 100% غير مدخل' : n(tm.depth100Mm) + ' مم في ' + n(tm.revHours100, 1) + ' ساعة (نظري)'],
       ['عدد مواضع الأنبوب / الرشاشات / السدادات',
         n(result.pipeOutlets, 0) + ' / ' + n(result.sprinklerCount, 0) + ' / ' + n(result.plugCount, 0)],
       ['نوع البخاخ/الرشاش المستخدم', famName + ' — نظام مقاس n/' + result.system.denominator + ' بوصة'],
@@ -3101,8 +3108,10 @@ function sanitizeState(st) {
   if (Array.isArray(st.spanBoxes)) {
     out.spanBoxes = st.spanBoxes.slice(0, 30).map(b => {
       if (!b || typeof b !== 'object') return null;
-      const len = numericValue(b.len), cnt = numericValue(b.cnt, { integer: true });
-      if (!isFinite(len) || len <= 0 || len > 10000 || !Number.isInteger(cnt) || cnt < 0 || cnt > 1000) return null;
+      const len = b.len === '' || b.len == null ? '' : numericValue(b.len);
+      const cnt = b.cnt === '' || b.cnt == null ? '' : numericValue(b.cnt, { integer: true });
+      if ((len !== '' && (!isFinite(len) || len <= 0 || len > 10000)) ||
+          (cnt !== '' && (!Number.isInteger(cnt) || cnt < 0 || cnt > 1000))) return null;
       const plugs = Array.isArray(b.plugs) ? [...new Set(b.plugs.map(v => numericValue(v, { integer: true }))
         .filter(x => Number.isInteger(x) && x >= 1 && x <= Math.max(cnt, 1000)))].slice(0, 1000) : [];
       const distances = Array.isArray(b.distances) ? b.distances.slice(0, 1000).map(v => numericValue(v))
@@ -3146,15 +3155,15 @@ if (typeof document !== 'undefined') {
   const P_PSI = bar => bar / PSI_TO_BAR, P_BAR = psi => psi * PSI_TO_BAR;
   function applyUnitLabels() {
     const m = units === 'metric';
-    $('QLabel').textContent = m ? 'التصرف الثابت (م³/ساعة)' : 'التصرف الثابت (GPM)';
+    $('QLabel').textContent = m ? 'تصرف البير (م³/ساعة)' : 'تصرف البير (GPM)';
     if ($('basePLabel')) $('basePLabel').textContent = m ? 'الضغط عند أول الخط (بار، اختياري)' : 'الضغط عند أول الخط (psi، اختياري)';
     $('endPLabel').textContent = m ? 'ضغط النهاية (بار)' : 'ضغط النهاية (psi)';
     $('regSetLabel').textContent = m ? 'ضبط المنظم (بار، اختياري)' : 'ضبط المنظم (psi، اختياري)';
     if ($('filterCleanLabel')) $('filterCleanLabel').textContent = m ? 'فقد المرشح نظيفًا (بار)' : 'فقد المرشح نظيفًا (psi)';
     if ($('filterDirtyLabel')) $('filterDirtyLabel').textContent = m ? 'فقد المرشح متسخًا (بار)' : 'فقد المرشح متسخًا (psi)';
     $('regSet').placeholder = m ? 'مثال 0.41' : 'مثال 6';
-    if ($('baseP')) $('baseP').placeholder = m ? 'مثال: 2.41' : 'مثال: 35';
-    if ($('endP')) $('endP').placeholder = m ? 'مثال: 1.03' : 'مثال: 15';
+    if ($('baseP')) $('baseP').placeholder = 'فارغ = ضغط النهاية أساس التصميم';
+    if ($('endP')) $('endP').placeholder = 'فارغ';
     $('unitMetric').classList.toggle('on', m);
     $('unitImperial').classList.toggle('on', !m);
   }
@@ -3216,7 +3225,7 @@ if (typeof document !== 'undefined') {
   /* ج) مربع بخاخات لكل بحر: البحر مسافة البرج، طول وعدد ومسافة تلقائية،
      مسافات غير متساوية بخانات يدوية ومجموعها طول البحر، وسدادات مرئية باللمس. */
   let openSpan = 0; /* البحر المفتوح في مسطرة البحور (واحد على الموبايل) */
-  let spanBoxes = Array.from({ length: 6 }, () => ({ len: 50, cnt: 25, plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '', elev: '', pipeId: '', pipeC: '' }));
+  let spanBoxes = Array.from({ length: 1 }, () => ({ len: '', cnt: '', plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '', elev: '', pipeId: '', pipeC: '' }));
   /* مراجعات المربعات مقابل نص الوصفة: النص لا يكتب فوق مربعات أحدث منه بصمت */
   let boxesRev = 0, recipeRev = 0, recipeStaleError = null, recipeEditedWhileStale = false;
   function touchBoxes() { boxesRev++; recipeEditedWhileStale = false; }
@@ -3632,15 +3641,9 @@ if (typeof document !== 'undefined') {
     if (st.transferredFrom) transferredFrom = st.transferredFrom;
     if (st.version != null) linkVersion = st.version;
     if (st.units && st.units !== units) { units = st.units; }
-    const REQUIRED_DEFAULTS = ['Q','IDmm','C','dropM','endP','minSize','shape','revH100','sectorAngle','pcAngle'];
     FIELD_IDS.forEach(id => {
-      if (st[id] != null && $(id) && !(st[id] === '' && REQUIRED_DEFAULTS.includes(id)))
-        $(id).value = st[id];
+      if (st[id] != null && $(id)) $(id).value = st[id];
     });
-    if (units === 'imperial') {
-      if (!st.Q) $('Q').value = '1000';
-      if (!st.endP) $('endP').value = '15';
-    }
     if (!VISIBLE_FAMILIES.some(f => f.id === famSel.value)) famSel.value = 'senninger.super_spray';
     if (st.cap14 == null && $('cap14')) $('cap14').value = ''; /* غياب الحد = مقفول افتراضيًا */
     ['dropHoseIdMm','dropHoseLengthM','dropHoseC','dropFittingK'].forEach(id => {
@@ -4168,7 +4171,7 @@ if (typeof document !== 'undefined') {
       windManual: $('windManual') ? $('windManual').value : '' });
     /* الخانة نفسها تحكم رسالتها: فارغة مطلوبة أو غير مقروءة، قبل تحويل الوحدات */
     const fieldSpecs = [
-      ['Q', 'التصرف الثابت', { required: true, min: 0, exclusiveMin: true }],
+      ['Q', 'تصرف البير', { required: true, min: 0, exclusiveMin: true }],
       ['IDmm', 'القطر الداخلي للأنبوب', { required: true, min: 0, exclusiveMin: true }],
       ['C', 'معامل الاحتكاك C', { required: true, min: 80, max: 160 }],
       ['dropM', 'طول الدروب', { required: true, min: 0 }],
@@ -4405,7 +4408,7 @@ if (typeof document !== 'undefined') {
           <dt>ضغط أنبوب أول/آخر مخرج</dt><dd>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)} ${pUnitSpan}</dd>
           <dt>معدل متوسط</dt><dd>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH) + ' مم/ساعة'}</dd>
         </dl></div>`).join('');
-      const tm = timingTable({ Q: input.Q, L: r.L, sectorAngleDeg: input.sectorAngleDeg, irrigatedAreaM2: r.irrigatedAreaM2, revHours100: fieldValue('revH100') || 12,
+      const tm = timingTable({ Q: input.Q, L: r.L, sectorAngleDeg: input.sectorAngleDeg, irrigatedAreaM2: r.irrigatedAreaM2, revHours100: fieldValue('revH100'),
         lastTowerR: $('lastTowerR').value === '' ? null : fieldValue('lastTowerR') });
       $('timing').innerHTML =
         `<p class="note">مساحة مروية ${f2(tm.irrigatedAreaHa, 2)} ها من ${f2(tm.totalAreaHa, 2)} ها كلية${tm.unirrigatedAreaHa > 0.005 ? ' (غير مروية ' + f2(tm.unirrigatedAreaHa, 2) + ' ها)' : ''} — تصرف ${f2(tm.flowM3h, 1)} م³/ساعة — عمق لفة عند 100%: <b>${f2(tm.depth100Mm)} مم</b> في ${f2(tm.revHours100, 1)} ساعة — سرعة برج أخير (${f2(tm.lastTowerR, 1)} م) عند 100%: ${f2(tm.speed100MMin)} م/دقيقة. ${tm.basis}.</p>` +
@@ -4484,7 +4487,7 @@ if (typeof document !== 'undefined') {
           farm: $('metaFarm').value, location: $('metaLocation').value, device: $('metaDevice').value,
           crop: $('metaCrop').value, notes: $('metaNotes').value },
         date: new Date().toLocaleDateString('ar-EG'), version: currentVersion(), systemId: input.systemId,
-        IDmm: input.IDmm, C: input.C, revHours100: fieldValue('revH100') || 12,
+        IDmm: input.IDmm, C: input.C, revHours100: fieldValue('revH100'),
         lastTowerR: $('lastTowerR').value === '' ? null : fieldValue('lastTowerR'),
         pipeHeightM: $('pipeH').value === '' ? null : fieldValue('pipeH'),
         clearanceM: $('clearance').value === '' ? null : fieldValue('clearance'),
@@ -4666,7 +4669,7 @@ if (typeof document !== 'undefined') {
     $('unitImperial').addEventListener('click', () => { convertUnitInputs('imperial'); saveState(); run(false); });
     $('addSpan').addEventListener('click', () => {
       touchBoxes();
-      spanBoxes.push({ len: 50, cnt: 25, plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '', elev: '', pipeId: '', pipeC: '' });
+      spanBoxes.push({ len: '', cnt: '', plugs: [], marks: '', unequal: false, distances: null, distAuto: true, offset: '', elev: '', pipeId: '', pipeC: '' });
       renderSpanBoxes(); syncRecipe(); saveState(); run(false);
     });
     $('removeSpan').addEventListener('click', () => {
