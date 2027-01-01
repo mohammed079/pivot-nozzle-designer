@@ -82,12 +82,19 @@ function sanitizeDeviceSpan(raw) {
           .filter(x => x != null) : null,
     distAuto: raw.distAuto == null ? true : !!raw.distAuto };
 }
+function saylStableDeviceId(name) {
+  let h = 2166136261;
+  for (const ch of String(name || 'device')) {
+    h ^= ch.codePointAt(0); h = Math.imul(h, 16777619);
+  }
+  return 'device-' + (h >>> 0).toString(36);
+}
 function sanitizeDeviceProfile(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const name = saylText(raw.name ?? raw.deviceName ?? raw.title, 80);
   if (!name) return null;
   let id = typeof raw.id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(raw.id)
-    ? raw.id : 'device-' + Math.random().toString(36).slice(2, 10);
+    ? raw.id : saylStableDeviceId(name);
   const reg = raw.regulator && typeof raw.regulator === 'object' ? raw.regulator : {};
   const regulator = {
     model: ['auto','psr2','allflo','kprx','custom','none'].includes(reg.model ?? raw.regulatorModel)
@@ -522,7 +529,8 @@ function profileFromAreaState(state) {
     ? rawLengths.map(x => saylNum(x, { positive: true })).filter(x => x != null) : [];
   const nominal = st.nominalFeddan ?? st.nominalAreaFeddan ?? st.nominal;
   if (!lengths.length && saylNum(nominal) == null) return null;
-  return sanitizeDeviceProfile({ name: st.deviceName || 'جهاز المساحة المحفوظ',
+  return sanitizeDeviceProfile({ id: st.deviceId || 'device-area-saved',
+    name: st.deviceName || 'جهاز المساحة المحفوظ',
     source: 'حاسبة المساحة',
     spans: lengths.map(lengthM => ({ lengthM, outlets: null, plugs: [] })),
     nominalAreaFeddan: nominal, ridgeWidthM: st.ridgeWidth ?? st.ridgeWidthM });
@@ -590,8 +598,10 @@ function migrateLegacyDevices(storage) {
       if (!design || typeof design !== 'object') return design;
       let profile = registry.devices.find(d => d.id === design.deviceId);
       if (!profile) {
-        profile = addMigratedProfile(registry,
-          profileFromSheetState(design.name, design.state));
+        const migrated = profileFromSheetState(design.name, design.state);
+        if (migrated) migrated.id = design.deviceId ||
+          ('device-' + String(design.id || saylStableDeviceId(design.name)).replace(/[^A-Za-z0-9_-]/g, '-')).slice(0, 80);
+        profile = addMigratedProfile(registry, migrated);
         if (profile) changed = true;
       }
       if (!profile) return design;
@@ -673,6 +683,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       <div class="sayl-devices-row">
         <div class="field"><label for="saylDeviceSelect">اختر الجهاز</label>
           <select id="saylDeviceSelect"><option value="">بلا جهاز محفوظ</option></select></div>
+        <button type="button" id="saylDeviceApply" class="ghost">طبّق الجهاز</button>
         <button type="button" id="saylDeviceNew" class="ghost">جهاز جديد</button>
         <button type="button" id="saylDeviceEdit" class="ghost">عدّل ملف الجهاز</button>
         <button type="button" id="saylDevicesExport" class="ghost">تصدير JSON شامل</button>
@@ -810,6 +821,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
       window.SaylDevices.select(e.target.value || null);
       applySelected();
     });
+    $('saylDeviceApply').addEventListener('click', () => applySelected());
     $('saylDeviceNew').addEventListener('click', () => {
       editingId = null; fillEditor(null);
       $('saylDeviceEditor').open = true; $('saylDevName').focus();
@@ -865,6 +877,9 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
     });
     document.addEventListener('sayl:apply-device', e => {
       if (e.detail && e.detail.id) window.SaylDevices.select(e.detail.id);
+      if (e.detail && e.detail.skipApply) {
+        fillEditor(selectedProfile()); refresh(); return;
+      }
       applySelected();
     });
     let diffTimer = null;
@@ -884,7 +899,7 @@ if (typeof document !== 'undefined' && typeof localStorage !== 'undefined') {
   else setTimeout(mountDevices, 0);
 }
 if (typeof module !== 'undefined') module.exports = {
-  SAYL_DEVICES_KEY, sanitizeDeviceProfile, sanitizeDeviceRegistry, mergeDeviceRegistryImport, backupKey: SAYL_DEVICES_BACKUP_KEY, sanitizeDeviceSpan,
+  SAYL_DEVICES_KEY, saylStableDeviceId, sanitizeDeviceProfile, sanitizeDeviceRegistry, mergeDeviceRegistryImport, backupKey: SAYL_DEVICES_BACKUP_KEY, sanitizeDeviceSpan,
   deviceComputedArea, deviceAreaHa, deviceMissing, deviceDiff, mergeDeviceFacts,
   profileFromSheetState, profileFromSpeedDevice, profileFromAreaState,
   stripSheetDeviceFacts, migrateLegacyDevices, fillEmptyDeviceFields, mergeDeviceRegistryImport, parseDeviceSpansText, deviceSpansText,
