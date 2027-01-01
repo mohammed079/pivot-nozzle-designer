@@ -1036,25 +1036,25 @@ t('عيوب Instinct العشرة في بناء سَيل', () => {
   assert.ok(app.includes("'غير مروي'"));
 });
 
-t('حاسبة سرعة البيفوت: صفحة مستقلة وقسم داخل الشيت بنفس المدخلات والمخرجات', () => {
-  const st = speedTable({ knownPct: 70, knownHours: 12, customPct: 62 });
+t('حاسبة سرعة البيفوت: زمن لفة 100% فوري وبلا أمثلة جاهزة', () => {
+  const st = speedTable({ revHours100: 8.4, customPct: 62 });
   assert.strictEqual(st.rows.length, 21, '5-100 خطوة 5 زائد يدوية');
   assert.deepStrictEqual(st.rows.filter(r => r.pct % 5 === 0).map(r => r.pct),
     Array.from({ length: 20 }, (_, i) => 100 - i * 5), 'الجدول ينزل لحد 5%');
-  const odd = speedTable({ knownPct: 37, knownHours: 12 });
+  const odd = speedTable({ revHours100: 8.4, customPct: 37 });
   const oddRow = odd.rows.find(r => r.pct === 37);
-  assert.ok(oddRow && oddRow.known && Math.abs(oddRow.revHours - 12) < 1e-9,
-    'السرعة المعروفة 37% سطرها موجود ومعلم معروفة');
-  assert.strictEqual(odd.rows.length, 21, '5-100 خطوة 5 زائد المعروفة 37');
+  assert.ok(oddRow && oddRow.custom && Math.abs(oddRow.revHours - 8.4 * 100 / 37) < 1e-9,
+    'نسبة التشغيل 37% سطرها موجود ومعلم');
+  assert.strictEqual(odd.rows.length, 21, '5-100 خطوة 5 زائد نسبة التشغيل 37');
   const at = p => st.rows.find(r => r.pct === p);
-  assert.ok(Math.abs(at(70).revHours - 12) < 1e-9 && at(70).known, '70% ← 12 ساعة');
-  assert.ok(Math.abs(at(100).revHours - 8.4) < 1e-9);
+  assert.ok(Math.abs(at(70).revHours - 12) < 1e-9, 'من زمن 100% يساوي 8.4: عند70% الزمن12');
+  assert.ok(Math.abs(at(100).revHours - 8.4) < 1e-9 && at(100).full);
   assert.ok(Math.abs(at(35).revHours - 24) < 1e-9);
   assert.ok(Math.abs(at(62).revHours - 12 * 70 / 62) < 1e-9 && at(62).custom, 'نسبة يدوية');
   assert.throws(() => speedTable({ knownPct: 0, knownHours: 12 }));
   assert.throws(() => speedTable({ knownPct: 70, knownHours: 0 }));
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, customPct: 101 }));
-  const wf = speedTable({ knownPct: 70, knownHours: 12, flowM3h: 200, startTime: '06:00' });
+  assert.throws(() => speedTable({ revHours100: 8.4, customPct: 101 }));
+  const wf = speedTable({ revHours100: 8.4, flowM3h: 200, startTime: '06:00' });
   const wat = p => wf.rows.find(r => r.pct === p);
   assert.strictEqual(wat(70).waterM3, 2400, 'كمية الدورة = الفلو × الزمن');
   assert.ok(Math.abs(wat(100).waterM3 - 200 * 8.4) < 1e-9);
@@ -1063,25 +1063,25 @@ t('حاسبة سرعة البيفوت: صفحة مستقلة وقسم داخل �
   assert.strictEqual(wf.startClock, '6:00 ص', 'ساعة البدء معروضة 12 ساعة');
   for (const [startTime, expected] of [['00:00', '12:00 ص'], ['00:30', '12:30 ص'],
       ['11:59', '11:59 ص'], ['12:00', '12:00 م'], ['12:30', '12:30 م'], ['23:59', '11:59 م']]) {
-    const edge = speedTable({ knownPct: 100, knownHours: 0.000001, startTime });
+    const edge = speedTable({ revHours100: 0.000001, startTime });
     assert.strictEqual(edge.startClock, expected, 'بدء ' + startTime + ' يعرض ' + expected);
   }
   assert.strictEqual(at(70).waterM3, null); assert.strictEqual(at(70).endClock, null);
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, flowM3h: 0 }));
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, startTime: '25:00' }));
+  assert.throws(() => speedTable({ revHours100: 8.4, flowM3h: 0 }));
+  assert.throws(() => speedTable({ revHours100: 8.4, startTime: '25:00' }));
   // وحدتان: م³/ساعة وGPM، وكمية الدورة م³ وجالون
   assert.ok(Math.abs(flowToM3h(1000, 'gpm') - 227.12470704) < 1e-9, '1000 GPM = 227.1247 م³/ساعة');
   assert.ok(Math.abs(m3hToFlow(227.12470704, 'gpm') - 1000) < 1e-9, 'عكس التحويل');
   assert.ok(Math.abs(m3ToGallons(1) - 264.172052358) < 1e-9, 'م³ = 264.172 جالون');
   assert.ok(Math.abs(gallonsToM3(m3ToGallons(2724)) - 2724) < 1e-9, 'ذهاب وعودة');
-  const gal = speedTable({ knownPct: 70, knownHours: 12, flow: 1000, flowUnit: 'gpm' });
+  const gal = speedTable({ revHours100: 8.4, flow: 1000, flowUnit: 'gpm' });
   const g70 = gal.rows.find(r => r.pct === 70);
   assert.ok(Math.abs(gal.flowM3h - 227.12470704) < 1e-9 && Math.abs(gal.flowGpm - 1000) < 1e-9);
   assert.ok(Math.abs(g70.waterGal - 720000) < 1e-6, '1000 GPM × 12 ساعة = 720000 جالون');
   assert.ok(Math.abs(g70.waterM3 - 2725.49648448) < 1e-9, 'نفس الكمية بالمتر المكعب');
-  const m3in = speedTable({ knownPct: 70, knownHours: 12, flow: 227.12470704, flowUnit: 'm3h' });
+  const m3in = speedTable({ revHours100: 8.4, flow: 227.12470704, flowUnit: 'm3h' });
   assert.ok(Math.abs(m3in.rows.find(r => r.pct === 70).waterGal - 720000) < 1e-6, 'نفس النتيجة من إدخال متري');
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, flow: 100, flowUnit: 'lps' }));
+  assert.throws(() => speedTable({ revHours100: 8.4, flow: 100, flowUnit: 'lps' }));
   // تبديل الوحدة ذهابًا وعودة بلا انحراف: العرض المقرّب 263.4647 لو حُوّل منه
   // لعاد 1160.0002، فالواجهة تخزّن الأصلية (1160 GPM) وتحوّل منها كل مرة
   assert.strictEqual(Math.round(flowToM3h(1160, 'gpm') * 10000) / 10000, 263.4647, 'عرض 1160 GPM بالمتري مقرّبًا');
@@ -1089,14 +1089,14 @@ t('حاسبة سرعة البيفوت: صفحة مستقلة وقسم داخل �
   assert.ok(Math.abs(m3hToFlow(flowToM3h(1160, 'gpm'), 'gpm') - 1160) < 1e-9, 'التحويل من الأصلية يعود 1160 تمامًا');
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const spd = read('speed.html'), idx = read('sheet.html'), app = read('app.js'), sjs = read('speed.js');
-  for (const id of ['speedCalc', 'speedKnownPct', 'speedKnownHours', 'speedCustomPct', 'speedFlow', 'speedFlowLabel', 'speedFlowUnitM3h', 'speedFlowUnitGpm', 'speedStart', 'speedTable'])
+  for (const id of ['speedCalc', 'speedRevHours100', 'speedCustomPct', 'speedFlow', 'speedFlowLabel', 'speedFlowUnitM3h', 'speedFlowUnitGpm', 'speedStart', 'speedTable'])
     assert.ok(spd.includes('id="' + id + '"'), 'speed.html فيه ' + id);
   assert.ok(/src="speed\.js\?v=[^"]+"/.test(spd) && !spd.includes('src="app.js"') && !spd.includes('families.js'),
     'صفحة السرعة بلا كود تصميم الشيت');
-  assert.ok(spd.includes('value="70"') && spd.includes('value="12"'), 'المثال 70% و12 ساعة افتراضيًا');
+  assert.ok(!/id="speed(?:RevHours100|CustomPct|Flow|AreaHa)"[^>]*\s(?:value|placeholder)=/.test(spd) && !spd.includes('value="70"') && !spd.includes('value="65"'), 'خانات السرعة فارغة بلا أمثلة جاهزة');
   assert.ok(idx.includes('id="speedSummary"') && idx.includes('href="speed.html"'),
     'السرعة المكررة داخل الشيت ملخص ولينك للصفحة المستقلة');
-  assert.ok(!idx.includes('id="speedKnownPct"'), 'لا مدخلات سرعة مكررة داخل الشيت');
+  assert.ok(!idx.includes('id="speedRevHours100"'), 'لا مدخلات سرعة مكررة داخل الشيت');
   assert.ok(!app.includes('speedTable') && !app.includes('renderSpeed'), 'منطق السرعة في speed.js وحده يخدم المكانين');
   assert.ok(spd.includes('id="speedStartDisplay"') && sjs.includes('st.startClock') && sjs.includes('formatStartTime12(d.startTime)') && sjs.includes('ساعة البدء '), 'بدء وانتهاء 12 ساعة في الخانة والأجهزة والمشاركة');
   assert.ok(sjs.includes('كمية مياه الدورة (') && sjs.includes('جالون') && sjs.includes('setFlowUnit'), 'تبديل وحدة العرض م³/جالون');
@@ -1104,20 +1104,21 @@ t('حاسبة سرعة البيفوت: صفحة مستقلة وقسم داخل �
     sjs.includes('flowToM3h(flowOriginal.value, flowOriginal.unit)'),
     'التبديل والحساب من القيمة الأصلية المدخلة لا من المعروض المقرّب');
   // عمق اللفة من مساحة اختيارية: 2400 م³ على 30 هكتار = 8 مم
-  const dep = speedTable({ knownPct: 70, knownHours: 12, flowM3h: 200, areaHa: 30 });
+  const dep = speedTable({ revHours100: 8.4, flowM3h: 200, areaHa: 30 });
   assert.ok(Math.abs(dep.rows.find(r => r.pct === 70).depthMm - 8) < 1e-9, 'عمق اللفة مم');
-  assert.strictEqual(speedTable({ knownPct: 70, knownHours: 12, flowM3h: 200 }).rows[0].depthMm, null, 'بلا مساحة لا عمق');
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, areaHa: 0 }));
-  // كارت سرعة التشغيل البارز: 65% من نقطة 70% ← 12 ساعة
-  const op = speedTable({ knownPct: 70, knownHours: 12, customPct: 65, flowM3h: 200, areaHa: 30 }).operating;
+  assert.strictEqual(speedTable({ revHours100: 8.4, flowM3h: 200 }).rows[0].depthMm, null, 'بلا مساحة لا عمق');
+  assert.throws(() => speedTable({ revHours100: 8.4, areaHa: 0 }));
+  // كارت سرعة التشغيل الفوري من زمن اللفة الكاملة عند100%
+  const op = speedTable({ revHours100: 8.4, customPct: 65, flowM3h: 200, areaHa: 30 }).operating;
   assert.ok(op && Math.abs(op.revHours - 12 * 70 / 65) < 1e-9, 'زمن لفة سرعة التشغيل 65%');
   assert.ok(Math.abs(op.waterM3 - 200 * 12 * 70 / 65) < 1e-9, 'كمية مية لفة سرعة التشغيل');
   assert.ok(Math.abs(op.depthMm - 200 * 12 * 70 / 65 / 300) < 1e-9, 'عمق لفة سرعة التشغيل');
-  assert.strictEqual(speedTable({ knownPct: 70, knownHours: 12 }).operating, null, 'بلا نسبة تشغيل لا كارت نتائج');
-  assert.ok(sjs.includes('const cardReady = flowM3h != null && areaHa != null') &&
-    sjs.includes('(cardReady || selectedDeviceId)') &&
-    sjs.includes('cardMissing.join'),
-    'بلا تصرف أو مساحة قبل اختيار جهاز: الكارت نص إرشادي لا نسبة افتراضية 65%');
+  assert.strictEqual(speedTable({ revHours100: 8.4 }).operating, null, 'بلا نسبة تشغيل لا كارت نتائج');
+  assert.ok(sjs.includes('speedWater: flowM3h != null') &&
+    sjs.includes('speedDepth: flowM3h != null && areaHa != null') &&
+    sjs.includes('speedEnd: start != null') &&
+    !sjs.includes("? '—'"),
+    'التصرف والمساحة والبدء اختياريون: لا كروت أو أعمدة شرطات فارغة');
   assert.ok(spd.includes('نسبة السرعة اللي شغال عليها (%)') && spd.includes('id="speedOperatingCard"') &&
     spd.indexOf('id="speedOperatingCard"') < spd.indexOf('id="speedTable"'), 'خانة وكارت بارز قبل الجدول');
   assert.ok(sjs.includes('speed-operating-card') && sjs.includes('زمن اللفة') && sjs.includes('كمية مية اللفة') &&
@@ -1860,7 +1861,7 @@ t('أرقام عربية: normalizer صارم وحدود ورسائل خانة',
 
 t('أرقام عربية: كل خانات الشيت والمساحة والسرعة والتقرير text وblur ظاهر', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const counts = { 'sheet.html': 29, 'area.html': 44, 'speed.html': 5, 'report.html': 29 };
+  const counts = { 'sheet.html': 29, 'area.html': 44, 'speed.html': 4, 'report.html': 29 };
   for (const [file, count] of Object.entries(counts)) {
     const html = read(file);
     assert.ok(!html.includes('type="number"'), file + ' بلا type=number');
@@ -1915,7 +1916,7 @@ t('أرقام عربية: وصفة واستيراد وحفظ الشيت والم
   assert.strictEqual(areaSaved.lengths[0], '56');
   assert.strictEqual(areaSaved.planted[0], '30');
   assert.throws(() => areaCalc({ lengths: ['abc'] }), new RegExp(NUMBER_UNREADABLE));
-  const speed = speedTable({ knownPct: '٧٠', knownHours: '١٢', customPct: '٦٥',
+  const speed = speedTable({ revHours100: '٨٫٤', customPct: '٦٥',
     flow: '١١٦٠', flowUnit: 'gpm', areaHa: '٣٠', startTime: '٠٦:٠٠' });
   assert.ok(Math.abs(speed.operating.revHours - 12.92) < 0.01);
   assert.strictEqual(speed.startClock, '6:00 ص');
@@ -1923,10 +1924,11 @@ t('أرقام عربية: وصفة واستيراد وحفظ الشيت والم
   const devices = sanitizeSpeedDevices([{ name: 'جهاز ٧', knownPct: '٧٠',
     knownHours: '١٢', customPct: '٦٥', flow: '١١٦٠', flowUnit: 'gpm',
     areaHa: '٣٠', startTime: '٠٦:٠٠' }]);
+  assert.ok(Math.abs(devices[0].revHours100 - 8.4) < 1e-9, 'جهاز قديم يرحل لزمن100%');
   assert.strictEqual(devices[0].flow, 1160);
   assert.strictEqual(devices[0].startTime, '06:00');
-  assert.throws(() => speedTable({ knownPct: '', knownHours: 12 }), /النسبة المعروفة مطلوب/);
-  assert.throws(() => speedTable({ knownPct: 70, knownHours: 12, flow: 'abc' }),
+  assert.throws(() => speedTable({ revHours100: '' }), /زمن اللفة الكاملة عند 100% مطلوب/);
+  assert.throws(() => speedTable({ revHours100: 8.4, flow: 'abc' }),
     new RegExp(NUMBER_UNREADABLE));
 });
 
@@ -2134,7 +2136,7 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
   const html = read('speed.html'), js = read('speed.js'), css = read('styles.css');
   for (const id of ['speedDevices','speedDeviceList','speedDeviceName','speedDeviceSave','speedDeviceStatus','speedOperatingCard','speedTable'])
     assert.ok(html.includes('id="' + id + '"'), 'speed.html فيه ' + id);
-  assert.ok(html.indexOf('id="speedKnownPct"') < html.indexOf('id="speedDevices"') &&
+  assert.ok(html.indexOf('id="speedRevHours100"') < html.indexOf('id="speedDevices"') &&
     html.indexOf('id="speedDetails"') < html.indexOf('id="speedDevices"'),
     'الإدخال أولًا والأجهزة المحفوظة تحت المزيد');
   assert.strictEqual(SPEED_DEVICES_KEY, 'sayl-speed-devices-v1');
@@ -2146,39 +2148,39 @@ t('حفظ أجهزة السرعة: قائمة عند الفتح واختيار �
     js.includes('data-speed-device-delete'), 'اختيار يعبّي ويحسب ولكل جهاز حذف');
   assert.ok(css.includes('.speed-devices{') && css.includes('@media print{.speed-devices{display:none!important}}'),
     'تنسيق الأجهزة وخفاؤها في الطباعة');
-  const dev = { id: 'a', name: 'جهاز ٧', knownPct: 70, knownHours: 12, customPct: 65,
+  const dev = { id: 'a', name: 'جهاز ٧', revHours100: 8.4, customPct: 65,
     flow: 1160, flowUnit: 'gpm', areaHa: 30, startTime: '06:00' };
   const saved = upsertSpeedDevice([], dev);
   assert.strictEqual(saved.updated, false);
   assert.deepStrictEqual(sanitizeSpeedDevices(saved.devices)[0],
     { ...dev, updatedAt: 0 }, 'ذهاب وعودة الحفظ بلا فقد');
-  const again = upsertSpeedDevice(saved.devices, { ...dev, id: 'b', knownHours: 11 });
+  const again = upsertSpeedDevice(saved.devices, { ...dev, id: 'b', revHours100: 11 });
   assert.strictEqual(again.updated, true, 'نفس الاسم يحدّث لا يكرر');
   assert.strictEqual(again.devices.length, 1);
-  assert.strictEqual(again.devices[0].knownHours, 11);
+  assert.strictEqual(again.devices[0].revHours100, 11);
   assert.deepStrictEqual(sanitizeSpeedDevices([
-    { name: '<script>', knownPct: 0, knownHours: 12 },
-    { name: 'خبيث', knownPct: 70, knownHours: 12, flow: -5, flowUnit: 'gpm' },
-    { name: 'وحدة غلط', knownPct: 70, knownHours: 12, flow: 10, flowUnit: 'lps' },
+    { name: '<script>', revHours100: 0 },
+    { name: 'خبيث', revHours100: 8.4, flow: -5, flowUnit: 'gpm' },
+    { name: 'وحدة غلط', revHours100: 8.4, flow: 10, flowUnit: 'lps' },
     'نص', null]), [], 'قيم فاسدة تسقط ولا تعبّي الخانات');
-  assert.throws(() => upsertSpeedDevice([], { name: 'x', knownPct: 101, knownHours: 12 }));
-  const op = speedTable({ knownPct: dev.knownPct, knownHours: dev.knownHours,
+  assert.throws(() => upsertSpeedDevice([], { name: 'x', revHours100: 0 }));
+  const op = speedTable({ revHours100: dev.revHours100,
     customPct: dev.customPct, flow: dev.flow, flowUnit: dev.flowUnit, areaHa: dev.areaHa }).operating;
   assert.ok(Math.abs(op.revHours - 12 * 70 / 65) < 1e-9 && op.waterGal > 0 && op.depthMm > 0,
     'كارت الجهاز المختار: زمن وكمية وعمق');
   // جهاز محفوظ بلا نسبة تشغيل: الكارت على نقطته المعروفة لا نص الإرشاد
-  const noCustom = speedTable({ knownPct: 70, knownHours: 12, customPct: null,
+  const noCustom = speedTable({ revHours100: 8.4, customPct: null,
     flow: 1160, flowUnit: 'gpm', areaHa: 30, startTime: '06:00' });
   assert.strictEqual(noCustom.operating, null, 'بلا نسبة تشغيل لا صف تشغيل');
-  assert.ok(noCustom.knownRow && noCustom.knownRow.pct === 70 &&
-    Math.abs(noCustom.knownRow.revHours - 12) < 1e-9 &&
-    Math.abs(noCustom.knownRow.waterGal - 1160 * 60 * 12) < 1e-6 &&
-    noCustom.knownRow.depthMm > 0 && noCustom.knownRow.endClock === '6:00 م',
-    'النقطة المعروفة 70% ← 12 ساعة بكمية وعمق وانتهاء');
-  assert.ok(js.includes('cardKnownFallback = d.customPct == null') &&
-    js.includes('cardKnownFallback ? st.knownRow : null') &&
-    js.includes('النقطة المعروفة ') && js.includes('كارت نقطته المعروفة تحت'),
-    'اختيار جهاز بلا نسبة يعرض كارت نقطته المعروفة ورسالته تطابقه');
+  assert.ok(noCustom.fullRow && noCustom.fullRow.pct === 100 &&
+    Math.abs(noCustom.fullRow.revHours - 8.4) < 1e-9 &&
+    Math.abs(noCustom.fullRow.waterGal - 1160 * 60 * 8.4) < 1e-6 &&
+    noCustom.fullRow.depthMm > 0 && noCustom.fullRow.endClock === '2:24 م',
+    'اللفة الكاملة عند100% بكمية وعمق وانتهاء');
+  assert.ok(js.includes('cardFullFallback = d.customPct == null') &&
+    js.includes('cardFullFallback ? st.fullRow : null') &&
+    js.includes('اللفة الكاملة ') && js.includes('كارت لفته الكاملة تحت'),
+    'اختيار جهاز بلا نسبة يعرض كارت لفته الكاملة ورسالته تطابقه');
 });
 
 t('مساحات: جرّة موحدة وخطوات مرقمة وتحذير جانب واحد وأرقام مثال الشيت حرفيًا', () => {
@@ -3142,7 +3144,7 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
     sheet.includes('id="savedDesignsPanel" hidden') &&
     sheet.split('id="actionMenu"')[1].includes('id="savedDesignsBtn"'),
     'تصاميم الفواني تحت المزيد لا قبل الإدخال');
-  assert.ok(speed.indexOf('id="speedKnownPct"') < speed.indexOf('id="speedDevices"') &&
+  assert.ok(speed.indexOf('id="speedRevHours100"') < speed.indexOf('id="speedDevices"') &&
     speed.indexOf('id="speedDetails"') < speed.indexOf('id="speedDevices"'),
     'أجهزة السرعة تحت المزيد لا قبل الإدخال');
   const stages = ['الماكينة — البحور', 'المية والضغط', 'الرشاش والمنظم', 'id="calcMain"']
