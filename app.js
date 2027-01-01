@@ -561,7 +561,10 @@ function checkRegulator({ setPsi, inletPsi, q = null, deltaPMin = 5, flowRange =
    للخارج وسالب نزولًا؛ أو انحدار منتظم % موجب صعودًا للخارج. الفراغ/المستوي
    = صفر لكل الأبراج، فتبقى النتيجة الحالية حرفيًا. الاستيفاء خطي بين الأبراج. */
 const ELEVATION_MODES = ['flat', 'profile', 'slope'];
-const REGULATOR_POSITIONS = ['none', 'outlet', 'span'];
+const REGULATOR_POSITIONS = ['none', 'outlet'];
+/* قيمة قديمة محفوظة فقط للتعرف عليها وإنتاج مانع صريح؛ ليست خيارًا ولا نموذج حساب. */
+const LEGACY_SPAN_REGULATOR_POSITION = 'span';
+const LEGACY_SPAN_REGULATOR_TEXT = 'مانع: هذا التصميم/الرابط القديم فيه مكان منظم لم يعد متاحًا (regulatorPosition=span). لم يُحوَّل صامتًا إلى بلا منظم أو منظم كل مخرج؛ اختر صراحة «بلا منظم» أو «على كل مخرج» ثم أعد الحساب. حتى الاختيار وإعادة الحساب: شيت التركيب وقائمة الشراء/المواد وCSV والطباعة محجوبة، والأرقام المعروضة تشخيص هيدروليكي بلا منظم فقط لا مقاسات تنفيذ أو شراء.';
 const REGULATOR_SHORTFALL_BLOCK_PCT = 5;
 /* سرعة الماء في قطعة الأنبوب v=Q/A بالقطر الداخلي المدخل. حد 2.1 م/ث
    حد فحص معتاد للتحذير فقط، لا حد مصنع عام ولا مانع تنفيذ ولا تغيير مقاسات. */
@@ -811,9 +814,10 @@ function validateInputs(v) {
     if (hi.error || v.regulatorFlowMaxGpm == null || v.regulatorFlowMaxGpm === '') e.regFlowMax = 'أقصى تصرف منظم مخصص مطلوب (gpm).';
     else if (!e.regFlowMin && !(hi.value > lo.value)) e.regFlowMax = 'أقصى تصرف المنظم يجب أن يكون أكبر من أدناه.';
   }
-  if (v.regulatorPosition && !REGULATOR_POSITIONS.includes(v.regulatorPosition))
+  if (v.regulatorPosition && !REGULATOR_POSITIONS.includes(v.regulatorPosition) &&
+      v.regulatorPosition !== LEGACY_SPAN_REGULATOR_POSITION)
     e.regulatorPosition = 'مكان المنظم غير معروف.';
-  if ((v.regulatorPosition === 'outlet' || v.regulatorPosition === 'span') &&
+  if (v.regulatorPosition === 'outlet' &&
       (v.regulatorSetPsi == null || v.regulatorSetPsi === ''))
     e.regulatorSetPsi = 'ضبط المنظم مطلوب مع اختيار مكان المنظم.';
   /* سيناريو فقد المرشح: مغلق افتراضيًا، وعند تفعيله الخانتان مطلوبتان معًا
@@ -829,8 +833,6 @@ function validateInputs(v) {
     if (!fc.error && !fd.error && fd.value < fc.value)
       e.filterDirtyLossPsi = 'فقد المرشح متسخًا لا يقل عن فقده نظيفًا عند تصرف خط الأساس نفسه.';
   }
-  if (v.regulatorPosition === 'span' && !hasBaseP)
-    e.baseP = 'منظم مدخل البحر يحتاج الضغط المدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول المنظمات.';
   const endParsed = parseNumberInput(v.endP), dropParsed = parseNumberInput(v.dropM);
   if (!hasBaseP && !e.endP && !e.dropM && hoseBlank(v.dropHoseIdMm) && v.endBasis === 'nozzle' &&
       endParsed.value - dropParsed.value * PSI_PER_M <= 0)
@@ -934,12 +936,15 @@ function design(input) {
     if (parsedReg.error) throw new Error(parsedReg.message);
     regulatorSetPsi = parsedReg.value;
   } else regulatorSetPsi = null;
-  /* مكان المنظم: بلا منظم، أو على كل مخرج (أسفل الدروب، السلوك القائم)،
-     أو على مدخل كل بحر فيثبّت ضغط بداية البحر (pressure clamp). غياب الاختيار مع ضبط
-     مدخل يبقى «كل مخرج» توافقًا مع الحفظ/الروابط الأقدم. */
+  /* مكان المنظم: بلا منظم أو على كل مخرج فقط. القيمة القديمة span تُعرف
+     فقط لإنتاج مانع صريح؛ التشخيص الهيدروليكي بلا منظم والمخرجات التنفيذية
+     محجوبة حتى يختار المستخدم صراحة ويعيد الحساب، فلا تحويل صامت. */
+  const legacySpanRegulator = regulatorPosition === LEGACY_SPAN_REGULATOR_POSITION;
   if (!regulatorPosition) regulatorPosition = regulatorSetPsi != null ? 'outlet' : 'none';
-  if (!REGULATOR_POSITIONS.includes(regulatorPosition))
+  if (!legacySpanRegulator && !REGULATOR_POSITIONS.includes(regulatorPosition))
     throw new Error('مكان المنظم غير معروف: ' + regulatorPosition);
+  const regulatorPositionInput = regulatorPosition;
+  if (legacySpanRegulator) regulatorPosition = 'none';
   if (!REGULATOR_MODEL_IDS.includes(regulatorModel || 'auto'))
     throw new Error('موديل المنظم غير معروف: ' + regulatorModel);
   regulatorModel = regulatorModel || 'auto';
@@ -951,9 +956,10 @@ function design(input) {
       if (key === 'regulatorFlowMinGpm') regulatorFlowMinGpm = parsed.value; else regulatorFlowMaxGpm = parsed.value;
     } else if (key === 'regulatorFlowMinGpm') regulatorFlowMinGpm = null; else regulatorFlowMaxGpm = null;
   }
-  if (regulatorPosition !== 'none' && regulatorModel === 'custom' &&
+  if (regulatorPosition === 'outlet' && regulatorModel === 'custom' &&
       !(regulatorFlowMinGpm != null && regulatorFlowMaxGpm != null && regulatorFlowMaxGpm > regulatorFlowMinGpm))
     throw new Error('مدى تصرف المنظم المخصص لازم: أدنى وأقصى تصرف (gpm) والأقصى أكبر من الأدنى.');
+  const legacyRegulatorSetPsi = legacySpanRegulator ? regulatorSetPsi : null;
   if (regulatorPosition === 'none') regulatorSetPsi = null;
   else if (regulatorSetPsi == null)
     throw new Error('ضبط المنظم مطلوب مع اختيار مكان المنظم.');
@@ -1002,9 +1008,6 @@ function design(input) {
   const effectiveMinSize = selectableRange ? Math.max(minSize, selectableRange[0]) : minSize;
   /* موديل المنظم: auto يتبع ماركة العائلة (Senninger→PSR2، Nelson→All-Flo،
      Komet→KPR-X) وهو افتراض معلن يغيّره المستخدم؛ none = مدى غير مفحوص. */
-  /* التلقائي لموديل مخرج فقط؛ منظم مدخل البحر جهاز آخر بتصرف البحر كله،
-     فلا يُفرض عليه مدى منظم مخرج 3/4 بوصة، ويبقى غير مفحوص حتى يختار
-     المستخدم موديله أو مداه المخصص صراحة. */
   const regulatorModelResolved = regulatorModel === 'auto'
     ? (regulatorPosition === 'outlet' ? (REGULATOR_MODEL_BY_BRAND[family.brand] || 'none') : 'none')
     : regulatorModel;
@@ -1014,6 +1017,8 @@ function design(input) {
   if (family && !family.usable) warnings.push({ code: 'FAMILY_NOT_DESIGNABLE',
     text: family.name + ': غير قابلة للتصميم، حالتها ' + statusAr(family.status) + '، فالنتائج هيدروليكية عامة فقط.' });
 
+  if (legacySpanRegulator) warnings.push({ code: 'LEGACY_SPAN_REGULATOR_BLOCKED',
+    text: LEGACY_SPAN_REGULATOR_TEXT });
   const geo = positions(spans, marks);
   const { r, sp, spanOf, L, plugFlags, effectiveMarks, localOutlet, sprinklerNos,
     sprinklerSpacing } = geo, N = r.length;
@@ -1159,105 +1164,58 @@ function design(input) {
     : flatZeroMainPath
       ? mainStyleCumAt(elev.bounds.slice(1), r, qReq, Q, C, IDm)
       : cumFrictionAt(elev.bounds.slice(1), r, qReq, Q, C, IDm);
-  if (regulatorPosition === 'span' && baseP == null) throw new Error(
-    'منظم مدخل البحر يحتاج الضغط المدخل عند أول الخط؛ ضغط النهاية وحده لا يحدد دخول منظمات البحور، فاكتب الضغط الفعلي عند أول الخط.');
-  /* ضغط نهاية الأنبوب عند آخر مخرج: بلا منظم بحر يخصم الاحتكاك ورأس
-     المنسوب عند آخر مخرج من الضغط عند أول الخط؛ وبمنظم بحر تحدده إعادة ضبط آخر بحر. */
+  /* ضغط نهاية الأنبوب عند آخر مخرج يخصم الاحتكاك ورأس المنسوب من الضغط عند أول الخط. */
   const endHoseLossPsi = dropHoseLossPsi(
     effectiveMarks[N - 1] === 'dual' ? qReq[N - 1] / 2 : qReq[N - 1], dropHose);
-  const endPipeNoSpanReg = !dropHose.enabled && flatZeroMainPath
+  const endPipeDesignCalc = !dropHose.enabled && flatZeroMainPath
     ? (baseP != null ? baseP - fric
       : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M)
     : baseP != null
       ? baseP - fric - (flatZeroMainPath ? 0 : elevAtOutlet[N - 1] * PSI_PER_M)
       : endBasis === 'pipe' ? endP : endP - dropM * PSI_PER_M + endHoseLossPsi;
-  if (regulatorPosition !== 'span' && !(endPipeNoSpanReg > 0)) throw new Error(baseP != null
+  if (!(endPipeDesignCalc > 0)) throw new Error(baseP != null
     ? 'الضغط عند أول الخط لا يكفي بعد فاقد الاحتكاك ورأس المنسوب: ضغط نهاية الأنبوب سالب أو صفر، فارفع الضغط عند أول الخط أو راجع المناسيب.'
     : 'ضغط نهاية الأنبوب سالب أو صفر، فارفع ضغط النهاية أو قصّر الدروب.');
   const Pp = flatZeroMainPath
-    ? (baseP != null ? baseP : endPipeNoSpanReg + fric)
+    ? (baseP != null ? baseP : endPipeDesignCalc + fric)
     : baseP != null ? baseP
-      : endPipeNoSpanReg + fric + elevAtOutlet[N - 1] * PSI_PER_M;
+      : endPipeDesignCalc + fric + elevAtOutlet[N - 1] * PSI_PER_M;
   if (Pp * 0.0689476 > 20) warnings.push({ code: 'BASE_PRESSURE_HIGH',
     text: 'الضغط عند أول الخط ' + (baseP != null ? 'المدخل' : 'اللازم') + ' ' + (Pp * 0.0689476).toFixed(2) + ' بار فوق 20 بار، فراجع التصرف والقطر الداخلي والضغوط.' });
 
-  /* وضع المنظم بحسب مكانه:
-     - كل مخرج: تحجيم عند الضبط، وحارس دخول = أنبوب + رأس دروب − فقد خرطومه ≥ ضبط+5.
-     - مدخل البحر: تثبيت ضغط (pressure clamp) لا مقاومة على التوالي؛ دخول
-       كل بحر من منحنى الأنبوب قبل التثبيت، وبدايته عند الضبط فقط إن كان
-       الدخول ≥ ضبط+5 (هامش المصنع/الحارس)، وإلا فهو جائع ومانع وبدايته
-       تقدير محافظ دخوله − 5. ثم يخصم احتكاك البحر وفرق منسوبه حتى المخرج،
-       ويضاف رأس الدروب عند الفوهة، ولا يخصم تثبيت بحر من دخول التالي.
-     - بلا منظم: ضغط الفوهة = الضغط عند أول الخط − احتكاك − رأس منسوب + رأس دروب − فقد خرطومه. */
+  /* وضع المنظم: كل مخرج تحجيم عند الضبط وحارس دخول؛ بلا منظم (أو تشخيص
+     حالة قديمة محجوبة) ضغط الفوهة = أول الخط − احتكاك − رأس منسوب + رأس دروب − فقد خرطومه. */
   const regSet = regulatorSetPsi != null && regulatorSetPsi > 0 ? regulatorSetPsi : null;
   if (regulatorSetPsi != null && !(regulatorSetPsi > 0)) throw new Error('ضبط منظم غير صالح: ' + regulatorSetPsi);
-  const rowsFlowBySpan = spans.map((_, si) =>
-    qReq.reduce((a, q, i) => a + (spanOf[i] - 1 === si ? q : 0), 0));
-  const spanReg = [];
-  {
-    for (let si = 0; si < spans.length; si++) {
-      /* تثبيت ضغط لا مقاومة على التوالي: دخول كل بحر من منحنى الأنبوب قبل
-         أي تثبيت (الضغط عند أول الخط − احتكاك تراكمي − رأس منسوب)، فتثبيت بحر لا يخصم
-         من دخول البحر التالي. بداية البحر تُثبَّت عند الضبط فقط إن اجتاز
-         الدخول هامش المصنع/الحارس ضبط+5؛ وإن فشل فالبحر جائع ومانع،
-         وبدايته تقدير محافظ دخوله − 5 لا الضبط. */
-      const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
-      let startPipe = inletPipe, reg = null;
-      const spanFlowGpm = rowsFlowBySpan[si];
-      if (regulatorPosition === 'span') {
-        reg = checkRegulator({ setPsi: regSet, inletPsi: inletPipe, q: spanFlowGpm,
-          flowRange: regulatorRange ? regulatorRange.range : null });
-        startPipe = reg.marginPsi >= 0 ? regSet : Math.max(0, inletPipe - 5);
-      }
-      /* صيغة A−C لا A−B/C−B: مرجع بداية البحر مضافًا إليه احتكاكه
-         التراكمي ورأس منسوبه، ناقص التراكمي ورأس المنسوب عند النقطة؛
-         فلا بقايا طرح حدود بحر على المستوي/الصفر. */
-      const spanRefPsi = startPipe + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M;
-      const endPipeSpan = spanRefPsi - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M;
-      const unclampedEndPipePsi = Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M;
-      spanReg.push({ span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
-        endPipePsi: endPipeSpan, unclampedEndPipePsi,
-        clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
-        regOk: reg ? reg.marginPsi >= 0 : null,
-        flowGpm: spanFlowGpm,
-        flowOk: regulatorPosition === 'span' && regulatorRange
-          ? spanFlowGpm >= regulatorRange.range[0] && spanFlowGpm <= regulatorRange.range[1] : null,
-        marginPsi: reg ? reg.marginPsi : null, needPsi: reg ? reg.needPsi : null,
-        pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
-        pipeIdExplicit: pipe.specs[si].idExplicit, pipeCExplicit: pipe.specs[si].cExplicit,
-        startElevM: elev.spanStartElevM[si], endElevM: elev.spanEndElevM[si],
-        cumFrictionStartPsi: cumSpanStart[si], cumFrictionEndPsi: cumSpanEnd[si] });
-    }
-  }
+  const spanHydraulics = spans.map((_, si) => {
+    const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
+    return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: inletPipe,
+      endPipePsi: Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M,
+      pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
+      pipeIdExplicit: pipe.specs[si].idExplicit, pipeCExplicit: pipe.specs[si].cExplicit,
+      startElevM: elev.spanStartElevM[si], endElevM: elev.spanEndElevM[si],
+      cumFrictionStartPsi: cumSpanStart[si], cumFrictionEndPsi: cumSpanEnd[si] };
+  });
   const rows = r.map((ri, i) => {
-    const si = spanOf[i] - 1, sr = spanReg[si];
-    const pPipe = flatZeroMainPath && regulatorPosition !== 'span' ? Pp - cum[i]
+    const si = spanOf[i] - 1, sr = spanHydraulics[si];
+    const pPipe = flatZeroMainPath ? Pp - cum[i]
       : (sr.startPipePsi + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M) -
         cum[i] - elevAtOutlet[i] * PSI_PER_M;
     const mark = effectiveMarks[i] || null;
     const qSide = mark === 'dual' ? qReq[i] / 2 : qReq[i];
     const hoseLossPsi = dropHoseLossPsi(qSide, dropHose);
     const pInlet = pPipe + dropM * PSI_PER_M - hoseLossPsi;
-    /* منظم مدخل البحر: التحجيم على الضغط الاسمي بعد تثبيت بداية البحر
-       للضبط، حتى لو جاع بحر فعليًا؛ الجوع يظهر في الأمامي ومانعًا، كمنظم المخرج. */
-    const pSize = regulatorPosition === 'outlet' ? regSet
-      : regulatorPosition === 'span'
-        ? (regSet + cumSpanStart[si] + elev.spanStartElevM[si] * PSI_PER_M) -
-          cum[i] - elevAtOutlet[i] * PSI_PER_M + dropM * PSI_PER_M - hoseLossPsi
-        : pInlet;
+    const pSize = regulatorPosition === 'outlet' ? regSet : pInlet;
     if (mark !== 'plug' && !(pSize > 0)) throw new Error(
       'توقف الحساب: ضغط تحجيم المخرج ' + (i + 1) + ' صفر أو أقل (' + pSize.toFixed(2) +
       ' psi) بعد الاحتكاك ورأس المنسوب' + (dropHose.enabled ? ' وفقد خرطوم الدروب' : '') +
-      (regulatorPosition === 'span' ? ' ومنظم مدخل البحر' : '') +
       '، فلا مقاس يحقق تصرفه. ارفع الضغط عند أول الخط أو راجع المناسيب والضبط وقطر الخرطوم.');
     const reg = regulatorPosition === 'outlet' && mark !== 'plug'
       ? checkRegulator({ setPsi: regSet, inletPsi: pInlet, q: qSide,
           flowRange: regulatorRange ? regulatorRange.range : null }) : null;
     const regInletOk = reg ? reg.marginPsi >= 0 : null;
     const regFlowOk = regulatorPosition === 'outlet' && mark !== 'plug' && regulatorRange
-      ? qSide >= regulatorRange.range[0] && qSide <= regulatorRange.range[1]
-      : regulatorPosition === 'span' && mark !== 'plug' && regulatorRange ? sr.flowOk : null;
-    const spanRegForRow = regulatorPosition === 'span' && mark !== 'plug' ? sr : null;
+      ? qSide >= regulatorRange.range[0] && qSide <= regulatorRange.range[1] : null;
     return { i: i + 1, span: spanOf[i], spanOutlet: localOutlet[i], localOutlet: localOutlet[i],
       sprinklerNo: sprinklerNos[i], r: ri, outletStep: sp[i],
       sprinklerSpacing: sprinklerSpacing[i], spacing: sprinklerSpacing[i],
@@ -1266,23 +1224,20 @@ function design(input) {
       elevationM: elevAtOutlet[i], elevationHeadPsi: elevAtOutlet[i] * PSI_PER_M,
       pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
       pPipe, pNoz: pSize,
-      pRegInlet: regulatorPosition === 'outlet' ? pInlet
-        : regulatorPosition === 'span' ? sr.inletPipePsi : null,
+      pRegInlet: regulatorPosition === 'outlet' ? pInlet : null,
       dropHeadPsi: dropM * PSI_PER_M, dropHoseLossPsi: hoseLossPsi,
-      regOk: reg ? regInletOk : spanRegForRow ? spanRegForRow.regOk : null,
-      regFlowGpm: regulatorPosition === 'outlet' ? qSide : regulatorPosition === 'span' ? sr.flowGpm : null,
+      regOk: reg ? regInletOk : null,
+      regFlowGpm: regulatorPosition === 'outlet' ? qSide : null,
       regFlowOk,
-      regMarginPsi: reg ? reg.marginPsi : spanRegForRow ? spanRegForRow.marginPsi : null,
-      regMarginInletPsi: reg ? reg.marginPsi : spanRegForRow ? spanRegForRow.marginPsi : null,
-      regMarginPipePsi: reg ? pPipe - reg.needPsi
-        : spanRegForRow ? spanRegForRow.marginPsi : null,
-      regNeedPsi: reg ? reg.needPsi : spanRegForRow ? spanRegForRow.needPsi : null,
+      regMarginPsi: reg ? reg.marginPsi : null,
+      regMarginInletPsi: reg ? reg.marginPsi : null,
+      regMarginPipePsi: reg ? pPipe - reg.needPsi : null,
+      regNeedPsi: reg ? reg.needPsi : null,
       nCont: mark === 'plug' ? null : continuousNozzleSize(systemId, qSide, pSize, familyId),
       nFull: null, nFullBeforeCap: null, capAdjusted: false };
   });
   const endPipe = rows[N - 1].pPipe;
-  const spanRegStarved = regulatorPosition === 'span' && spanReg.some(x => !x.regOk);
-  if (!(endPipe > 0) && !spanRegStarved) throw new Error(
+  if (!(endPipe > 0)) throw new Error(
     'ضغط نهاية الأنبوب سالب أو صفر (' + endPipe.toFixed(2) +
     ' psi) بعد الاحتكاك ورأس المنسوب، فارفع الضغط عند أول الخط أو راجع المناسيب وضبط المنظم.');
   // كل مخرج يُقرَّب مستقلًا لأقرب مقاس موجود (أو للوضع المختار)، بلا إجبار تدرج.
@@ -1374,8 +1329,7 @@ function design(input) {
   // أمامي بالمقاسات الكاملة عند الضغط عند أول الخط
   const fwd = forward({ spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId, regulatorSetPsi: regSet, regulatorPosition, elevation, dropHose });
   const forwardDiffPct = (fwd.Q - Q) / Q * 100;
-  if ((!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) &&
-      !(regulatorPosition === 'span' && spanReg.some(x => !x.regOk))) {
+  if (!(fwd.pipeEnd > 0) || Math.abs(forwardDiffPct) > 15) {
     /* رسالة فقط، بلا تغيير أي مقاس: إذا كان أصغر مقاس منشور للعائلة
        نفسه أكبر من المطلوب عند مخارج كثيرة وفسّر تجاوز الباقة أو انهيار
        ضغط النهاية، تُسمّى علة مدى العائلة بشكل رسالة أكبر مقاس، مع إبقاء
@@ -1419,8 +1373,7 @@ function design(input) {
     row.flowCoeffApproximate = row.nFull == null ? false : flowCoeffApproximate(systemId, row.nFull, familyId); row.qActual = fwd.q[i];
     row.deviationPct = row.qReq > 0 ? (row.qActual / row.qReq - 1) * 100 : null;
     row.pNozActual = fwd.pNoz[i];
-    row.pRegInletActual = regulatorPosition === 'outlet' ? fwd.pInlet[i]
-      : regulatorPosition === 'span' ? fwd.spanReg[row.span - 1].inletPipePsi : null;
+    row.pRegInletActual = regulatorPosition === 'outlet' ? fwd.pInlet[i] : null;
     row.pPipeActual = fwd.pPipe[i];
     row.dropHoseLossActualPsi = fwd.dropHoseLossPsi ? fwd.dropHoseLossPsi[i] : row.dropHoseLossPsi; });
   frictionSegments.forEach(seg => {
@@ -1584,12 +1537,9 @@ function design(input) {
   let regulator = null;
   if (regSet != null) {
     const live = rows.filter(x => x.mark !== 'plug');
-    /* تصرف المنظم الفعلي = المسلَّم بالمقاس المختار عند الضبط (للمخرج)،
-       لا المطلوب بالحلقة؛ فالمخرج الداخلي بمقاس أدنى يسلّم أكثر من مطلوبه.
-       منظم البحر يمر به تصرف بحره التصميمي كله. */
+    /* تصرف المنظم الفعلي = المسلَّم بالمقاس المختار عند الضبط، لا المطلوب بالحلقة. */
     live.forEach(x => {
-      x.regFlowGpm = regulatorPosition === 'span' ? spanReg[x.span - 1].flowGpm
-        : nozzleCoeff(systemId, x.nFull, familyId) * Math.sqrt(regSet);
+      x.regFlowGpm = nozzleCoeff(systemId, x.nFull, familyId) * Math.sqrt(regSet);
       x.regFlowOk = regulatorRange
         ? x.regFlowGpm >= regulatorRange.range[0] && x.regFlowGpm <= regulatorRange.range[1] : null;
     });
@@ -1597,49 +1547,34 @@ function design(input) {
     const minMargin = Math.min(...live.map(x => x.regMarginInletPsi));
     const minPipeMargin = Math.min(...live.map(x => x.regMarginPipePsi));
     const dropHeadPsi = dropM * PSI_PER_M;
-    const starvedSpans = regulatorPosition === 'span'
-      ? spanReg.filter(x => !x.regOk) : [];
+    const starvedSpans = [];
     regulator = { setPsi: regSet, designFlowGpm: Q, deliveredFlowGpm: fwd.Q,
       deliveredDiffPct: forwardDiffPct, shortfallPct: Math.max(0, -forwardDiffPct),
       position: regulatorPosition,
-      positionLabel: regulatorPosition === 'span' ? 'على مدخل كل بحر' : 'على كل مخرج',
-      count: regulatorPosition === 'span' ? spans.length : live.length,
+      positionLabel: 'على كل مخرج',
+      count: live.length,
       needPsi: regSet + 5, ok: starved.length === 0,
       starvedCount: starved.length, starvedOutlets: starved.map(x => x.i),
       starvedSpanCount: starvedSpans.length,
       starvedSpans: starvedSpans.map(x => x.span),
-      spanRegulators: regulatorPosition === 'span' ? spanReg : [],
       minMarginPsi: minMargin, minMarginInletPsi: minMargin,
       minMarginPipePsi: minPipeMargin, dropHeadPsi,
       marginAssumption: REGULATOR_MARGIN_BASIS,
       model: regulatorModelResolved, modelLabel: regulatorRange ? regulatorRange.label : null,
       flowRangeGpm: regulatorRange ? regulatorRange.range : null,
       flowChecked: !!regulatorRange,
-      flowOutCount: regulatorPosition === 'span'
-        ? spanReg.filter(x => x.flowOk === false).length
-        : live.filter(x => x.regFlowOk === false).length,
-      flowOutOutlets: regulatorPosition === 'span' ? []
-        : live.filter(x => x.regFlowOk === false).map(x => x.i),
-      flowOutSpans: regulatorPosition === 'span'
-        ? spanReg.filter(x => x.flowOk === false).map(x => x.span) : [],
-      flowObservedMinGpm: regulatorPosition === 'span'
-        ? Math.min(...spanReg.map(x => x.flowGpm)) : Math.min(...live.map(x => x.regFlowGpm)),
-      flowObservedMaxGpm: regulatorPosition === 'span'
-        ? Math.max(...spanReg.map(x => x.flowGpm)) : Math.max(...live.map(x => x.regFlowGpm)),
-      marginBasis: regulatorPosition === 'span'
-        ? 'أساس هامش دخول منظم مدخل البحر: ضغط الأنبوب عند مدخل البحر قبل التثبيت ≥ ضبط+5 (هامش المصنع/الحارس)؛ النموذج تثبيت ضغط لا مقاومة على التوالي، فلا يخصم تثبيت بحر من دخول التالي، وفقد المنظم نفسه غير محسوب منحنى، والجائع بداية بحره تقدير محافظ دخوله − 5 psi'
-        : 'أساس هامش دخول المنظم المعتمد: ضغط الأنبوب عند المخرج + عمود النزول ' +
+      flowOutCount: live.filter(x => x.regFlowOk === false).length,
+      flowOutOutlets: live.filter(x => x.regFlowOk === false).map(x => x.i),
+      flowOutSpans: [],
+      flowObservedMinGpm: Math.min(...live.map(x => x.regFlowGpm)),
+      flowObservedMaxGpm: Math.max(...live.map(x => x.regFlowGpm)),
+      marginBasis: 'أساس هامش دخول المنظم المعتمد: ضغط الأنبوب عند المخرج + عمود النزول ' +
           '(طول الدروب × 1.42233 psi/م)' + (dropHose.enabled ? ' − فقد خرطوم الدروب بتصرف الرشاش' : '') +
           '؛ هامش الأنبوب وحده معروض للمقارنة فقط ولا يحكم الحارس',
-      marginLabel: regulatorPosition === 'span'
-        ? 'أدنى هامش دخول منظم بحر ' + minMargin.toFixed(2) +
-          ' psi، مقابل شرط ضبط+5 = ' + (regSet + 5).toFixed(2) + ' psi'
-        : 'أدنى هامش دخول (أنبوب + عمود نزول) ' + minMargin.toFixed(2) +
+      marginLabel: 'أدنى هامش دخول (أنبوب + عمود نزول) ' + minMargin.toFixed(2) +
           ' psi، وأدنى هامش أنبوب وحده ' + minPipeMargin.toFixed(2) +
           ' psi، مقابل شرط ضبط+5 = ' + (regSet + 5).toFixed(2) + ' psi',
-      basis: regulatorPosition === 'span'
-        ? 'منظم واحد على مدخل كل بحر كمثبّت ضغط: دخول كل بحر من منحنى الأنبوب قبل التثبيت، وبدايته عند الضبط فقط إن كان الدخول ≥ ضبط+5، ثم يخصم احتكاك البحر وفرق منسوبه حتى كل مخرج ويضاف رأس الدروب ويخصم فقد خرطومه إن فُعّل؛ والجائع بداية بحره دخوله − 5 تقديرًا محافظًا ومانع، ولا يستهلك تثبيت بحر ضغط دخول البحر التالي'
-        : 'تحجيم عند ضغط الضبط الثابت؛ حارس دخول لكل مخرج على أساس ضغط الأنبوب + عمود النزول' + (dropHose.enabled ? ' − فقد خرطومه' : '') + ' ≥ ضبط+5، ' +
+      basis: 'تحجيم عند ضغط الضبط الثابت؛ حارس دخول لكل مخرج على أساس ضغط الأنبوب + عمود النزول' + (dropHose.enabled ? ' − فقد خرطومه' : '') + ' ≥ ضبط+5، ' +
           'مع عرض هامش الأنبوب وحده منفصلًا؛ فقد المنظم نفسه غير محسوب منحنى، والجائع تصرفه تقدير محافظ عند دخوله − 5 psi' };
     const deliveredNote = fwd.Q < Q
       ? '؛ التصرف المسلَّم أماميًا ' + fwd.Q.toFixed(2) + ' جالون/دقيقة مقابل التصرف التصميمي ' +
@@ -1650,14 +1585,7 @@ function design(input) {
         Q.toFixed(2) + ' (اختلاف ' + forwardDiffPct.toFixed(2) + '%) عند ضبط ' + regSet +
         ' psi، والتجويع مانع تنفيذ رغم ذلك';
     if (starved.length) warnings.push({ code: 'REGULATOR_STARVED',
-      text: regulatorPosition === 'span'
-        ? starvedSpans.length + ' بحرًا بمنظم مدخل جائع (بحور ' +
-          starvedSpans.map(x => x.span).join('، ') + '): دخول أنبوبه أقل من ' +
-          (regSet + 5).toFixed(2) + ' psi (ضبط ' + regSet + '+5)، فيتأثر ' +
-          starved.length + ' رشاشًا؛ أدنى هامش دخول ' + minMargin.toFixed(2) +
-          ' psi؛ بداية البحر الجائع تقدير محافظ دخوله − 5 psi لا الضبط، وهو مانع رغم أن التثبيت لا يخصم من دخول البحور التالية' +
-          (regulator.shortfallPct >= REGULATOR_SHORTFALL_BLOCK_PCT ? '' : deliveredNote)
-        : starved.length + ' رشاشًا بمنظم جائع على أساس الدخول (أنبوب + عمود نزول): دخوله أقل من ' + (regSet + 5).toFixed(2) +
+      text: starved.length + ' رشاشًا بمنظم جائع على أساس الدخول (أنبوب + عمود نزول): دخوله أقل من ' + (regSet + 5).toFixed(2) +
           ' psi (ضبط ' + regSet + '+5) — مواضع أنبوب ' + starved[0].i + '–' + starved[starved.length - 1].i +
           '، أدنى هامش دخول ' + minMargin.toFixed(2) + ' psi وأدنى هامش أنبوب وحده ' + minPipeMargin.toFixed(2) +
           ' psi؛ تصرفها المعروض فعلي تقديري عند الضغط المتاح لا عند الضبط' +
@@ -1671,14 +1599,12 @@ function design(input) {
         (starved.length ? 'وجود دخول جائع أيضًا' : 'اجتياز كل الدخول حارس ضبط+5') +
         '. هذا مانع تنفيذ لا رفض للحساب: راجع الضبط والضغط عند أول الخط والمقاسات قبل الشراء أو التركيب.' });
     if (regulatorRange && regulator.flowOutCount) warnings.push({ code: 'REGULATOR_FLOW_RANGE',
-      text: 'تصرف ' + regulator.flowOutCount + (regulatorPosition === 'span' ? ' منظم بحر' : ' منظم مخرج') +
+      text: 'تصرف ' + regulator.flowOutCount + ' منظم مخرج' +
         ' خارج مدى ' + regulatorRange.label + ' المنشور ' + regulatorRange.range[0] + '–' +
         regulatorRange.range[1] + ' gpm: التصرف الفعلي عبر المنظم ' +
         regulator.flowObservedMinGpm.toFixed(2) + '–' + regulator.flowObservedMaxGpm.toFixed(2) +
-        ' gpm' + (regulatorPosition === 'span'
-          ? ' (بحور ' + regulator.flowOutSpans.join('، ') + '؛ تصرف البحر كله يمر بمنظم مدخله)'
-          : ' (مخارج ' + regulator.flowOutOutlets.slice(0, 12).join('، ') +
-            (regulator.flowOutOutlets.length > 12 ? '…' : '') + ')') +
+        ' gpm (مخارج ' + regulator.flowOutOutlets.slice(0, 12).join('، ') +
+            (regulator.flowOutOutlets.length > 12 ? '…' : '') + ')' +
         '. خارج المدى المنشور لا يضمن المنظم ضبطه، فهو مانع تنفيذ لا تغيير مقاسات: غيّر الموديل أو عدد المخارج/التباعد أو مكان المنظم.' });
     else if (!regulatorRange) warnings.push({ code: 'REGULATOR_FLOW_UNCHECKED',
       text: 'مدى تصرف المنظم غير مفحوص: ' + (regulatorModelResolved === 'none'
@@ -1686,9 +1612,7 @@ function design(input) {
         : 'ضبط ' + regSet + ' psi ليس من ضبطات ' + (REGULATOR_MODELS[regulatorModelResolved] || {}).label + ' المنشورة') +
         '، فاجتياز حارس الدخول ضبط+5 لا يثبت أن تصرف كل منظم داخل مداه. اختر الموديل الفعلي أو مدى مخصصًا من وثيقته.' });
     if (!starved.length && regulator.shortfallPct < REGULATOR_SHORTFALL_BLOCK_PCT) warnings.push({ code: 'REGULATOR_MARGIN',
-      text: (regulatorPosition === 'span'
-        ? 'منظم مدخل بحر ضبط ' + regSet + ' psi: كل البحور تجتاز حارس الدخول — ' + regulator.marginLabel
-        : 'منظم ضبط ' + regSet + ' psi: كل المخارج تجتاز حارس الدخول (أنبوب + عمود نزول) — ' + regulator.marginLabel) +
+      text: ('منظم ضبط ' + regSet + ' psi: كل المخارج تجتاز حارس الدخول (أنبوب + عمود نزول) — ' + regulator.marginLabel) +
         (regulatorRange && !regulator.flowOutCount
           ? '؛ وتصرف كل منظم ' + regulator.flowObservedMinGpm.toFixed(2) + '–' +
             regulator.flowObservedMaxGpm.toFixed(2) + ' gpm داخل مدى ' + regulatorRange.label +
@@ -1710,10 +1634,6 @@ function design(input) {
       mt.startElevM = elev.spanStartElevM[mt.span - 1];
       mt.endElevM = elev.spanEndElevM[mt.span - 1];
       mt.elevationChangeM = mt.endElevM - mt.startElevM;
-      mt.regInletPipePsi = regulatorPosition === 'span' ? spanReg[mt.span - 1].inletPipePsi : null;
-      mt.regStartPipePsi = regulatorPosition === 'span' ? spanReg[mt.span - 1].startPipePsi : null;
-      mt.regOk = regulatorPosition === 'span' ? spanReg[mt.span - 1].regOk : null;
-      mt.regMarginPsi = regulatorPosition === 'span' ? spanReg[mt.span - 1].marginPsi : null;
       prevCum = mt.cumFrictionPsi;
       usedQ += inSpan.reduce((a, x) => a + x.qReq, 0);
     });
@@ -1783,10 +1703,10 @@ function design(input) {
         ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
   /* سيناريو فقد المرشح: يُحل بعد خط الأساس بالمقاسات نفسها، ولا يغيّر
      أي مقاس ولا يحوّل تحذيره إلى مانع على الشيت/المواد/CSV/الطباعة. */
-  const filterLoss = filterLossEnabled ? solveFilterLossScenario({
+  const filterLoss = filterLossEnabled && !legacySpanRegulator ? solveFilterLossScenario({
     spans, rows, Pp, dropM, C, IDmm, k: sys.k, systemId, familyId,
     regulatorSetPsi: regSet, regulatorPosition, elevation, dropHose,
-    baseline: fwd, designSpanMargins: spanReg.map(x => x.marginPsi),
+    baseline: fwd,
     cleanPsi: filterCleanLossPsi, dirtyPsi: filterDirtyLossPsi }) : null;
   if (filterLoss && filterLoss.unavailable) warnings.push({ code: 'FILTER_LOSS_TOO_HIGH',
     text: 'سيناريو اتساخ المرشح غير قابل للحل بهذه القيم: فقد متسخ ' +
@@ -1817,10 +1737,11 @@ function design(input) {
     regulator, purchase, blockers: blockingWarnings(warnings),
     blocked: blockingWarnings(warnings).length > 0,
     spans, Q, dropM, dropHose, IDmm, C, spanPipeSpecs: pipe.specs, pipeVaries: pipe.varies,
-    pipeVelocity, speedIntensity, filterLoss, regulatorSetPsi: regSet, regulatorPosition,
+    pipeVelocity, speedIntensity, filterLoss, regulatorSetPsi: legacySpanRegulator ? legacyRegulatorSetPsi : regSet, regulatorPosition: regulatorPositionInput,
     regulatorModel: regulatorModelResolved, regulatorFlowMinGpm, regulatorFlowMaxGpm,
     elevationMode: elevation.mode, slopePct: elevation.slopePct,
-    towerElevationsM: elev.towerElevationsM, spanRegulators: spanReg,
+    towerElevationsM: elev.towerElevationsM, spanHydraulics,
+    legacySpanRegulator, legacyRegulatorSetPsi,
     sectorAngleDeg, pcAngleDeg, areaM2, totalAreaM2, irrigatedAreaM2,
     unirrigatedAreaM2: Math.max(0, totalAreaM2 - irrigatedAreaM2), annulusAreaM2,
     roundingMode, allowHalfSizes, sizeStep, cap14, capMoves, capAdjustedCount: capAdjustedRows.length,
@@ -1852,9 +1773,10 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
   const elev = elevationProfile(spans, elevation || { mode: 'flat', slopePct: null, towerElevationsM: null });
   const elevAtOutlet = r.map(ri => elev.at(ri));
   /* pInlet: ضغط عند أسفل الدروب قبل منظم المخرج/الفوهة.
-     بلا منظم أو منظم مدخل بحر: ضغط الرشاش = pInlet بعد تثبيت بداية البحر عند الضبط عند كفاية الدخول.
-     منظم كل مخرج سليم الدخول: الضبط؛ جائع: الدخول − 5 تقدير محافظ موسوم. */
-  let pInlet = Array(N).fill(20), q, pPipe = Array(N).fill(20), spanReg = [];
+     بلا منظم: ضغط الرشاش = pInlet. منظم كل مخرج سليم الدخول: الضبط؛
+     جائع: الدخول − 5 تقدير محافظ موسوم. قيمة span قديمة لا تصل هنا كنموذج. */
+  if (regulatorPosition === LEGACY_SPAN_REGULATOR_POSITION) regulatorPosition = 'none';
+  let pInlet = Array(N).fill(20), q, pPipe = Array(N).fill(20);
   const pSprinkler = i => regulatorPosition !== 'outlet' ? pInlet[i]
     : pInlet[i] >= regSet + 5 ? regSet : Math.max(0.01, pInlet[i] - 5);
   const flow = i => {
@@ -1869,8 +1791,8 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
   for (let it = 0; it < 200; it++) {
     q = rows.map((_, i) => flow(i)); const Q = q.reduce((a, c) => a + c, 0);
     if (flatZeroMainPath) {
-      /* مستوٍ/صفر بلا منظم بحر: نفس مسار main حرفيًا، بلا حد منسوب ولا
-         طرح بداية بحر من احتكاك تراكمي، فلا فرق تقريبي في التصرف أو الانتظام. */
+      /* مستوٍ/صفر: نفس مسار main حرفيًا، بلا حد منسوب ولا طرح بداية بحر
+         من احتكاك تراكمي، فلا فرق تقريبي في التصرف أو الانتظام. */
       const cum = [];
       let t = pipe.varies ? pipeLossBetween(0, r[0], Q, pipe) : hwPsi(Q, r[0], C, IDm);
       cum.push(t); let rem = Q - q[0];
@@ -1880,33 +1802,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
         cum.push(t); rem -= q[i];
       }
       cumFrictionPsi = cum;
-      const cumSpanStart = pipe.varies ? pipeCumAt(elev.bounds.slice(0, -1), r, q, Q, pipe)
-        : mainStyleCumAt(elev.bounds.slice(0, -1), r, q, Q, C, IDm);
-      const cumSpanEnd = pipe.varies ? pipeCumAt(elev.bounds.slice(1), r, q, Q, pipe)
-        : mainStyleCumAt(elev.bounds.slice(1), r, q, Q, C, IDm);
-      spanReg = spans.map((_, si) => {
-        const inletPipe = Pp - cumSpanStart[si];
-        let startPipe = inletPipe, regOk = null, marginPsi = null;
-        if (regulatorPosition === 'span') {
-          const reg = checkRegulator({ setPsi: regSet, inletPsi: inletPipe });
-          regOk = reg.ok; marginPsi = reg.marginPsi;
-          startPipe = reg.ok ? regSet : Math.max(0, inletPipe - 5);
-        }
-        return { span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
-          endPipePsi: (startPipe + cumSpanStart[si]) - cumSpanEnd[si],
-          unclampedEndPipePsi: Pp - cumSpanEnd[si],
-          clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
-          pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
-          regOk, marginPsi,
-          needPsi: regulatorPosition === 'span' ? regSet + 5 : null };
-      });
-      /* اختصار المستوي في التمريرة الأمامية أيضًا بصيغة A−C حتى مع
-         منظم البحر: (بداية البحر + تراكمي بدايته) − تراكمي المخرج. */
-      const nw = regulatorPosition === 'span'
-        ? rows.map((row, i) => (spanReg[row.span - 1].startPipePsi +
-            cumSpanStart[row.span - 1]) - cum[i] + dropM * PSI_PER_M -
-            dropHoseLossPsi(row.mark === 'dual' ? q[i] / 2 : q[i], dropHose))
-        : cum.map((c, i) => Pp - c + dropM * PSI_PER_M -
+      const nw = cum.map((c, i) => Pp - c + dropM * PSI_PER_M -
             dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
       pPipe = nw.map((v, i) => v - dropM * PSI_PER_M +
         dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
@@ -1920,36 +1816,15 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
       : cumFrictionAt(elev.bounds.slice(0, -1), r, q, Q, C, IDm);
     const cumSpanEnd = pipe.varies ? pipeCumAt(elev.bounds.slice(1), r, q, Q, pipe)
       : cumFrictionAt(elev.bounds.slice(1), r, q, Q, C, IDm);
-    spanReg = [];
     const nextPipe = Array(N).fill(0);
     for (let si = 0; si < spans.length; si++) {
-      /* الأمامي يكرر شرط الدخول بتصرفات البحور الفعلية حتى يستقر: دخول
-         البحر قبل المنظم من الضغط عند أول الخط والاحتكاك والمنسوب فقط، لا من نهاية
-         بحر مثبَّت قبله؛ والتثبيت عند الضبط مشروط بدخول ≥ ضبط+5،
-         والفاشل جائع ببداية تقديرية دخوله − 5. */
       const inletPipe = Pp - cumSpanStart[si] - elev.spanStartElevM[si] * PSI_PER_M;
-      let startPipe = inletPipe, regOk = null, marginPsi = null;
-      if (regulatorPosition === 'span') {
-        const reg = checkRegulator({ setPsi: regSet, inletPsi: inletPipe });
-        regOk = reg.ok; marginPsi = reg.marginPsi;
-        startPipe = reg.ok ? regSet : Math.max(0, inletPipe - 5);
-      }
       rows.forEach((row, i) => {
         if (row.span !== si + 1) return;
-        nextPipe[i] = (startPipe + cumSpanStart[si] +
+        nextPipe[i] = (inletPipe + cumSpanStart[si] +
           elev.spanStartElevM[si] * PSI_PER_M) - cumFrictionPsi[i] -
           elevAtOutlet[i] * PSI_PER_M;
       });
-      const endPipeSpan = (startPipe + cumSpanStart[si] +
-        elev.spanStartElevM[si] * PSI_PER_M) - cumSpanEnd[si] -
-        elev.spanEndElevM[si] * PSI_PER_M;
-      spanReg.push({ span: si + 1, inletPipePsi: inletPipe, startPipePsi: startPipe,
-        endPipePsi: endPipeSpan,
-        unclampedEndPipePsi: Pp - cumSpanEnd[si] - elev.spanEndElevM[si] * PSI_PER_M,
-        clampModel: regulatorPosition === 'span' ? 'pressure-clamp' : null,
-        pipeIdMm: pipe.specs[si].idMm, pipeC: pipe.specs[si].C,
-        regOk, marginPsi,
-        needPsi: regulatorPosition === 'span' ? regSet + 5 : null });
     }
     const nw = nextPipe.map((v, i) => v + dropM * PSI_PER_M -
       dropHoseLossPsi(rows[i].mark === 'dual' ? q[i] / 2 : q[i], dropHose));
@@ -1963,14 +1838,13 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
     dropHoseLossPsi(row.mark === 'dual' ? q[i] / 2 : q[i], dropHose));
   if (flatZeroMainPath) {
     pPipe = pInlet.map((v, i) => v - dropM * PSI_PER_M + dropHoseLosses[i]);
-    if (regulatorPosition !== 'span')
-      cumFrictionPsi = dropHose.enabled
+    cumFrictionPsi = dropHose.enabled
         ? pPipe.map(p => Pp - p)
         : pInlet.map(p => Pp + dropM * PSI_PER_M - p);
   }
   const segmentLossPsi = cumFrictionPsi.map((c, i) =>
     c - (i ? cumFrictionPsi[i - 1] : 0));
-  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet, pPipe, spanReg, dropHoseLossPsi: dropHoseLosses,
+  return { Q: q.reduce((a, c) => a + c, 0), q, pInlet, pPipe, dropHoseLossPsi: dropHoseLosses,
     cumFrictionPsi, segmentLossPsi,
     frictionPsi: cumFrictionPsi[N - 1],
     pipeEnd: pPipe[N - 1], pNozEnd: pNoz[N - 1], pNoz };
@@ -1985,7 +1859,7 @@ function forward({ spans, rows, Pp, dropM, C, IDmm, k, systemId = null, familyId
    ΔL=صفر يعيد خط الأساس نفسه بلا حل منفصل. */
 function solveFilterLossScenario({ spans, rows, Pp, dropM, C, IDmm, k, systemId,
   familyId, regulatorSetPsi, regulatorPosition, elevation, dropHose,
-  baseline, designSpanMargins = [], cleanPsi, dirtyPsi }) {
+  baseline, cleanPsi, dirtyPsi }) {
   const Q0 = baseline.Q, deltaPsi = dirtyPsi - cleanPsi;
   const liveIdx = rows.map((row, i) => i).filter(i => rows[i].mark !== 'plug');
   const lastIdx = liveIdx[liveIdx.length - 1], lastRow = rows[lastIdx];
@@ -2032,24 +1906,13 @@ function solveFilterLossScenario({ spans, rows, Pp, dropM, C, IDmm, k, systemId,
     lastFlowBeforeGpm: baseline.q[lastIdx], lastFlowAfterGpm: scen.q[lastIdx],
     lastFlowPct: baseline.q[lastIdx] > 0 ? scen.q[lastIdx] / baseline.q[lastIdx] * 100 : null,
     marginUnits: [], starving: null, worstMargin: null, summaryLine: '' };
-  if (regulatorPosition === 'span' || regulatorPosition === 'outlet') {
+  if (regulatorPosition === 'outlet') {
     const need = regulatorSetPsi + 5;
-    let units;
-    if (regulatorPosition === 'span') {
-      units = spans.map((_, si) => {
-        const spanRows = liveIdx.filter(i => rows[i].span === si + 1);
-        return { kind: 'span', span: si + 1,
-          marginBeforePsi: designSpanMargins[si],
-          marginAfterPsi: scen.spanReg[si].marginPsi,
-          liveCount: spanRows.length, rowIdx: spanRows };
-      });
-    } else {
-      units = liveIdx.map(i => ({ kind: 'outlet', outlet: rows[i].i,
+    const units = liveIdx.map(i => ({ kind: 'outlet', outlet: rows[i].i,
         span: rows[i].span, distanceM: rows[i].r,
         marginBeforePsi: rows[i].regMarginInletPsi,
         marginAfterPsi: scen.pInlet[i] - need,
         liveCount: 1, rowIdx: [i] }));
-    }
     units.forEach(u => { u.starving = u.marginAfterPsi < 0; });
     out.marginUnits = units.map(({ rowIdx, ...u }) => u);
     const starvingUnits = units.filter(u => u.starving);
@@ -2070,15 +1933,10 @@ function solveFilterLossScenario({ spans, rows, Pp, dropM, C, IDmm, k, systemId,
     out.worstMargin = { marginPsi: worstVal,
       units: worstUnits.map(({ rowIdx, ...u }) => u) };
     const fmt = (v, d = 2) => v == null || !isFinite(v) ? '—' : v.toFixed(d);
-    const unitName = u => u.kind === 'span' ? 'البحر ' + u.span
-      : 'المخرج ' + u.outlet + ' (بحر ' + u.span + '، ' + fmt(u.distanceM) + ' م)';
+    const unitName = u => 'المخرج ' + u.outlet + ' (بحر ' + u.span + '، ' + fmt(u.distanceM) + ' م)';
     const worstName = worstUnits.map(unitName).join(' و');
     if (starvingUnits.length) {
-      const partName = regulatorPosition === 'span'
-        ? (starvingUnits.length === 1
-          ? 'البحر ' + starvingUnits[0].span + ' وحده'
-          : 'البحور ' + starvingUnits.map(u => u.span).join(' و'))
-        : starvingIdx.length + ' مخرجًا شغالًا في بحور ' +
+      const partName = starvingIdx.length + ' مخرجًا شغالًا في بحور ' +
           [...new Set(starvingUnits.map(u => u.span))].join('، ');
       out.summaryLine = 'الجزء الجائع: ' + partName + '. أسوأ هامش ' +
         fmt(worstVal) + ' psi عند ' + worstName + '، ويمثل ' +
@@ -2216,9 +2074,6 @@ function spanReport(result) {
       pipeCExplicit: meta ? !!meta.pipeCExplicit : false,
       startElevM: meta ? meta.startElevM : null, endElevM: meta ? meta.endElevM : null,
       elevationChangeM: meta ? meta.elevationChangeM : null,
-      regInletPipePsi: meta ? meta.regInletPipePsi : null,
-      regStartPipePsi: meta ? meta.regStartPipePsi : null,
-      regOk: meta ? meta.regOk : null, regMarginPsi: meta ? meta.regMarginPsi : null,
       firstPipePsi: inSpan.length ? inSpan[0].pPipe : null,
       lastPipePsi: inSpan.length ? inSpan[inSpan.length - 1].pPipe : null,
       firstPipeActualPsi: inSpan.length ? inSpan[0].pPipeActual : null,
@@ -2307,11 +2162,9 @@ function materialsList(result, opts = {}) {
   return { blocked: false, blockers: [], blockReasons: [],
     purchaseBlocked: false, purchaseBlockReasons: [], nozzles, sprinklers, plugs, partCircle, dual,
     regulators: result.regulatorSetPsi != null
-      ? { count: result.regulatorPosition === 'span' ? result.spans.length : sprinklers,
+      ? { count: sprinklers,
           setPsi: result.regulatorSetPsi, position: result.regulatorPosition || 'outlet',
-          basis: result.regulatorPosition === 'span'
-            ? 'منظم واحد على مدخل كل بحر بالضبط المدخل، تثبيت ضغط لا مقاومة على التوالي'
-            : 'افتراض معلن: منظم لكل رشاش بالضبط المدخل' }
+          basis: 'افتراض معلن: منظم لكل رشاش بالضبط المدخل' }
       : { count: 0, setPsi: null, position: 'none', basis: 'بلا منظمات' },
     drops };
 }
@@ -2617,7 +2470,7 @@ function withDefaultResults(results, sumAreaOptOut, filterLossOptOut) {
   if (!filterLossOptOut && !list.includes('sumFilterLoss')) list.push('sumFilterLoss');
   return list;
 }
-const BLOCKING_CODES = ['FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
+const BLOCKING_CODES = ['LEGACY_SPAN_REGULATOR_BLOCKED', 'FAMILY_NOT_DESIGNABLE', 'END_OF_SYSTEM_DEVICE',
   'STRUCTURE_UNVERIFIED_PURCHASE_BLOCKED', 'REGULATOR_STARVED', 'REGULATOR_SHORTFALL', 'REGULATOR_FLOW_RANGE', 'FAMILY_SIZE'];
 /* تصنيف العرض: افتراض معلن يروح سطر الأساس لا قائمة التحذيرات،
    ومعلومة استشارية تتميز عن الخطر الفعلي والمانع */
@@ -2792,7 +2645,7 @@ function neoPrintHTML(result, opts = {}) {
             result.towerElevationsM.map(v => n(v)).join('، ') + ' م'],
       ['المنظمات', result.regulator
         ? n(mat.regulators.count, 0) + ' منظم بضبط ' + press(result.regulator.setPsi) +
-          (result.regulatorPosition === 'span' ? ' على مدخل كل بحر، تثبيت ضغط' : ' على كل مخرج')
+          ' على كل مخرج'
         : 'بلا منظمات'],
       ['القطر الداخلي للأنبوب / معامل C', result.pipeVaries
         ? 'عام ' + n(result.IDmm, 1) + ' مم / C=' + n(result.C, 0) + '؛ لكل بحر: ' +
@@ -2853,15 +2706,14 @@ function neoPrintHTML(result, opts = {}) {
           'عدد الفواني بالمقاس', mat.plugs)) +
     '</section>';
   const page3 = '<section class="neo-page">' + head('الهيدروليكا لكل برج') +
-    tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف عن المطلوب %', 'منسوب بداية/نهاية م', 'دخول منظم البحر', 'احتكاك البحر', 'احتكاك تراكمي حتى آخر مخرج البحر', 'ضغط أنبوب أول/آخر مخرج فعلي'],
+    tbl(['البحر (البرج)', 'مطلوب', 'فعلي', 'انحراف عن المطلوب %', 'منسوب بداية/نهاية م', 'احتكاك البحر', 'احتكاك تراكمي حتى آخر مخرج البحر', 'ضغط أنبوب أول/آخر مخرج فعلي'],
       sr.map(x => {
         const rows = result.rows.filter(r => r.span === x.span);
         const prevCum = x.span > 1 ? sr[x.span - 2].cumFrictionPsi : 0;
         return '<tr><td>بحر ' + x.span + ' (برج ' + x.span + ')</td><td>' + flow(x.qRequiredGpm) +
           '</td><td>' + flow(x.qActualGpm) + '</td><td>' + n(x.deviationPct) + '</td><td>' +
           n(x.startElevM) + ' / ' + n(x.endElevM) + '</td><td>' +
-          (x.regInletPipePsi == null ? '—' : press(x.regInletPipePsi) + (x.regOk ? '' : ' جائع')) +
-          '</td><td>' + press(x.cumFrictionPsi - prevCum) + '</td><td>' + press(x.cumFrictionPsi) + '</td><td>' +
+          press(x.cumFrictionPsi - prevCum) + '</td><td>' + press(x.cumFrictionPsi) + '</td><td>' +
           (rows.length ? press(rows[0].pPipeActual) + ' / ' + press(rows[rows.length - 1].pPipeActual) : 'بلا بخاخات') + '</td></tr>';
       })) +
     (opts.includeFrictionSegments ? (() => {
@@ -2924,7 +2776,7 @@ function neoPrintHTML(result, opts = {}) {
           (r.mark === 'pc' ? 'جزئي الدائرة' : r.mark === 'dual' ? 'مزدوج ÷2' : plug ? 'سدادة' : '') +
           (r.capAdjusted ? ' منقول لفوق لحد العدد' : '') +
           '</td><td>' + (result.regulator && !plug
-            ? (result.regulatorPosition === 'span' ? 'مدخل بحر ' : 'مخرج ') +
+            ? 'مخرج ' +
               press(result.regulator.setPsi) + (r.regOk ? '' : ' — جائع') : '—') +
           '</td><td>' + press(r.pPipeActual) + ' / ' + press(r.pNozActual) + '</td><td>' +
           flow(r.qReq) + ' / ' + flow(r.qActual) + '</td><td>' + n(r.deviationPct, 1) + '</td><td class="neo-tick">☐</td></tr>';
@@ -3061,7 +2913,7 @@ function sanitizeState(st) {
      أي عدد أبراج أولى قديم غير مدرج أصلًا في الحقول فيُسقط من الحفظ والرابط. */
   if (out.shape === '') delete out.shape;
   const enums = { units: ['metric','imperial'], endBasis: ['pipe','nozzle'], roundingMode: ['up97','nearest'],
-    elevationMode: ELEVATION_MODES, regulatorPosition: REGULATOR_POSITIONS, regulatorModel: REGULATOR_MODEL_IDS,
+    elevationMode: ELEVATION_MODES, regulatorPosition: [...REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION], regulatorModel: REGULATOR_MODEL_IDS,
     system: Object.keys(SYSTEMS), windFetchPeriodType: ['annual','seasonal'],
     windPeriodType: ['','annual','seasonal'] };
   Object.entries(enums).forEach(([id, vals]) => { if (vals.includes(st[id])) out[id] = st[id]; });
@@ -3490,6 +3342,15 @@ if (typeof document !== 'undefined') {
   const touchedFields = new Set();
   const errorsVisibleFor = id => calcAttempted || touchedFields.has(id) || (/^(spanLen|spanCnt|spanOffset|spanMarks|dist\d+-)/.test(id) && touchedFields.has('spans'));
   let importedFromLink = false, transferredFrom = null, linkVersion = null, lastBlockers = [];
+  let legacySpanRegulatorPending = false;
+  const currentRegulatorPosition = () => legacySpanRegulatorPending
+    ? LEGACY_SPAN_REGULATOR_POSITION
+    : ($('regulatorPosition') ? $('regulatorPosition').value : 'none');
+  function renderLegacyRegulatorNote() {
+    const note = $('legacyRegulatorNote');
+    if (note) { note.hidden = !legacySpanRegulatorPending;
+      note.textContent = legacySpanRegulatorPending ? LEGACY_SPAN_REGULATOR_TEXT : ''; }
+  }
   function deviceRecord() {
     try { return JSON.parse(localStorage.getItem(RECORD_KEY) || '{}'); } catch (e) { return null; }
   }
@@ -3577,6 +3438,7 @@ if (typeof document !== 'undefined') {
         st[id] = parsed.error ? el.value : parsed.normalized;
       } else st[id] = el.value;
     });
+    if (legacySpanRegulatorPending) st.regulatorPosition = LEGACY_SPAN_REGULATOR_POSITION;
     return st;
   }
   function applyState(rawState) {
@@ -3618,8 +3480,13 @@ if (typeof document !== 'undefined') {
     if ($('filterLossEnabled')) $('filterLossEnabled').checked = !!st.filterLossEnabled;
     if (st.elevationMode == null && $('elevationMode')) $('elevationMode').value = 'flat';
     if (st.slopePct == null && $('slopePct')) $('slopePct').value = '';
-    if (st.regulatorPosition == null && $('regulatorPosition'))
-      $('regulatorPosition').value = st.regSet ? 'outlet' : 'none';
+    legacySpanRegulatorPending = st.regulatorPosition === LEGACY_SPAN_REGULATOR_POSITION;
+    if ($('regulatorPosition')) {
+      if (legacySpanRegulatorPending) $('regulatorPosition').value = '';
+      else if (st.regulatorPosition == null)
+        $('regulatorPosition').value = st.regSet ? 'outlet' : 'none';
+    }
+    renderLegacyRegulatorNote();
     if (st.autosys != null) $('autosys').checked = !!st.autosys;
     if ($('allowHalfSizes')) $('allowHalfSizes').checked = !!st.allowHalfSizes; /* غيابها في حالة أقدم = مطفأة */
     /* حالة محفوظة/منقولة: العائلة هي نوع الرشاش الصريح، فيتبعها النظام بلا تحويل أصغر مقاس */
@@ -3869,15 +3736,7 @@ if (typeof document !== 'undefined') {
       '<h3>سيناريو فقد المرشح المتسخ</h3><p class="note">غير قابل للحل بهذه القيم: ' +
       'الفقد المتسخ يستهلك ضغط المصدر المستنتج كله تقريبًا، فلا أرقام سيناريو وخط الأساس كما هو.</p></section>';
     let marginHTML = '';
-    if (fl.regulatorPosition === 'span') {
-      marginHTML = '<div class="tablewrap"><table><thead><tr><th>البحر</th>' +
-        '<th>الهامش قبل psi</th><th>الهامش بعد psi</th><th>الحالة</th>' +
-        '<th>مخارج شغالة</th></tr></thead><tbody>' +
-        fl.marginUnits.map(u => '<tr><td>بحر ' + u.span + '</td><td>' +
-          f2(u.marginBeforePsi) + '</td><td>' + f2(u.marginAfterPsi) +
-          '</td><td>' + (u.starving ? 'جائع' : 'سليم') + '</td><td>' +
-          u.liveCount + '</td></tr>').join('') + '</tbody></table></div>';
-    } else if (fl.regulatorPosition === 'outlet') {
+    if (fl.regulatorPosition === 'outlet') {
       const bySpan = {};
       fl.marginUnits.forEach(u => {
         if (!bySpan[u.span]) bySpan[u.span] = [];
@@ -3956,7 +3815,7 @@ if (typeof document !== 'undefined') {
       (r ? ' — سيناريو فقد المرشح: ' + (r.filterLoss
         ? 'مفعّل، مقاومة تربيعية متسقة بضغط مصدر ثابت وبلا تغيير مقاسات'
         : 'مغلق') : '') +
-      (r ? ' — المنظم: ' + (r.regulatorPosition === 'span' ? 'على مدخل كل بحر، تثبيت ضغط'
+      (r ? ' — المنظم: ' + (r.legacySpanRegulator ? 'حالة قديمة محجوبة بمانع — اختر بلا منظم أو كل مخرج وأعد الحساب'
         : r.regulatorPosition === 'outlet' ? 'على كل مخرج' : 'بلا منظم') : '') +
       (r && r.unirrigatedAreaM2 > 0.01 ? ' — البحر الفارغ/المسدد كليًا وتشغيل مسدود طرف بحر غير مروية ومستبعدة من التوزيع والمساحة المروية' : '') +
       ' — الوحدات: ' + (units === 'metric' ? 'متري (م³/ساعة وبار)' : 'GPM / psi') +
@@ -4042,7 +3901,7 @@ if (typeof document !== 'undefined') {
       minSize: $('minSize').value, shapePct: $('shape').value,
       cap14: $('cap14') ? $('cap14').value : '',
       regulatorSetPsi: inputRegPsi(),
-      regulatorPosition: $('regulatorPosition') ? $('regulatorPosition').value : 'none',
+      regulatorPosition: currentRegulatorPosition(),
       regulatorModel: $('regulatorModel') ? $('regulatorModel').value : 'auto',
       regulatorFlowMinGpm: $('regFlowMin') ? $('regFlowMin').value : '',
       regulatorFlowMaxGpm: $('regFlowMax') ? $('regFlowMax').value : '',
@@ -4082,9 +3941,9 @@ if (typeof document !== 'undefined') {
       ['shape', 'نسبة تشكيل التوزيع', { required: true, integer: true, min: 0, max: 30 }],
       ['cap14', 'حد عدد القطع لكل مقاس', { integer: true, min: 1 }],
       ['regSet', 'ضبط المنظم', { min: 0, exclusiveMin: true,
-        required: $('regulatorPosition') && $('regulatorPosition').value !== 'none' }],
-      ['regFlowMin', 'أدنى تصرف منظم مخصص', { min: 0, required: $('regulatorModel') && $('regulatorModel').value === 'custom' && $('regulatorPosition') && $('regulatorPosition').value !== 'none' }],
-      ['regFlowMax', 'أقصى تصرف منظم مخصص', { min: 0, exclusiveMin: true, required: $('regulatorModel') && $('regulatorModel').value === 'custom' && $('regulatorPosition') && $('regulatorPosition').value !== 'none' }],
+        required: currentRegulatorPosition() === 'outlet' }],
+      ['regFlowMin', 'أدنى تصرف منظم مخصص', { min: 0, required: $('regulatorModel') && $('regulatorModel').value === 'custom' && currentRegulatorPosition() === 'outlet' }],
+      ['regFlowMax', 'أقصى تصرف منظم مخصص', { min: 0, exclusiveMin: true, required: $('regulatorModel') && $('regulatorModel').value === 'custom' && currentRegulatorPosition() === 'outlet' }],
       ['slopePct', 'انحدار الأرض', { allowNegative: true, min: -30, max: 30,
         required: $('elevationMode') && $('elevationMode').value === 'slope' }],
       ['pipeH', 'ارتفاع الأنبوب عن الأرض', { min: 0 }],
@@ -4102,7 +3961,7 @@ if (typeof document !== 'undefined') {
       const parsed = readField(id, { ...opts, label });
       if (id === 'endP' && $('baseP') && $('baseP').value.trim() !== '') delete errors.endP;
       else if (parsed.error && (opts.required || parsed.error !== 'empty')) errors[id] = parsed.message;
-      else if (!['endP','baseP','dropHoseIdMm'].includes(id) || !/سالب|لا يكفي|منظم مدخل البحر|مطلوب لحساب فقده/.test(errors[id] || '')) delete errors[id];
+      else if (!['endP','baseP','dropHoseIdMm'].includes(id) || !/سالب|لا يكفي|مطلوب لحساب فقده/.test(errors[id] || '')) delete errors[id];
     });
     if (errors.filterCleanLossPsi && !errors.filterCleanLoss) errors.filterCleanLoss = errors.filterCleanLossPsi;
     if (errors.filterDirtyLossPsi && !errors.filterDirtyLoss) errors.filterDirtyLoss = errors.filterDirtyLossPsi;
@@ -4173,7 +4032,7 @@ if (typeof document !== 'undefined') {
         cap14: $('cap14') ? $('cap14').value : '',
         allowHalfSizes: !!($('allowHalfSizes') && $('allowHalfSizes').checked),
         marks, regulatorSetPsi: inputRegPsi(),
-        regulatorPosition: $('regulatorPosition') ? $('regulatorPosition').value : 'none',
+        regulatorPosition: currentRegulatorPosition(),
         regulatorModel: $('regulatorModel') ? $('regulatorModel').value : 'auto',
         regulatorFlowMinGpm: $('regFlowMin') ? $('regFlowMin').value : '',
         regulatorFlowMaxGpm: $('regFlowMax') ? $('regFlowMax').value : '',
@@ -4239,7 +4098,7 @@ if (typeof document !== 'undefined') {
         <p class="note">${r.cap14 == null ? 'حد عدد القطع لكل مقاس مقفول (الخانة فارغة)، فلا توزيع زيادة.' :
           'حد عدد القطع لكل مقاس ' + r.cap14 + ': الزيادة تُنقل لفوق فقط للمقاس الأكبر المجاور وبالتسلسل لو ممتلئ، بأقل انحراف تصرف. ' +
           (r.capAdjustedCount ? 'مخارج منقولة معلَّمة ومظللة: ' + r.capAdjustedOutlets.join('، ') + '.' : 'لا مخارج منقولة.')}</p>
-        ${r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} ${r.regulatorPosition === 'span' ? 'على مدخل كل بحر (تثبيت ضغط): يثبّت بداية البحر عند الضبط إن اجتاز دخوله هامش ضبط+5، ولا يخصم من دخول البحر التالي، ثم يخصم احتكاك البحر وفرق منسوبه' : 'على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول' + (r.dropHose.enabled ? ' − فقد خرطومه' : '')} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + (r.regulatorPosition === 'span' ? r.regulator.starvedSpanCount + ' بحرًا (' + r.regulator.starvedCount + ' رشاشًا)' : r.regulator.starvedCount + ' مخرجًا') + '، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع الضغط عند أول الخط ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب' + (r.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p>'}
+        ${r.legacySpanRegulator ? '<p class="note warn" role="alert"><b>مانع حالة منظم قديمة:</b> اختر «بلا منظم» أو «على كل مخرج» ثم أعد الحساب؛ الأرقام تشخيص بلا منظم فقط والشيت والمواد وCSV والطباعة محجوبة.</p>' : r.regulator ? `<p class="note">منظم ${press(r.regulator.setPsi)} على كل مخرج: التحجيم عند ضغط الضبط الثابت، وحارس الدخول ضغط الأنبوب + عمود النزول${r.dropHose.enabled ? ' − فقد خرطومه' : ''} — هامش 5 psi فحص مفترض موحد لا مواصفة كل موديل — ${esc(r.regulator.marginLabel)}.${r.regulator.ok ? ' كل الدخول سليمة.' : ' جائع: ' + r.regulator.starvedCount + ' مخرجًا، والفعلي تقدير عند الضغط المتاح.'}</p>` : '<p class="note">بلا منظم: ضغط كل فوهة يتبع الضغط عند أول الخط ناقص الاحتكاك ورأس المنسوب زائد رأس الدروب' + (r.dropHose.enabled ? ' ناقص فقد خرطومه' : '') + '.</p>'}
         <p class="note">أنبوب: ${r.pipeVaries ? 'قطر/C لكل بحر — ' + r.spanPipeSpecs.map(x => 'بحر ' + x.span + ' ' + f2(x.idMm, 1) + ' مم/C=' + f2(x.C, 0)).join('، ') + '؛ الفارغ يرث العام ' + f2(r.IDmm, 1) + ' مم/C=' + f2(r.C, 0) + '، والقطعة العابرة حد بحر تنقسم عنده.' : 'قطر عام ' + f2(r.IDmm, 1) + ' مم وC=' + f2(r.C, 0) + ' لكل البحور.'}</p>
         <p class="note">خرطوم الدروب: ${r.dropHose.enabled ? esc(r.dropHose.basis) : 'فقد الخرطوم والوصلة غير محسوب — خانة قطره الداخلي فارغة'}.</p>
         <p class="note">منسوب الأرض: ${r.elevationMode === 'flat' ? 'مستوٍ، صفر لكل الأبراج' : r.elevationMode === 'slope' ? 'انحدار منتظم ' + f2(r.slopePct) + '% (موجب صعود للخارج)، منسوب الطرف ' + f2(r.towerElevationsM[r.towerElevationsM.length - 1]) + ' م' : 'بروفايل أبراج نسبة للمركز: ' + r.towerElevationsM.map(v => f2(v)).join('، ') + ' م'} — رأس المنسوب 1.422 psi/م.</p>
@@ -4270,7 +4129,7 @@ if (typeof document !== 'undefined') {
         'خرطوم الدروب: ' + (r.dropHose.enabled ? r.dropHose.basis : 'فقد غير محسوب لفراغ قطر الخرطوم'),
         'منسوب الأرض: ' + (r.elevationMode === 'flat' ? 'مستوٍ' : r.elevationMode === 'slope'
           ? 'انحدار ' + r.slopePct + '%' : 'بروفايل أبراج ' + r.towerElevationsM.join('، ') + ' م') +
-          ' — المنظم: ' + (r.regulatorPosition === 'span' ? 'مدخل كل بحر' :
+          ' — المنظم: ' + (r.legacySpanRegulator ? 'حالة قديمة محجوبة' :
             r.regulatorPosition === 'outlet' ? 'كل مخرج' : 'بلا منظم')
       ].join('\n'));
       $('profile').innerHTML = profileSVG(r);
@@ -4280,8 +4139,8 @@ if (typeof document !== 'undefined') {
       const qUnitSpan = m ? 'م³/ساعة' : 'GPM', pUnitSpan = m ? 'بار' : 'psi';
       const qvSpan = gpm => f2(m ? gpm * GPM_TO_M3H : gpm, 2);
       const pvSpan = psi => psi == null ? '—' : f2(m ? psi * PSI_TO_BAR : psi, 3);
-      $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر (برج)</th><th>طول م</th><th>قطر داخلي مم</th><th>C</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة مروية ها</th><th>مطلوب ' + qUnitSpan + '</th><th>فعلي ' + qUnitSpan + '</th><th>انحراف عن المطلوب %</th><th>منسوب بداية/نهاية البحر م</th><th>دخول منظم البحر ' + pUnitSpan + '</th><th>احتكاك البحر ' + pUnitSpan + '</th><th>احتكاك تراكمي ' + pUnitSpan + '</th><th>ضغط أنبوب أول/آخر مخرج ' + pUnitSpan + '</th><th>معدل متوسط مم/س</th><th>أقسام البحر 1–5 مم/س</th></tr></thead><tbody>' +
-        sr.map(s => `<tr id="span-${s.span}"><td>بحر ${s.span} (برج ${s.span})${s.dry ? ' — غير مروي' : ''}</td><td>${f2(s.lengthM, 1)}</td><td>${f2(s.pipeIdMm, 1)}</td><td>${f2(s.pipeC, 0)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${s.dry ? '0 — غير مروي' : f2(s.irrigatedAreaHa, 3)}</td><td>${qvSpan(s.qRequiredGpm)}</td><td>${qvSpan(s.qActualGpm)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.startElevM)} / ${f2(s.endElevM)}</td><td>${s.regInletPipePsi == null ? '—' : pvSpan(s.regInletPipePsi) + (s.regOk ? '' : ' جائع')}</td><td>${pvSpan(s.spanFrictionPsi)}</td><td>${pvSpan(s.cumFrictionPsi)}</td><td>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)}</td><td><b>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'غير مروي' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
+      $('spanTable').innerHTML = '<table class="span-table"><thead><tr><th>بحر (برج)</th><th>طول م</th><th>قطر داخلي مم</th><th>C</th><th>مواضع أنبوب</th><th>سدادات</th><th>رشاشات</th><th>خطوة مخرج م</th><th>تباعد رشاشات م</th><th>أول رشاش من بداية البحر م</th><th>مساحة مروية ها</th><th>مطلوب ' + qUnitSpan + '</th><th>فعلي ' + qUnitSpan + '</th><th>انحراف عن المطلوب %</th><th>منسوب بداية/نهاية البحر م</th><th>احتكاك البحر ' + pUnitSpan + '</th><th>احتكاك تراكمي ' + pUnitSpan + '</th><th>ضغط أنبوب أول/آخر مخرج ' + pUnitSpan + '</th><th>معدل متوسط مم/س</th><th>أقسام البحر 1–5 مم/س</th></tr></thead><tbody>' +
+        sr.map(s => `<tr id="span-${s.span}"><td>بحر ${s.span} (برج ${s.span})${s.dry ? ' — غير مروي' : ''}</td><td>${f2(s.lengthM, 1)}</td><td>${f2(s.pipeIdMm, 1)}</td><td>${f2(s.pipeC, 0)}</td><td>${s.pipeOutlets}</td><td>${s.plugs}</td><td>${s.sprinklers}</td><td>${f2(s.outletStepM)}</td><td>${f2(s.sprinklerSpacingM)}</td><td>${f2(s.firstSprinklerOffsetM, 1)}</td><td>${s.dry ? '0 — غير مروي' : f2(s.irrigatedAreaHa, 3)}</td><td>${qvSpan(s.qRequiredGpm)}</td><td>${qvSpan(s.qActualGpm)}</td><td>${f2(s.deviationPct)}</td><td>${f2(s.startElevM)} / ${f2(s.endElevM)}</td><td>${pvSpan(s.spanFrictionPsi)}</td><td>${pvSpan(s.cumFrictionPsi)}</td><td>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)}</td><td><b>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH)}</b></td><td dir="ltr">${s.sectionsMmH.map(v => v == null ? 'غير مروي' : f2(v, 1)).join(' · ')}</td></tr>`).join('') +
         `<tr><td><b>المجموع</b></td><td><b>${f2(sr.reduce((a, s) => a + s.lengthM, 0), 1)}</b></td><td colspan="2"></td><td><b>${sr.reduce((a, s) => a + s.pipeOutlets, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.plugs, 0)}</b></td><td><b>${sr.reduce((a, s) => a + s.sprinklers, 0)}</b></td><td colspan="3"></td><td><b>${f2(sr.reduce((a, s) => a + s.irrigatedAreaHa, 0), 3)}</b></td><td><b>${qvSpan(sr.reduce((a, s) => a + s.qRequiredGpm, 0))}</b></td><td><b>${qvSpan(sr.reduce((a, s) => a + s.qActualGpm, 0))}</b></td><td colspan="8"></td></tr>` +
         '</tbody></table>';
       /* بطاقة موبايل لكل بحر بنفس الوحدات والتسميات، بلا جدول عريض */
@@ -4296,7 +4155,6 @@ if (typeof document !== 'undefined') {
           <dt>مطلوب / فعلي</dt><dd>${qvSpan(s.qRequiredGpm)} / ${qvSpan(s.qActualGpm)} ${qUnitSpan}</dd>
           <dt>انحراف عن المطلوب</dt><dd>${f2(s.deviationPct)}%</dd>
           <dt>منسوب بداية/نهاية البحر</dt><dd>${f2(s.startElevM)} / ${f2(s.endElevM)} م</dd>
-          ${s.regInletPipePsi != null ? `<dt>دخول منظم البحر</dt><dd>${pvSpan(s.regInletPipePsi)} ${pUnitSpan}${s.regOk ? '' : ' — جائع'}</dd>` : ''}
           <dt>احتكاك البحر / تراكمي</dt><dd>${pvSpan(s.spanFrictionPsi)} / ${pvSpan(s.cumFrictionPsi)} ${pUnitSpan}</dd>
           <dt>ضغط أنبوب أول/آخر مخرج</dt><dd>${pvSpan(s.firstPipeActualPsi)} / ${pvSpan(s.lastPipeActualPsi)} ${pUnitSpan}</dd>
           <dt>معدل متوسط</dt><dd>${s.avgRateMmH == null ? 'غير مروي' : f2(s.avgRateMmH) + ' مم/ساعة'}</dd>
@@ -4333,7 +4191,7 @@ if (typeof document !== 'undefined') {
           <td class="size" data-label="مقاس ولون توضيحي">${isPlug ? 'سدادة' : '<span class="chip" style="background:' + col.css + '"></span>#' + x.nFull}${x.capAdjusted ? '<span class="cap-mark">منقول لحد ' + r.cap14 + ': كان #' + x.nFullBeforeCap + '</span>' : ''}</td>
           <td data-label="قطر فتحة">${col ? f2(col.diameterMm) + ' مم' : '—'}</td>
           <td data-label="علامة">${x.mark === 'pc' ? 'جزئي الدائرة' : x.mark === 'dual' ? 'مزدوج ÷2' : isPlug ? 'سدادة' : ''}${x.capAdjusted ? ' منقول لفوق لحد العدد' : ''}</td>
-          <td data-label="منظم">${r.regulatorSetPsi != null && !isPlug ? (r.regulatorPosition === 'span' ? 'مدخل بحر ' : 'مخرج ') + press(r.regulatorSetPsi) + (x.regOk ? '' : ' — جائع') + '<br>هامش دخول ' + pv(x.regMarginInletPsi) + ' ' + pUnit + (r.regulatorPosition === 'outlet' ? '<br>هامش أنبوب وحده ' + pv(x.regMarginPipePsi) + ' ' + pUnit : '') : '—'}</td>
+          <td data-label="منظم">${r.regulatorPosition === 'outlet' && r.regulatorSetPsi != null && !isPlug ? 'مخرج ' + press(r.regulatorSetPsi) + (x.regOk ? '' : ' — جائع') + '<br>هامش دخول ' + pv(x.regMarginInletPsi) + ' ' + pUnit + '<br>هامش أنبوب وحده ' + pv(x.regMarginPipePsi) + ' ' + pUnit : '—'}</td>
           <td data-label="ضغط أنبوب عند المخرج / ضغط رشاش ${pUnit}">${pv(x.pPipe)} / ${pv(x.pNozActual)}</td>
           <td data-label="تصرف مطلوب/فعلي ${qUnit}">${qv(x.qReq)} / ${qv(x.qActual)}</td><td data-label="انحراف عن المطلوب %">${isPlug ? '—' : f2(x.deviationPct, 1)}</td></tr>`;
       }).join('') + r.spanMeta.filter(m => m.pipeOutlets === 0 && m.span > prevSpan).map(zeroSep).join('');
@@ -4593,7 +4451,10 @@ if (typeof document !== 'undefined') {
           if (family && family.system !== sysSel.value) calcAttempted = true;
           saveState(); run(false, true); return;
         }
-        if (el.id === 'regSet' && el.value.trim() !== '' &&
+        if (el.id === 'regulatorPosition' && REGULATOR_POSITIONS.includes(el.value)) {
+          legacySpanRegulatorPending = false; renderLegacyRegulatorNote();
+        }
+        if (el.id === 'regSet' && el.value.trim() !== '' && !legacySpanRegulatorPending &&
             $('regulatorPosition') && $('regulatorPosition').value === 'none')
           $('regulatorPosition').value = 'outlet';
         saveState(); run(false);
@@ -4816,7 +4677,7 @@ if (typeof module !== 'undefined') module.exports = { design, forward, roundNozz
   sizeColor, spanReport, timingTable, materialsList, profileSVG, rateStripSVG, reportMeta, metricSummary,
   parsePlugPattern, parseOutletMarks, formatOutletMarks, addAlternatePlugs, parseSpansText, normalizeSpan, statusAr, basisAr, normalizeDigits, windAdvice,
   windManualTag, windFetchRange, neoPrintHTML, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, isFamilyVisible, VISIBLE_FAMILIES,
-  validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
+  validateInputs, normalizeDropHose, dropHoseLossPsi, spanPipeSpecs, pipeLossBetween, pipeCumAt, pipeVelocityMps, PIPE_VELOCITY_WARN_MPS, REGULATOR_MARGIN_BASIS, normalizeElevation, elevationProfile, ELEVATION_MODES, REGULATOR_POSITIONS, LEGACY_SPAN_REGULATOR_POSITION, LEGACY_SPAN_REGULATOR_TEXT, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance,
   VIEW_DEFS, VIEW_PRESETS, DEFAULT_VIEWS, RESULT_DEFS, DEFAULT_RESULTS, withDefaultResults, BLOCKING_CODES, blockingWarnings, outputBlockers, warningTarget,
   ASSUMPTION_CODES, INFO_CODES, warningKind, visibleWarnings, stripProjectData, stateHash, sanitizeState, normalizeSavedDesignName, sanitizeSavedDesigns,
   upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare };

@@ -194,8 +194,7 @@
       <select id="regulatorPosition">
         <option value="none" selected>بلا منظم</option>
         <option value="outlet">على كل مخرج</option>
-        <option value="span">على مدخل كل بحر</option>
-      </select><small>مدخل البحر: تثبيت ضغط عند بداية كل بحر إن اجتاز الدخول ضبط+5، ويحتاج الضغط المدخل عند أول الخط.</small></div>
+      </select><small>بلا منظم أو منظم على كل مخرج فقط.</small><p class="err" id="legacyRegulatorNote" role="alert" hidden></p></div>
     <div class="field"><label for="regulatorModel">موديل المنظم (مدى التصرف المنشور)</label>
       <select id="regulatorModel">
         <option value="auto" selected>تلقائي حسب الماركة</option>
@@ -376,7 +375,7 @@
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
 <script src="families.js?v=20261231-up3-catalog-size4-half-k"></script>
-<script src="app.js?v=20270101-filter-loss-v1"></script>
+<script src="app.js?v=20270101-no-span-regulator-v1"></script>
 <script src="speed.js?v=20261230-arabic-numbers1"></script>
 <script src="pwa.js"></script>
 </body>
