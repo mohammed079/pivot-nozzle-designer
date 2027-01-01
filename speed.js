@@ -243,8 +243,8 @@ if (typeof document !== 'undefined') {
     cardKnownFallback = d.customPct == null;
     fieldError('speedDeviceName', '');
     deviceStatus(cardKnownFallback
-      ? 'اتعبّى جهاز «' + d.name + '» — كارت نقطته المعروفة تحت، و«إظهار المزيد» يكشف الجدول وباقي التفاصيل.'
-      : 'اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، و«إظهار المزيد» يكشف الجدول وباقي التفاصيل.');
+      ? 'اتعبّى جهاز «' + d.name + '» — كارت نقطته المعروفة تحت، و«المزيد» يكشف الأجهزة المحفوظة والجدول وباقي التفاصيل.'
+      : 'اتعبّى جهاز «' + d.name + '» — كارت نتايجه تحت، و«المزيد» يكشف الأجهزة المحفوظة والجدول وباقي التفاصيل.');
     renderSpeedDevices();
     renderSpeed();
     const card = $('speedOperatingCard');
@@ -306,7 +306,7 @@ if (typeof document !== 'undefined') {
     if (!details || !toggle) return;
     details.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? 'إخفاء التفاصيل' : 'إظهار المزيد';
+    toggle.textContent = open ? 'إخفاء المزيد' : 'المزيد: أجهزة محفوظة وجدول السرعات';
   }
   function renderSpeed() {
     const box = $('speedTable'); if (!box) return;
