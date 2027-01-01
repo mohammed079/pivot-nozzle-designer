@@ -146,7 +146,7 @@
     updateComputed();
   }
   function fact(label, value) {
-    return '<span><b>' + esc(label) + '</b>' + esc(value) + '</span>';
+    return '<span><b>' + esc(label) + '</b><span class="device-fact-value">' + esc(value) + '</span></span>';
   }
   function render(message) {
     var registry = window.SaylDevices.load();
@@ -292,6 +292,7 @@
   }
   fillEditor(null);
   render();
+  if (!window.SaylDevices.load().devices.length) $('devicePageEditor').open = true;
 })();
 </script>
 <script src="pwa.js"></script>
