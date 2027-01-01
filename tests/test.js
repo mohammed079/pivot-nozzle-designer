@@ -103,7 +103,7 @@ t('تغيير ماركة/نوع الرشاش يطبق في الاتجاهين و
     'تغيير النوع يعيد الحساب فورًا حتى أثناء التعديل');
   assert.ok(!app.includes("if (family && $('autosys').checked) sysSel.value = family.system"),
     'لا إعادة صامتة لاختيار الماركة داخل run');
-  assert.ok(/app\.js\?v=[^"']*full-export/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
+  assert.ok(/app\.js\?v=[^"']*mobile-jump/.test(sheet), 'كسر كاش أحدث دفعة منشورة');
   assert.strictEqual(resolveSprinklerSelection({ changed: 'family',
     systemId: 'senninger_up3', familyId: 'senninger.ldn_triple', autosys: true, minSize: 5 }).minSize,
     20, 'تغيير العائلة يجعل minSize أدنى مقاسها المنشور');
@@ -1969,9 +1969,9 @@ t('إصلاح3: مانع تجويع واحد يوقف الشيت والمواد 
     'CSV لا يُنزَّل والطباعة الجزئية محجوبة');
   assert.ok(css.includes('print-partial.print-blocked main>*:not(.partial-print-head)'),
     'الجزئية تخرج إشعار المانع فقط');
-  assert.ok(sheet.includes('app.js?v=20270101-full-export-v1') &&
+  assert.ok(sheet.includes('app.js?v=20270101-mobile-jump-v1') &&
     report.includes('app.js?v=20270101-full-export-v1') &&
-    sheet.includes('styles.css?v=20270101-shared-device-v1'),
+    sheet.includes('styles.css?v=20270101-mobile-jump-v1'),
     'كسر كاش أحدث دفعات منشورة في الشيت والتقرير');
   const ok = design(base);
   assert.strictEqual(outputBlockers(ok).length, 0);
@@ -2880,7 +2880,7 @@ t('PWA: manifest وأيقونات maskable وSW بلا fetch ووحدة المس
     assert.ok(h.includes('<script src="pwa.js"></script>'), f + ' تسجيل SW');
   }
   const sw = read('sw.js');
-  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v4'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
+  assert.ok(sw.includes("const CACHE = 'sayl-pwa-v5'") && sw.includes("'./help.html'") && sw.includes('skipWaiting') &&
     sw.includes('clients.claim') && sw.includes('cache.addAll'), 'SW كاش إصدار وتفعيل فوري');
   assert.ok(!sw.includes("addEventListener('fetch'"), 'SW بلا معالج fetch');
   assert.ok(read('pwa.js').includes("serviceWorker.register('sw.js')"), 'pwa.js يسجل sw.js');
@@ -3072,7 +3072,7 @@ t('منسوب أرض بروفايل/انحدار ومنظم كل مخرج/بلا
   const sheet = fs.readFileSync(path.join(__dirname, '..', 'sheet.html'), 'utf8');
   assert.ok(sheet.includes('id="elevationMode"') && sheet.includes('id="slopePct"') &&
     sheet.includes('id="regulatorPosition"') &&
-    /app\.js\?v=[^"']*full-export/.test(sheet) && !sheet.includes('value="span"'));
+    /app\.js\?v=[^"']*mobile-jump/.test(sheet) && !sheet.includes('value="span"'));
 });
 
 t('UP3 يمتد إلى #4 والأنصاف الصريحة دون دخول عائلة حدها أعلى', () => {
@@ -3485,6 +3485,40 @@ t('تصدير JSON واحد شامل واستيراد يدمج وترحيل إص
   const backup = JSON.parse(old.store.get('sayl-devices-backup-v1'));
   assert.ok(backup.data.speedDevices.length && backup.data.areaSettings.plantedRidges.length,
     'نسخة التحويل شاملة كل الأنواع');
+  const r = design(base);
+  assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'لا رقم فواني اتحرك');
+  assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'لا مقاس اتحرك');
+});
+
+
+t('قفز موبايل وصف تركيب مضغوط: أقسام وبحر ومخرج بلا رقم يتحرك', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const sheet = read('sheet.html'), app = read('app.js'), css = read('styles.css');
+  const order = ['id="calcGate"', 'class="result-jump"', 'id="spanNozzlesSection"',
+    'id="materialsSection"', 'id="installSection"', 'class="technical-head"', 'id="summary"']
+    .map(x => sheet.indexOf(x));
+  assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])),
+    'ترتيب تحذيرات/قفز/فواني بحر/شراء/تركيب/تفاصيل محفوظ');
+  for (const target of ['calcGate','spanNozzlesSection','materialsSection','installSection','summary'])
+    assert.ok(sheet.includes('data-jump-target="' + target + '"'), 'قفز قسم ' + target);
+  assert.ok(sheet.includes('id="installJump"') && sheet.includes('id="installJumpSpans"') &&
+    sheet.includes('id="installJumpOutlet"') && sheet.includes('روح للمخرج'),
+    'قفز بحر ومخرج داخل شيت التركيب');
+  assert.ok(app.includes('function jumpToResult(view, targetId)') &&
+    app.includes('function renderInstallJump(r, outputBlocked)') &&
+    app.includes('data-install-span') && app.includes("'install-span-' + btn.dataset.installSpan") &&
+    app.includes("jumpToResult('install', 'outlet-' + parsed.value)"),
+    'القفز يظهر القسم المطلوب ويروح للبحر/المخرج');
+  assert.ok(app.includes('id="install-span-${m.span}"') &&
+    app.includes('id="install-span-${x.span}"') && app.includes('id="outlet-${x.i}"'),
+    'مراسي بحور ومخارج ثابتة');
+  assert.ok(css.includes('.result-jump{flex-wrap:nowrap;overflow-x:auto') &&
+    css.includes('#sheet tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)') &&
+    css.includes('#sheet tbody td.size{grid-column:1/-1') &&
+    css.includes('@media print{.result-jump,.install-jump{display:none!important}}'),
+    'شريط قفز أفقي وصف تركيب عمودين على الموبايل وبلا طباعة تحكم');
+  const mobile = sheet.split('id="mobileBar"')[1].split('</div>')[0];
+  assert.strictEqual((mobile.match(/<button/g) || []).length, 1, 'شريط حالة واحد بزرار واحد');
   const r = design(base);
   assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'لا رقم فواني اتحرك');
   assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'لا مقاس اتحرك');

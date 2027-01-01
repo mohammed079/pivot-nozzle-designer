@@ -603,3 +603,31 @@ details.view-panel summary{cursor:pointer;font-weight:700;min-height:48px;displa
 .sayl-device-editor>summary{cursor:pointer;font-weight:700;min-height:44px}
 body.dark .sayl-devices{background:#1d2622}
 @media print{.sayl-devices{display:none!important}}
+
+
+/* قفز نتائج/تركيب موبايل وصف تركيب مضغوط: عرض فقط */
+.result-jump{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;padding:10px;border:1.5px solid var(--line);background:var(--straw)}
+.result-jump span{font-weight:700;color:var(--water)}
+.result-jump button,.install-jump button{min-height:44px;padding:8px 12px;font-weight:700}
+.install-jump{border:1.5px solid var(--line);background:var(--straw);padding:10px;margin:10px 0}
+.install-jump[hidden]{display:none!important}
+.install-jump-spans{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.install-jump-spans>span{font-weight:700;color:var(--water)}
+.install-jump-outlet{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.install-jump-outlet label{font-weight:700}
+.install-jump-outlet input{width:96px;min-height:44px;font-size:17px;text-align:center}
+.install-jump-msg{color:var(--alarm);font-weight:700}
+#calcGate,#spanNozzlesSection,#materialsSection,#installSection,#summary,#sheet tr{scroll-margin-top:12px;scroll-margin-bottom:76px}
+@media (max-width:640px){
+  .result-jump{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:8px}
+  .result-jump span,.result-jump button{flex:0 0 auto}
+  .install-jump-spans{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  .install-jump-spans>span,.install-jump-spans button{flex:0 0 auto}
+  #sheet tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 12px;padding:8px 10px;margin:8px 0}
+  #sheet tbody td{display:block;min-width:0;padding:3px 0;text-align:start;overflow-wrap:anywhere}
+  #sheet tbody td::before{display:block;flex:none;font-size:11.5px;line-height:1.25;margin-bottom:1px}
+  #sheet tbody td.size{grid-column:1/-1;font-size:19px;padding:5px 0}
+  #sheet tbody tr.tower-sep{display:block;padding:8px 10px}
+  #sheet tbody tr.tower-sep td{display:block;padding:0;border-bottom:0}
+}
+@media print{.result-jump,.install-jump{display:none!important}}
