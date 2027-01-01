@@ -8,7 +8,7 @@ const { design, checkRegulator, verifyInstallation, assertSameSystem, convertSiz
   normalizeDigits, validateInputs, neoPrintHTML, VIEW_PRESETS, DEFAULT_VIEWS, DEFAULT_RESULTS, withDefaultResults, blockingWarnings, outputBlockers, warningTarget, warningKind, visibleWarnings, resultStatus, stripProjectData, sanitizeState, sanitizeSavedDesigns, upsertSavedDesign, renameSavedDesign, deleteSavedDesign, mergeSavedDesigns, savedDesignsForShare, windAdvice, windManualTag, windFetchRange, windArchiveUrl, parseWindArchive, fetchWindMean, osmEmbedUrl, coordsFromMapClick, spansToRecipe, recipeLines, distSumInfo, autoDistances, distTolerance, normalizeSpan, isFamilyVisible, VISIBLE_FAMILIES } = require('../app.js');
 const { speedTable, flowToM3h, m3hToFlow, m3ToGallons, gallonsToM3, SPEED_DEVICES_KEY,
   sanitizeSpeedDevices, upsertSpeedDevice } = require('../speed.js');
-const { areaCalc, sanitizeAreaState, areaStateToHash, areaStateFromHash, AREA_EXAMPLES,
+const { areaCalc, sanitizeAreaState, areaStateToHash, areaStateFromHash, AREA_DEFAULTS,
   parseAreaLengthsText, areaCsvText, areaExcelText, areaToSheetState,
   AREA_CIRCLE_COLORS, areaStripGeometry, areaStripPath, areaChordLinePath,
   areaZoomStripGeometry } = require('../area.js');
@@ -1384,12 +1384,12 @@ t('حاسبة المساحات والجرر: مثال قبول ملف محمد �
       'مساحة الدائرة الفعلية', 'إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)'])
     assert.ok(area.includes(x), 'نتيجة أساسية من المرجع في فلتر التفاصيل: ' + x);
   for (const id of ['radius','fullFeddan','ridgeDensity','nominalRadius','radiusDiff','areaDiff',
-      'totalRidgesExact','totalRidges','halfFeddan','plantedRidges','plantedArea',
+      'totalRidgesExact','plantedRidges','plantedArea',
       'remainingRidges','remainingArea','sliceChart','towerTable','plantedTable','towerDetail',
-      'equation','tips','totalTop','sideWarning'])
+      'equation','tips','sideWarning'])
     assert.ok(!area.includes('data-area-result="' + id + '" checked'),
       'بند نتيجة مخفي افتراضيًا: ' + id);
-  assert.ok(area.includes('data-area-result="circleChart" checked'), 'الرسم نفسه ظاهر افتراضيًا');
+  assert.ok(area.includes('data-area-result="circleChart" checked') && area.includes('data-area-result="totalTop" checked') && area.includes('data-area-result="halfFeddan" checked') && area.includes('data-area-result="totalRidges" checked'), 'الإجمالي فوق والرسم ونصف الدائرة والجرر ظاهرون افتراضيًا');
   assert.ok(ajs2.includes('توزيع الجرر والمساحة على الأبراج') &&
     ajs2.includes('الجرر الصحيحة التراكمي') && ajs2.includes('مساحة الجرّة (') && ajs2.includes('كثافة الجرر (جرّة/'),
     'جدول الأبراج بأعمدة شيت المرجع');
@@ -1439,14 +1439,14 @@ t('مساحات أولوية عالية: مسح/إعادة تعيين وتحقق
   assert.deepStrictEqual(back.results, ['circleChart','totalRidges','plantedArea'], 'اختيارات فلتر إصدار 4 تُحفظ وتترقّى لإصدار 5');
   assert.strictEqual(back.resultsVersion, 5);
   assert.deepStrictEqual(sanitizeAreaState({ resultsVersion: 3,
-    results: ['radius','towerTable','plantedTable'] }).results, ['circleChart'],
-    'حالة قديمة تعرض التفاصيل افتراضيًا تتصفّر مرة واحدة للرسم فقط');
+    results: ['radius','towerTable','plantedTable'] }).results, ['totalTop','circleChart','halfFeddan','totalRidges'],
+    'حالة قديمة تتصفّر للإجمالي فوق والرسم والأساسيات');
   const evil = sanitizeAreaState({ towerCount: 99, ridgeWidth: '<script>', plantedSide: 'x',
     lengths: ['54"><img', '54'], results: ['totalRidges', 'hack'] });
   assert.strictEqual(evil.towerCount, 20, 'عدد الأبراج يقص للحد في الرابط');
   assert.strictEqual(evil.ridgeWidth, '', 'قيمة خبيثة تسقط');
   assert.deepStrictEqual(evil.lengths.slice(0, 2), ['', '54']);
-  assert.deepStrictEqual(evil.results, ['circleChart'], 'بلا إصدار فلتر لا تُعتمد اختيارات قديمة');
+  assert.deepStrictEqual(evil.results, ['totalTop','circleChart','halfFeddan','totalRidges'], 'بلا إصدار فلتر لا تُعتمد اختيارات قديمة');
   assert.strictEqual(areaStateFromHash('#a=!!!'), null, 'رابط تالف لا يكسر الصفحة');
   assert.strictEqual(sanitizeAreaState('x'), null);
 });
@@ -1786,14 +1786,14 @@ t('ملاحظات استخدام: مثال جاهز وبوابة أخطاء وت
   assert.ok(css.includes('details.wind-fold') && css.includes('details.wind-fold summary'));
   assert.ok(app.includes("$('windFold').open = true"), 'تفتح عند بيانات رياح محفوظة فقط');
 });
-t('مساحات متوسطة ومنخفضة: رسم وتصدير وأمثلة وربط ووصفة وشرح وداكن', () => {
+t('مساحات متوسطة ومنخفضة: رسم وتصدير وربط ووصفة وشرح وداكن', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const html = read('area.html'), ajs = read('area.js'), css = read('styles.css');
   const r = areaCalc({ lengths: [56, 54, 54, 54, 54, 54], nominalFeddan: 71.4 });
   assert.ok(r.rows[0].areaFeddan > r.rows[5].areaFeddan, 'شريحة السنتر أكبر من الطرف');
   assert.ok(Math.abs(r.rows.reduce((a, x) => a + x.sharePct, 0) - 100) < 1e-9, 'نسب الأبراج مجموعها 100');
   assert.ok(Math.abs(r.rows[5].cumFeddan - r.halfFeddan) < 1e-9, 'تراكمية آخر برج = نصف الدائرة');
-  for (const id of ['areaCsv','areaExcel','areaPrint','areaExamplePotato','areaExampleWheat',
+  for (const id of ['areaCsv','areaExcel','areaPrint',
       'areaToSheet','areaLengthsText','areaApplyLengths','areaCircleMode','areaTheme','areaPrintHead'])
     assert.ok(html.includes('id="' + id + '"'), 'area.html فيه ' + id);
   assert.ok(html.includes('data-area-result="sliceChart"') && ajs.includes('slice-chart') &&
@@ -1807,9 +1807,7 @@ t('مساحات متوسطة ومنخفضة: رسم وتصدير وأمثلة و
   assert.ok(xls.includes('Excel.Sheet') && xls.includes('ss:Type="Number"'), 'Excel جدول رقمي');
   assert.ok(css.includes('body.area-page .area-print-head{display:block') &&
     css.includes('body.area-page #areaCalc>.grid{display:none!important}'), 'طباعة مساحات نظيفة بلا مدخلات');
-  assert.strictEqual(AREA_EXAMPLES.potato6.towerCount, 6);
-  assert.strictEqual(AREA_EXAMPLES.wheat8.towerCount, 8);
-  assert.ok(html.includes('بيفوت 6 أبراج بطاطس') && html.includes('بيفوت 8 أبراج قمح'));
+  assert.ok(!html.includes('areaExample') && !ajs.includes('AREA_EXAMPLES'), 'لا أمثلة جهاز جاهزة في المساحة');
   const moved = areaToSheetState({ towerCount: 3, lengths: ['56','54','54'] },
     { name: 'جهاز 7', version: 4 });
   assert.deepStrictEqual(moved.spanBoxes.map(x => x.len), [56, 54, 54]);
@@ -2119,9 +2117,9 @@ t('إصلاحات: احسب في شريط الموبايل وتصفير إجما
   assert.ok(!html.includes('printBtnMobile'), 'لا زر طباعة في شريط الموبايل');
   assert.ok(app.includes("$('calcMobile').addEventListener('click', doCalc)"), 'احسب الموبايل مربوط بالحساب');
   assert.ok(html.split('id="actionMenu"')[1].includes('id="printBtn"'), 'الطباعة في قائمة المزيد');
-  assert.ok(areaJs.includes("if (!lengths.length)") && areaJs.includes("parts0.push(num(0, 0)"),
-    'مسح الكل يصفر الإجمالي العلوي');
-  assert.ok(areaJs.includes('top.innerHTML = \'\'; top.hidden = true'), 'لا إجمالي قديم فوق خطأ');
+  assert.ok(areaJs.includes('الإجمالي: لسه ما اتكتبش — اكتب أطوال الأبراج.'),
+    'مسح الكل يرجع الإجمالي العلوي لسه ما اتكتبش لا صفر');
+  assert.ok(areaJs.includes('الإجمالي: راجع المدخلات الموسومة.'), 'لا إجمالي قديم فوق خطأ');
   assert.strictEqual((area.match(/max="2000"/g) || []).length, 20, 'حد 2000 على خانات الأطوال العشرين');
   assert.ok(area.includes('الحد الأقصى لطول البرج 2000 م'), 'الحد معلن في الصفحة');
   assert.throws(() => areaCalc({ lengths: [99999] }), /طول برج 1 لا يزيد عن 2000|فوق الحد الأقصى لطول البرج الواحد 2000 م/);
@@ -2195,37 +2193,35 @@ t('مساحات: جرّة موحدة وخطوات مرقمة وتحذير جان
     iWarn = area.indexOf('id="areaSideWarning"'), iTotal = area.indexOf('id="areaTotalTop"'),
     iChart = area.indexOf('id="areaCircleChart"'), iEq = area.indexOf('id="areaEquation"'),
     iTips = area.indexOf('id="areaTips"');
-  assert.ok(i1 > 0 && i1 < i2 && i2 < i3 && i3 < iCust && iCust < iWarn &&
-    iWarn < iTotal && iTotal < iChart && iChart < iRes && iRes < iEq && iEq < iTips,
-    'فلتر من أول النتيجة لتحت كله: قبل التنبيه والإجمالي والرسم والبطاقات والجداول والشرح والنصائح');
+  assert.ok(i1 > 0 && i1 < i2 && i2 < i3 && iTotal < i1 && i3 < iCust && iCust < iWarn &&
+    iWarn < iChart && iChart < iRes && iRes < iEq && iEq < iTips,
+    'الإجمالي فوق قبل الأطوال، وفلتر النتيجة قبل التنبيه والرسم والبطاقات');
   assert.ok(area.includes('class="read-more area-advanced"') &&
     area.includes('إعدادات متقدمة') && !area.includes('area-advanced" open'),
     'الإعدادات المتقدمة مطوية افتراضيًا');
-  assert.ok(area.includes('id="areaMoreToggle" type="button" class="ghost area-more-toggle" aria-expanded="false" aria-controls="areaMoreTop areaDetailFilter">المزيد</button>') &&
+  assert.ok(area.includes('id="areaMoreToggle" type="button" class="ghost area-more-toggle" aria-expanded="false" aria-controls="areaMoreTop areaDetailFilter">أدوات وإدخال سريع وفلتر النتيجة</button>') &&
     area.includes('<div id="areaMoreTop" hidden>') &&
     area.indexOf('id="areaMoreTop"') < area.indexOf('مرجعها الرسمي') &&
     area.indexOf('مرجعها الرسمي') < area.indexOf('class="area-tools"') &&
-    area.indexOf('id="areaExamplePotato"') < area.indexOf('id="areaSaveStatus"') &&
-    area.indexOf('id="areaExampleWheat"') < area.indexOf('id="areaSaveStatus"') &&
     area.indexOf('إدخال أطوال بسرعة من نص') < area.indexOf('id="areaSaveStatus"') &&
     ['areaCopyLink','areaClear','areaReset','areaCsv','areaExcel','areaPrint','areaToSheet','areaTheme']
       .every(id => area.indexOf('id="' + id + '"') > area.indexOf('id="areaMoreTop"') &&
         area.indexOf('id="' + id + '"') < area.indexOf('id="areaSaveStatus"')) &&
     ajs.includes("['areaMoreTop', 'areaDetailFilter']") &&
-    ajs.includes("open ? 'إخفاء المزيد' : 'المزيد'") &&
+    ajs.includes("open ? 'إخفاء الأدوات والإدخال السريع وفلتر النتيجة' : 'أدوات وإدخال سريع وفلتر النتيجة'") &&
     css.includes('#areaMoreTop[hidden],#areaDetailFilter[hidden]{display:none!important}') &&
     css.includes('body.area-page .area-more-toggle,body.area-page #areaMoreTop,'),
-    'الشرح والأدوات والأمثلة والإدخال السريع وفلتر النتيجة خلف زر المزيد واحد');
+    'الشرح والأدوات والإدخال السريع وفلتر النتيجة خلف زر مسمى بما يفتحه');
   assert.ok(area.includes('class="area-detail-filter area-customize" id="areaDetailFilter"') &&
     area.includes('aria-labelledby="areaDetailFilterTitle" hidden') &&
     area.includes('فلتر النتيجة — من أول النتيجة لتحت') &&
     area.includes('data-area-result="totalTop"') &&
     area.includes('data-area-result="sideWarning"') &&
     area.includes('id="areaSideWarning" hidden') &&
-    area.includes('id="areaTotalTop" aria-live="polite" hidden'),
-    'فلتر مخفي أول النتيجة والإجمالي والتنبيه مخفيان افتراضيًا والرسم ظاهر');
+    area.includes('id="areaTotalTop" aria-live="polite">الإجمالي: لسه ما اتكتبش'),
+    'فلتر مخفي أول النتيجة والإجمالي فوق ظاهر والتنبيه مخفي والرسم ظاهر');
   assert.strictEqual((area.match(/class="area-tools/g) || []).length, 1,
-    'الأدوات والأمثلة في شريط واحد');
+    'الأدوات في شريط واحد');
   assert.ok(area.includes('المساحة لجانب واحد من السنتر — الجانبين بنفس العدد = × 2') &&
     area.includes('نصائح من شيت المرجع') &&
     area.includes('مكان الجرر بيفرق في المساحة'),
@@ -2270,9 +2266,9 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
     'ليبل الشريط رقم البرج ومساحة البرج بالفدان، والبعد بالمتر في البطاقة والجدول');
   assert.ok(g.strips.every(x => x.labelX === 900 && 1000 - x.labelX >= 100),
     'تسميات الأبراج بعيدة عن الحافة اليمنى بهامش 100 وحدة بلا قص');
-  assert.ok(html.includes('x="900" y="61"') && html.includes('>1 · 8.65 فدان</text>') &&
-    !html.includes('>1 · 56 m</text>') && ajs.includes("label.setAttribute('x', strip.labelX)"),
-    'الليبل الثابت الاحتياطي والديناميكي بالمساحة وبنفس هامش الحافة');
+  assert.ok(!html.includes('>1 · 8.65 فدان</text>') && !html.includes('>1 · 56 m</text>') &&
+    ajs.includes("label.setAttribute('x', strip.labelX)"),
+    'لا رسم مثال ثابت في HTML والليبل الديناميكي بالمساحة وبنفس هامش الحافة');
   assert.ok(html.includes('id="areaCircleCenterLabel"') && html.includes('font-size="36">السنتر') &&
     ajs.includes('Math.max(34, 16 * 1000 / displayW)'),
     'كلمة السنتر بحجم مقروء ~16px على الموبايل لا 26 وحدة ثابتة');
@@ -2352,9 +2348,9 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
   assert.ok(ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.35") &&
     ajs.includes("sel || !circleSelected || !circleInteracted ? 1 : 0.3") &&
     /src="area\.js\?v=[^"]+"/.test(html) &&
-    html.includes('href="styles.css?v=20261230-area-more1"') &&
-    (html.match(/class="area-strip"/g) || []).length >= 6,
-    'لا تفتيح قبل أول تفاعل، وكسر كاش، ورسم ثابت احتياطي ظاهر بلا JS');
+    html.includes('href="styles.css?v=20270101-area-mobile-v1"') &&
+    !html.includes('class="area-strip"'),
+    'لا تفتيح قبل أول تفاعل، وكسر كاش، ولا رسم مثال ثابت بلا JS');
   assert.ok(ajs.includes('Math.abs(y - centerY)') && ajs.includes('getBoundingClientRect'),
     'اللمس يختار البرج بالموضع الرأسي');
   assert.ok(ajs.includes('buildAreaCircle') && ajs.includes("setAttribute('d'") &&
@@ -2392,11 +2388,11 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
   assert.ok(css.includes('@media (max-width:899px){.area-nominal-compare{display:none}}'),
     'مقارنة اسمية ديسكتوب فقط');
   assert.ok(!html.includes('id="areaNominalCompare" checked'), 'مقارنة اسمية مقفولة افتراضيًا');
-  assert.ok(html.indexOf('فلتر النتيجة — من أول النتيجة لتحت') < html.indexOf('id="areaSideWarning"') &&
-    html.indexOf('id="areaSideWarning"') < html.indexOf('id="areaTotalTop"') &&
-    html.indexOf('id="areaTotalTop"') < html.indexOf('id="areaCircleChart"') &&
+  assert.ok(html.indexOf('id="areaTotalTop"') < html.indexOf('١ — أطوال الأبراج') &&
+    html.indexOf('فلتر النتيجة — من أول النتيجة لتحت') < html.indexOf('id="areaSideWarning"') &&
+    html.indexOf('id="areaSideWarning"') < html.indexOf('id="areaCircleChart"') &&
     html.indexOf('id="areaCircleChart"') < html.indexOf('id="areaResult"'),
-    'فلتر النتيجة قبل التنبيه والإجمالي والرسم وكل النتائج تحته');
+    'الإجمالي فوق قبل الأطوال وفلتر النتيجة قبل التنبيه والرسم');
   for (const id of ['areaShowAllDetails','areaHideAllDetails','areaFilterStatus','areaEquation','areaTips'])
     assert.ok(html.includes('id="' + id + '"'), 'فلتر التفاصيل فيه ' + id);
   assert.ok(html.includes('id="areaEquation" hidden') && html.includes('id="areaTips" hidden') &&
@@ -2404,7 +2400,7 @@ t('رسم شرايط مستقيمة للمساحات: قبول الشيت وحا
     'شرح المعادلة والنصائح قسمان في الفلتر مخفيان افتراضيًا');
   assert.ok(ajs.includes('updateAreaDetailFilter') && ajs.includes('setAllAreaDetails') &&
     ajs.includes("resultsVersion: 5") && ajs.includes("sayl-area-results-version") &&
-    ajs.includes("top.hidden = !has('totalTop')") &&
+    ajs.includes('top.hidden = false') &&
     ajs.includes("sideWarning.hidden = !list.includes('sideWarning')"),
     'فلتر من أول النتيجة يعرض المختار بس ويحفظ اختياره بإصدار 5');
   assert.ok(css.includes('.area-detail-filter{') &&
@@ -3162,4 +3158,22 @@ t('هيكل الموبايل والتدفق: إدخال أولًا و3 أدوا�
   assert.ok(app.includes("const landing = technicianMode ? $('installSection') : $('summary')"),
     'بعد احسب على الملخص');
   assert.ok(css.includes('.span-nozzle-seq{') && css.includes('.help-links{'));
+});
+
+t('مساحة موبايل وبلا أمثلة: إجمالي فوق ومزروع بعد الكتابة وزر مسمى', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const area = read('area.html'), ajs = read('area.js');
+  assert.ok(!/id="len[1-6]"[^>]*value=/.test(area) && !area.includes('value="71.4"') &&
+    !/id="towerCount"[^>]*value=/.test(area), 'خانات الجهاز فارغة بلا 56/54 أو اسمية جاهزة');
+  assert.deepStrictEqual(AREA_DEFAULTS.lengths, []);
+  assert.strictEqual(AREA_DEFAULTS.nominalFeddan, '');
+  assert.strictEqual(AREA_DEFAULTS.towerCount, '');
+  assert.ok(area.indexOf('id="areaTotalTop"') < area.indexOf('١ — أطوال الأبراج') &&
+    area.includes('الإجمالي: لسه ما اتكتبش'), 'الإجمالي فوق وفاضي ليس صفرًا');
+  assert.ok(ajs.includes('plantedWritten ? card') && ajs.includes('المزروع: لسه ما اتكتبش') &&
+    ajs.includes('plantedWritten && has'), 'المزروع لا يظهر إلا بعد كتابته');
+  assert.ok(area.includes('>أدوات وإدخال سريع وفلتر النتيجة</button>'), 'زر المزيد يسمي ما يفتحه');
+  const ex = areaCalc({ lengths: [56, 54, 54, 54, 54, 54], planted: [30, 30, 15] });
+  assert.strictEqual(ex.halfFeddan.toFixed(3), '39.747');
+  assert.strictEqual(ex.plantedFeddan.toFixed(3), '20.318');
 });

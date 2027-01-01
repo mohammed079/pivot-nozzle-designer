@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://mohammed079.github.io/pivot-nozzle-designer/preview.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@700&amp;family=IBM+Plex+Sans+Arabic:wght@400;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261230-area-more1">
+<link rel="stylesheet" href="styles.css?v=20270101-area-mobile-v1">
 </head>
 <body class="area-page">
 <header class="hero"><div class="hero-inner"><img class="logo" src="logo.svg" alt=""><div><p class="wordmark">سَيل</p><p class="hero-line">من المركز للطرف، مية محسوبة</p></div><p class="credit">إعداد: م. محمد أحمد نوح</p></div></header>
@@ -37,7 +37,7 @@
 <main>
 <section class="panel" id="areaCalc">
 <h1>حاسبة المساحات وعدد الجرر</h1>
-<button id="areaMoreToggle" type="button" class="ghost area-more-toggle" aria-expanded="false" aria-controls="areaMoreTop areaDetailFilter">المزيد</button>
+<button id="areaMoreToggle" type="button" class="ghost area-more-toggle" aria-expanded="false" aria-controls="areaMoreTop areaDetailFilter">أدوات وإدخال سريع وفلتر النتيجة</button>
 <div id="areaMoreTop" hidden>
 <p class="note">مرجعها الرسمي ملف «معادلة_بيرو_099_مصححة»: المدخلات والنتائج الأساسية بنفس ترتيب الشيت، وأطوال الأبراج من فوق لتحت (برج 1 ناحية السنتر وآخر برج عند الطرف) حتى 20 برجًا.</p>
 <details class="read-more"><summary>اقرأ المزيد عن منطق الحساب</summary><p class="note">اترك خانة البرج غير الموجود فارغة. نصف القطر الفعلي مجموع الأطوال، وعدد جرر كل برج = طوله ÷ عرض الجرّة مقربًا لأقرب صحيح وآخر برج يأخذ الباقي حتى يطابق المجموع نصف القطر ÷ عرض الجرّة مقربًا. مساحة كل برج شريحة الدائرة بين بدايته ونهايته على نصف الدائرة، لذلك برج الطرف أقل مساحة من برج السنتر ولو تساوى الطول تقريبًا.</p></details>
@@ -52,19 +52,17 @@
 <button id="areaPrint" type="button" class="ghost">طباعة نظيفة</button>
 <button id="areaToSheet" type="button">استخدم الأطوال دي في تصميم الفواني</button>
 <button id="areaTheme" type="button" class="ghost" aria-pressed="false">الوضع الداكن</button>
-<span class="note">أمثلة جاهزة قابلة للتعديل:</span>
-<button id="areaExamplePotato" type="button" class="ghost">بيفوت 6 أبراج بطاطس</button>
-<button id="areaExampleWheat" type="button" class="ghost">بيفوت 8 أبراج قمح</button>
 </div>
 <details class="read-more area-recipe"><summary>إدخال أطوال بسرعة من نص</summary>
 <div class="field"><label for="areaLengthsText">أطوال الأبراج كنص</label>
-<textarea id="areaLengthsText" rows="3" dir="ltr" placeholder="56, 54x5"></textarea>
-<small>افصل بمسافة أو فاصلة أو سطر، و<code dir="ltr">54x5</code> تعني خمسة أبراج طول كل واحد 54 م. الأرقام العربية مقبولة.</small>
+<textarea id="areaLengthsText" rows="3" dir="ltr" placeholder="أطوال مفصولة بمسافة"></textarea>
+<small>افصل بمسافة أو فاصلة أو سطر، و<code dir="ltr">الطولxالعدد</code> لتكرار طول واحد. الأرقام العربية مقبولة.</small>
 <p class="err" id="areaRecipeError" hidden></p>
 <button id="areaApplyLengths" type="button">طبّق الأطوال</button></div></details>
 </div>
 <p class="note" id="areaSaveStatus" aria-live="polite">تُحفظ الإعدادات تلقائيًا على هذا الجهاز.</p>
 <div class="error-banner" id="areaWarnings" role="alert" hidden></div>
+<div class="area-total-top" id="areaTotalTop" aria-live="polite">الإجمالي: لسه ما اتكتبش — اكتب أطوال الأبراج.</div>
 <h2>١ — أطوال الأبراج</h2>
 <details class="read-more area-advanced"><summary>إعدادات متقدمة — وحدة العرض وحجم الفدان والمساحة الاسمية وعرض الجرّة</summary>
 <div class="grid">
@@ -72,22 +70,22 @@
 <select id="areaUnit"><option value="feddan" selected>فدان</option><option value="ha">هكتار</option></select>
 <small>يبدّل كل أرقام المساحة والكثافة.</small></div>
 <div class="field"><label for="feddanM2">حجم الفدان (م²)</label><input id="feddanM2" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="4200" min="0" step="any"><p class="err" id="err-feddanM2" hidden></p></div>
-<div class="field"><label for="nominalFeddan">المساحة الاسمية للبيفوت (فدان) — اختياري</label><input id="nominalFeddan" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="71.4" min="0" step="any" placeholder="مثال: 71.4"><p class="err" id="err-nominalFeddan" hidden></p></div>
+<div class="field"><label for="nominalFeddan">المساحة الاسمية للبيفوت (فدان) — اختياري</label><input id="nominalFeddan" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" step="any" placeholder="فارغ = بلا مساحة اسمية"><p class="err" id="err-nominalFeddan" hidden></p></div>
 <div class="field"><label for="ridgeWidth">عرض الجرّة (م)</label><input id="ridgeWidth" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" value="1.8" min="0" step="any"><small>1.8 م للبطاطس.</small><p class="err" id="err-ridgeWidth" hidden></p></div>
 </div></details>
 <div class="grid">
-<div class="field"><label for="towerCount">عدد الأبراج كام؟</label><input id="towerCount" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" value="6" min="1" max="20" step="1"><small>قبل الحساب: حدد عدد الأبراج وتظهر خانات أطوالها بس.</small><p class="err" id="err-towerCount" hidden></p></div>
+<div class="field"><label for="towerCount">عدد الأبراج كام؟</label><input id="towerCount" type="text" inputmode="numeric" dir="ltr" autocomplete="off" data-number="integer" placeholder="اكتب عدد الأبراج" min="1" max="20" step="1"><small>قبل الحساب: حدد عدد الأبراج وتظهر خانات أطوالها بس.</small><p class="err" id="err-towerCount" hidden></p></div>
 </div>
 <h3>أطوال الأبراج من فوق لتحت (م)</h3>
 <p class="note">الحد الأقصى لطول البرج 2000 م.</p>
 <details class="read-more"><summary>اقرأ المزيد</summary><p class="note">المساحة بوحدة العرض المختارة (فدان أو هكتار)، وتتحدث النتائج لحظيًا مع كل خانة من الأطوال المدخلة حتى الآن. النتيجة الأساسية إجمالي الجرر والمساحة وسطر كل برج، والإجمالي ثابت فوق، وكل نتيجة بعلامة اختيار لوحدها.</p></details>
 <div class="grid area-length-grid">
-<div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="56" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
-<div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
-<div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p><p class="note" id="lenInfo3" aria-live="polite"></p></div>
-<div class="field"><label for="len4">طول برج 4 (م)</label><input id="len4" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len4" hidden></p><p class="note" id="lenInfo4" aria-live="polite"></p></div>
-<div class="field"><label for="len5">طول برج 5 (م)</label><input id="len5" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len5" hidden></p><p class="note" id="lenInfo5" aria-live="polite"></p></div>
-<div class="field"><label for="len6">طول برج 6 (م)</label><input id="len6" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" value="54" placeholder="فارغ = لا برج"><p class="err" id="err-len6" hidden></p><p class="note" id="lenInfo6" aria-live="polite"></p></div>
+<div class="field"><label for="len1">طول برج 1 (م)</label><input id="len1" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len1" hidden></p><p class="note" id="lenInfo1" aria-live="polite"></p></div>
+<div class="field"><label for="len2">طول برج 2 (م)</label><input id="len2" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len2" hidden></p><p class="note" id="lenInfo2" aria-live="polite"></p></div>
+<div class="field"><label for="len3">طول برج 3 (م)</label><input id="len3" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len3" hidden></p><p class="note" id="lenInfo3" aria-live="polite"></p></div>
+<div class="field"><label for="len4">طول برج 4 (م)</label><input id="len4" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len4" hidden></p><p class="note" id="lenInfo4" aria-live="polite"></p></div>
+<div class="field"><label for="len5">طول برج 5 (م)</label><input id="len5" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len5" hidden></p><p class="note" id="lenInfo5" aria-live="polite"></p></div>
+<div class="field"><label for="len6">طول برج 6 (م)</label><input id="len6" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len6" hidden></p><p class="note" id="lenInfo6" aria-live="polite"></p></div>
 <div class="field" hidden><label for="len7">طول برج 7 (م)</label><input id="len7" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len7" hidden></p><p class="note" id="lenInfo7" aria-live="polite"></p></div>
 <div class="field" hidden><label for="len8">طول برج 8 (م)</label><input id="len8" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len8" hidden></p><p class="note" id="lenInfo8" aria-live="polite"></p></div>
 <div class="field" hidden><label for="len9">طول برج 9 (م)</label><input id="len9" type="text" inputmode="decimal" dir="ltr" autocomplete="off" data-number="decimal" min="0" max="2000" step="any" placeholder="فارغ = لا برج"><p class="err" id="err-len9" hidden></p><p class="note" id="lenInfo9" aria-live="polite"></p></div>
@@ -140,10 +138,9 @@
 <h3 id="areaDetailFilterTitle">فلتر النتيجة — من أول النتيجة لتحت</h3>
 <p class="note">علّم على اللي عايز تعرضه بس، والباقي مخفي.</p>
 <div class="area-filter-actions"><button id="areaShowAllDetails" type="button" class="ghost">عرض النتيجة كلها</button><button id="areaHideAllDetails" type="button" class="ghost">إخفاء النتيجة كلها</button><span class="note" id="areaFilterStatus" aria-live="polite">المعروض الآن: الرسم بس</span></div>
-<div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalTop"> الإجمالي الثابت فوق النتيجة</label><label class="result-box"><input type="checkbox" data-area-result="sideWarning"> تنبيه المساحة لجانب واحد</label><label class="result-box"><input type="checkbox" data-area-result="circleChart" checked> رسم الأبراج والمزروعة — شرايط مستقيمة</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي (م) = مجموع الأطوال</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة الدائرة الفعلية — مساحة العجلة (حسب وحدة العرض)</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر من المساحة الاسمية (م)</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> الفرق: الفعلي − الاسمي (م)</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> الفرق في المساحة عن الاسمية (%)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidgesExact"> إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidges"> إجمالي عدد الجرر (مقرّب لأقرب رقم صحيح)</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan"> مساحة نصف الدائرة (حسب وحدة العرض)</label><label class="result-box"><input type="checkbox" data-area-result="ridgeDensity"> كثافة الجرر (جرّة لكل وحدة مساحة)</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجرر المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجرر المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="sliceChart"> رسم شرائح المساحة</label><label class="result-box"><input type="checkbox" data-area-result="towerTable"> توزيع الجرر والمساحة على الأبراج</label><label class="result-box"><input type="checkbox" data-area-result="plantedTable"> مساحة الجرر المزروعة في كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label><label class="result-box"><input type="checkbox" data-area-result="equation"> شرح معادلة شريحة الدائرة</label><label class="result-box"><input type="checkbox" data-area-result="tips"> نصائح شيت المرجع</label></div>
+<div class="result-choices" id="areaResultChoices"><label class="result-box"><input type="checkbox" data-area-result="totalTop" checked> الإجمالي الثابت فوق النتيجة</label><label class="result-box"><input type="checkbox" data-area-result="sideWarning"> تنبيه المساحة لجانب واحد</label><label class="result-box"><input type="checkbox" data-area-result="circleChart" checked> رسم الأبراج والمزروعة — شرايط مستقيمة</label><label class="result-box"><input type="checkbox" data-area-result="radius"> نصف القطر الفعلي (م) = مجموع الأطوال</label><label class="result-box"><input type="checkbox" data-area-result="fullFeddan"> مساحة الدائرة الفعلية — مساحة العجلة (حسب وحدة العرض)</label><label class="result-box"><input type="checkbox" data-area-result="nominalRadius"> نصف القطر من المساحة الاسمية (م)</label><label class="result-box"><input type="checkbox" data-area-result="radiusDiff"> الفرق: الفعلي − الاسمي (م)</label><label class="result-box"><input type="checkbox" data-area-result="areaDiff"> الفرق في المساحة عن الاسمية (%)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidgesExact"> إجمالي عدد الجرر على نصف الدائرة (حساب دقيق)</label><label class="result-box"><input type="checkbox" data-area-result="totalRidges" checked> إجمالي عدد الجرر (مقرّب لأقرب رقم صحيح)</label><label class="result-box"><input type="checkbox" data-area-result="halfFeddan" checked> مساحة نصف الدائرة (حسب وحدة العرض)</label><label class="result-box"><input type="checkbox" data-area-result="ridgeDensity"> كثافة الجرر (جرّة لكل وحدة مساحة)</label><label class="result-box"><input type="checkbox" data-area-result="plantedRidges"> عدد الجرر المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="plantedArea"> مساحة المزروعة</label><label class="result-box"><input type="checkbox" data-area-result="remainingRidges"> عدد الجرر المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="remainingArea"> مساحة المتبقية</label><label class="result-box"><input type="checkbox" data-area-result="sliceChart"> رسم شرائح المساحة</label><label class="result-box"><input type="checkbox" data-area-result="towerTable"> توزيع الجرر والمساحة على الأبراج</label><label class="result-box"><input type="checkbox" data-area-result="plantedTable"> مساحة الجرر المزروعة في كل برج</label><label class="result-box"><input type="checkbox" data-area-result="towerDetail"> تفصيل كل برج وطول الجرّة والتراكمية</label><label class="result-box"><input type="checkbox" data-area-result="equation"> شرح معادلة شريحة الدائرة</label><label class="result-box"><input type="checkbox" data-area-result="tips"> نصائح شيت المرجع</label></div>
 </section>
 <p class="area-side-warning" id="areaSideWarning" hidden><strong>تنبيه:</strong> المساحة لجانب واحد من السنتر — الجانبين بنفس العدد = × 2.</p>
-<div class="area-total-top" id="areaTotalTop" aria-live="polite" hidden></div>
 <div class="area-print-head" id="areaPrintHead"></div>
 <section class="area-circle-chart is-half-circle" id="areaCircleChart" data-circle-layout="half" aria-labelledby="areaCircleTitle">
 <h3 id="areaCircleTitle">رسم الأبراج والمزروعة — شرايط مستقيمة</h3>
@@ -158,12 +155,12 @@
 <defs>
 <pattern id="areaPlantedHatch" width="18" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="18" height="18" fill="none"></rect><line x1="0" y1="0" x2="0" y2="18" stroke="#006B4F" stroke-width="5"></line></pattern>
 </defs>
-<g id="areaCircleStrips"><path class="area-strip" data-tower="1" d="M 20 20 L 980 20 A 480 480 0 0 1 972.865 102.454 L 27.135 102.454 A 480 480 0 0 1 20 20 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path><path class="area-strip" data-tower="2" d="M 27.135 102.454 L 972.865 102.454 A 480 480 0 0 1 951.849 181.963 L 48.151 181.963 A 480 480 0 0 1 27.135 102.454 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path><path class="area-strip" data-tower="3" d="M 48.151 181.963 L 951.849 181.963 A 480 480 0 0 1 914.839 261.472 L 85.161 261.472 A 480 480 0 0 1 48.151 181.963 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path><path class="area-strip" data-tower="4" d="M 85.161 261.472 L 914.839 261.472 A 480 480 0 0 1 856.89 340.982 L 143.11 340.982 A 480 480 0 0 1 85.161 261.472 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path><path class="area-strip" data-tower="5" d="M 143.11 340.982 L 856.89 340.982 A 480 480 0 0 1 764.589 420.491 L 235.411 420.491 A 480 480 0 0 1 143.11 340.982 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path><path class="area-strip" data-tower="6" d="M 235.411 420.491 L 764.589 420.491 A 480 480 0 0 1 500 500 L 500 500 A 480 480 0 0 1 235.411 420.491 Z" fill="#E6E8EB" stroke="#475569" stroke-width="2.5"></path></g>
+<g id="areaCircleStrips"></g>
 <g id="areaCirclePlanted"></g>
 <g id="areaCircleStarts" aria-hidden="true"></g>
 <path id="areaCircleNominal" class="area-circle-nominal" fill="none" stroke="#8A8F98" stroke-width="3" stroke-dasharray="10 8" hidden></path>
 <line id="areaCircleDiameter" x1="20" y1="20" x2="980" y2="20" stroke="#475569" stroke-width="3"></line>
-<g id="areaCircleLabels" aria-hidden="true"><text class="area-strip-label" x="900" y="61" text-anchor="start" direction="rtl" font-size="19">1 · 8.65 فدان</text><text class="area-strip-label" x="900" y="142" text-anchor="start" direction="rtl" font-size="19">2 · 8.10 فدان</text><text class="area-strip-label" x="900" y="222" text-anchor="start" direction="rtl" font-size="19">3 · 7.59 فدان</text><text class="area-strip-label" x="900" y="301" text-anchor="start" direction="rtl" font-size="19">4 · 6.78 فدان</text><text class="area-strip-label" x="900" y="381" text-anchor="start" direction="rtl" font-size="19">5 · 5.50 فدان</text><text class="area-strip-label" x="900" y="460" text-anchor="start" direction="rtl" font-size="19">6 · 3.14 فدان</text></g>
+<g id="areaCircleLabels" aria-hidden="true"></g>
 <circle id="areaCircleCenter" cx="500" cy="20" r="13" fill="#263238"></circle>
 <text id="areaCircleCenterLabel" x="620" y="32" text-anchor="start" font-size="36">السنتر</text>
 </svg>
@@ -227,7 +224,7 @@
 <nav class="bottomnav" aria-label="تنقل سريع"><a href="sheet.html">الفواني</a><a href="speed.html">السرعة</a><a href="area.html" aria-current="page">المساحة</a><a href="help.html">مساعدة</a></nav>
 <script src="share.js"></script>
 <script src="units.js?v=20261230-arabic-numbers1"></script>
-<script src="area.js?v=20261230-area-more1"></script>
+<script src="area.js?v=20270101-area-mobile-v1"></script>
 <script src="pwa.js"></script>
 </body>
 </html>
