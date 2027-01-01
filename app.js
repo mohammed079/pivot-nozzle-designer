@@ -3161,7 +3161,10 @@ function sanitizeState(st) {
   const str = (v, max = 500) => typeof v === 'string' ? v.slice(0, max)
     : (typeof v === 'number' && isFinite(v) ? String(v) : null);
   const numStr = (v, opts = {}) => {
-    if (v === '' || v == null) return '';
+    /* الغائب يبقى غائبًا: حالة جزئية (جهاز أو تصميم) لا تمسح الطرف الآخر.
+       الفراغ الصريح وحده يعني مسحًا مقصودًا. */
+    if (v == null) return null;
+    if (v === '') return '';
     const parsed = parseNumberInput(v, opts);
     return parsed.error ? null : parsed.normalized;
   };
@@ -4750,22 +4753,29 @@ if (typeof document !== 'undefined') {
     apply(profile) {
       const m = units === 'metric';
       const reg = profile.regulator || {};
-      const st = { metaDevice: profile.name,
-        Q: profile.wellFlowM3h == null ? '' : m ? profile.wellFlowM3h : profile.wellFlowM3h / GPM_TO_M3H,
-        IDmm: profile.pipeIdMm ?? '', C: profile.pipeC ?? '',
-        baseP: profile.lineStartPsi == null ? '' : m ? profile.lineStartPsi * PSI_TO_BAR : profile.lineStartPsi,
-        revH100: profile.revH100 ?? '', dropM: profile.dropM ?? '',
-        family: profile.sprinklerFamily || undefined,
-        system: profile.sprinklerSystem || undefined,
-        regulatorPosition: reg.model || reg.setPsi != null ? 'outlet' : 'none',
-        regulatorModel: reg.model || 'auto',
-        regSet: reg.setPsi == null ? '' : m ? reg.setPsi * PSI_TO_BAR : reg.setPsi,
-        regFlowMin: reg.minGpm ?? '', regFlowMax: reg.maxGpm ?? '',
-        spanBoxes: (profile.spans || []).map(x => ({ len: x.lengthM ?? '', cnt: x.outlets ?? '',
+      /* حقائق موجودة فقط: اختيار جهاز لا يمسح إعداد تصميم، وحقيقة ناقصة
+         في الملف لا تتحول فراغًا صريحًا فوق قيمة الصفحة. */
+      const st = { metaDevice: profile.name };
+      if (profile.wellFlowM3h != null) st.Q = m ? profile.wellFlowM3h : profile.wellFlowM3h / GPM_TO_M3H;
+      if (profile.pipeIdMm != null) st.IDmm = profile.pipeIdMm;
+      if (profile.pipeC != null) st.C = profile.pipeC;
+      if (profile.lineStartPsi != null) st.baseP = m ? profile.lineStartPsi * PSI_TO_BAR : profile.lineStartPsi;
+      if (profile.revH100 != null) st.revH100 = profile.revH100;
+      if (profile.dropM != null) st.dropM = profile.dropM;
+      if (profile.sprinklerFamily) st.family = profile.sprinklerFamily;
+      if (profile.sprinklerSystem) st.system = profile.sprinklerSystem;
+      if (reg.model || reg.setPsi != null) {
+        st.regulatorPosition = 'outlet';
+        if (reg.model) st.regulatorModel = reg.model;
+        if (reg.setPsi != null) st.regSet = m ? reg.setPsi * PSI_TO_BAR : reg.setPsi;
+        if (reg.minGpm != null) st.regFlowMin = reg.minGpm;
+        if (reg.maxGpm != null) st.regFlowMax = reg.maxGpm;
+      }
+      if ((profile.spans || []).length) st.spanBoxes = profile.spans.map(x => ({ len: x.lengthM ?? '', cnt: x.outlets ?? '',
           plugs: x.plugs || [], marks: x.marks || '', unequal: !!x.unequal,
           distances: x.distances || null, distAuto: x.distAuto !== false,
           offset: x.offsetM ?? '', elev: x.elevM ?? '',
-          pipeId: x.pipeIdMm ?? '', pipeC: x.pipeC ?? '' })) };
+          pipeId: x.pipeIdMm ?? '', pipeC: x.pipeC ?? '' }));
       applyState(st);
       saveState(); renderSpanBoxes(); syncRecipe(); run(false); renderDeviceRecord();
     }
