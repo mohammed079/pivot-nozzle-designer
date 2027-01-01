@@ -1863,23 +1863,27 @@ function design(input) {
   const irrigatedAreaM2 = Math.PI * sectorFrac * liveRows.reduce((a, x) =>
     a + (x.b1 ** 2 - x.b0 ** 2), 0);
   const areaM2 = irrigatedAreaM2; /* العمق ومعدل المساحة على المروي فقط */
-  /* سرعة البرج الأخير عند مؤقت 100% من زمن اللفة المدخل، وشدة آخر رشاش
-     متوسطة على دائرة ابتلال قطرها مدخل من وثيقة/قياس؛ ذروة النمط أعلى من
-     المتوسط، فتجاوز المتوسط حد الرشح تجاوز مؤكد، ودونه لا يضمن الذروة. */
+  /* سرعة البرج الأخير عند مؤقت 100% من زمن اللفة المدخل، ومتوسط شدة
+     الإضافة أثناء مرور آخر رشاش على مستطيل D×S: قطر الابتلال المدخل من
+     وثيقة/قياس × تباعد آخر رشاش شغال فعليًا. ذروة النمط أعلى من المتوسط
+     ولا رقم عام لها بلا نمط موثق؛ تجاوز المتوسط حد الرشح تجاوز مؤكد،
+     ودونه لا يضمن الذروة. */
   const lastLiveRow = [...rows].reverse().find(x => x.mark !== 'plug');
   const towerR = lastTowerR != null && lastTowerR > 0 ? lastTowerR : L;
   const speed100MMin = revHours100 != null ? 2 * Math.PI * towerR / (revHours100 * 60) : null;
   const avgRateMmH = irrigatedAreaM2 > 0 ? fwd.Q * GPM_TO_M3H / irrigatedAreaM2 * 1000 : null;
   const lastSprinklerQGpm = lastLiveRow
     ? lastLiveRow.qActual / (lastLiveRow.mark === 'dual' ? 2 : 1) : null;
-  const lastIntensityMmH = wettedDiameterM != null && lastSprinklerQGpm != null
-    ? lastSprinklerQGpm * GPM_TO_M3H / (Math.PI * (wettedDiameterM / 2) ** 2) * 1000 : null;
+  const lastSpacingM = lastLiveRow && lastLiveRow.sprinklerSpacing > 0
+    ? lastLiveRow.sprinklerSpacing : null;
+  const lastIntensityMmH = wettedDiameterM != null && lastSpacingM != null && lastSprinklerQGpm != null
+    ? lastSprinklerQGpm * GPM_TO_M3H / (wettedDiameterM * lastSpacingM) * 1000 : null;
   const speedIntensity = { revHours100, lastTowerR: towerR, speed100MMin,
     maxTowerSpeedMMin, soilInfiltrationMmH, wettedDiameterM, avgRateMmH,
-    lastOutlet: lastLiveRow ? lastLiveRow.i : null, lastSprinklerQGpm, lastIntensityMmH,
+    lastOutlet: lastLiveRow ? lastLiveRow.i : null, lastSprinklerQGpm, lastSpacingM, lastIntensityMmH,
     maxTimerPctForSpeed: speed100MMin != null && maxTowerSpeedMMin != null && speed100MMin > 0
       ? maxTowerSpeedMMin / speed100MMin * 100 : null,
-    basis: 'سرعة برج أخير عند مؤقت 100% = 2πR÷(زمن اللفة×60)؛ شدة آخر رشاش متوسطة على دائرة ابتلال مدخلة القطر من وثيقة المصنّع/قياس، وذروة النمط أعلى منها؛ الحدود مدخلة من المهندس لا حد عام مفترض' };
+    basis: 'سرعة برج أخير عند مؤقت 100% = 2πR÷(زمن اللفة×60)؛ متوسط شدة الإضافة أثناء مرور آخر رشاش = تصرفه ÷ (قطر الابتلال المدخل من وثيقة المصنّع/قياس × تباعده الفعلي)، وذروة النمط أعلى منها ولا رقم عام لها بلا نمط موثق؛ الحدود مدخلة من المهندس لا حد عام مفترض' };
   if (speed100MMin != null && maxTowerSpeedMMin != null && speed100MMin > maxTowerSpeedMMin)
     warnings.push({ code: 'TOWER_SPEED_HIGH',
       text: 'سرعة البرج الأخير عند مؤقت 100% هي ' + speed100MMin.toFixed(2) +
@@ -1891,16 +1895,18 @@ function design(input) {
         ' ساعة). تحذير لا مانع ولا يغيّر المقاسات؛ راجع حد شركة الجهاز/العجلات.' });
   if (soilInfiltrationMmH != null && lastIntensityMmH != null && lastIntensityMmH > soilInfiltrationMmH)
     warnings.push({ code: 'APPLICATION_INTENSITY_HIGH',
-      text: 'شدة آخر رشاش (مخرج ' + speedIntensity.lastOutlet + '، تصرف ' +
-        lastSprinklerQGpm.toFixed(2) + ' جالون/دقيقة) متوسطة على دائرة ابتلال قطرها ' +
-        wettedDiameterM + ' م هي ' + lastIntensityMmH.toFixed(2) +
+      text: 'متوسط شدة الإضافة أثناء مرور آخر رشاش (مخرج ' + speedIntensity.lastOutlet + '، تصرف ' +
+        lastSprinklerQGpm.toFixed(2) + ' جالون/دقيقة) على قطر ابتلال ' +
+        wettedDiameterM + ' م × تباعد فعلي ' + lastSpacingM.toFixed(2) + ' م هي ' + lastIntensityMmH.toFixed(2) +
         ' مم/ساعة، فوق حد رشح التربة المدخل ' + soilInfiltrationMmH + ' مم/ساعة بنسبة ' +
         ((lastIntensityMmH / soilInfiltrationMmH - 1) * 100).toFixed(1) +
         '%، وذروة نمط الرش أعلى من هذا المتوسط؛ خطر جريان سطحي عند الطرف. تحذير لا مانع ولا يغيّر المقاسات: راجع قطر الابتلال الموثّق ورشح التربة الفعلي وبقايا المحصول/الانحدار، وخفض العمق باللفة لا يخفض الشدة اللحظية.' });
-  else if (soilInfiltrationMmH != null && wettedDiameterM == null)
+  else if (soilInfiltrationMmH != null && lastIntensityMmH == null)
     warnings.push({ code: 'APPLICATION_INTENSITY_UNCHECKED',
       text: 'حد رشح التربة مدخل (' + soilInfiltrationMmH +
-        ' مم/ساعة) لكن الشدة اللحظية غير مفحوصة لعدم إدخال قطر ابتلال آخر رشاش من وثيقة المصنّع/قياس؛ معدل الإضافة المتوسط ' +
+        ' مم/ساعة) لكن متوسط شدة الإضافة أثناء مرور آخر رشاش غير مفحوص ' +
+        (wettedDiameterM == null ? 'لعدم إدخال قطر ابتلاله من وثيقة المصنّع/قياس' : 'لعدم وجود تباعد فعلي محسوب لآخر رشاش شغال') +
+        '؛ معدل الإضافة المتوسط ' +
         (avgRateMmH == null ? '—' : avgRateMmH.toFixed(2)) +
         ' مم/ساعة متوسط عمق على المساحة المروية ولا يقارن بحد الرشح بدل الشدة.' });
   /* سيناريو فقد المرشح: يُحل بعد خط الأساس بالمقاسات نفسها، ولا يغيّر
@@ -2683,7 +2689,7 @@ const RESULT_DEFS = [
   { id: 'sumReqDev', view: 'summary', label: 'انحراف عن التصرف المطلوب' },
   { id: 'sumForcedMin', view: 'summary', label: 'المخارج المفروضة على أصغر مقاس' },
   { id: 'sumVelocity', view: 'summary', label: 'سرعة الماء في أقصى قطعة' },
-  { id: 'sumSpeedIntensity', view: 'summary', label: 'سرعة البرج الأخير وشدة آخر رشاش' },
+  { id: 'sumSpeedIntensity', view: 'summary', label: 'سرعة البرج الأخير ومتوسط شدة إضافة آخر رشاش' },
   { id: 'sumFilterLoss', view: 'summary', label: 'سيناريو فقد المرشح المتسخ' },
   { id: 'sumNotes', view: 'summary', label: 'ملاحظات الملخص والعائلة' },
   { id: 'profile', view: 'hydraulics', label: 'بروفايل النظام' },
@@ -2916,15 +2922,16 @@ function neoPrintHTML(result, opts = {}) {
         esc(result.pipeVelocity.segmentLabel) + ' عند ' + flow(result.pipeVelocity.flowGpm) +
         ' وقطر داخلي ' + n(result.pipeVelocity.idMm, 1) + ' مم — حد فحص معتاد 2.10 م/ث' +
         (result.pipeVelocity.overLimit ? ' (فوق الحد؛ تحذير لا مانع)' : '')],
-      ['سرعة البرج الأخير عند مؤقت 100% / شدة آخر رشاش', result.speedIntensity
+      ['سرعة البرج الأخير عند مؤقت 100% / متوسط شدة الإضافة أثناء مرور آخر رشاش', result.speedIntensity
         ? (result.speedIntensity.speed100MMin == null ? 'سرعة غير مفحوصة (لا زمن لفة مدخل)'
             : n(result.speedIntensity.speed100MMin) + ' م/دقيقة عند برج ' + n(result.speedIntensity.lastTowerR, 1) +
               ' م ولفة ' + n(result.speedIntensity.revHours100, 1) + ' ساعة' +
               (result.speedIntensity.maxTowerSpeedMMin != null ? '، حد مدخل ' + n(result.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : '، بلا حد مدخل')) +
           '؛ الشدة ' + (result.speedIntensity.lastIntensityMmH == null
             ? 'غير مفحوصة بلا قطر ابتلال موثّق مدخل'
-            : n(result.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' +
-              n(result.speedIntensity.wettedDiameterM, 1) + ' م (ذروة النمط أعلى)') +
+            : n(result.speedIntensity.lastIntensityMmH) + ' مم/ساعة على قطر ابتلال ' +
+              n(result.speedIntensity.wettedDiameterM, 1) + ' م × تباعد فعلي ' +
+              n(result.speedIntensity.lastSpacingM, 2) + ' م (ذروة النمط أعلى، بلا رقم عام بلا نمط موثق)') +
           (result.speedIntensity.soilInfiltrationMmH != null
             ? '؛ حد رشح مدخل ' + n(result.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : '')
         : 'غير مفحوصة'],
@@ -4479,7 +4486,7 @@ if (typeof document !== 'undefined') {
           <div class="card" data-result="sumArea"><b>${f2(ms.irrigatedAreaHa)} ها</b><span>مساحة مروية من ${f2(ms.totalAreaHa)} ها كلية${ms.unirrigatedAreaHa > 0.005 ? ' — غير مروية ' + f2(ms.unirrigatedAreaHa) + ' ها (بحر فارغ/مسدد أو تشغيل مسدود طرف بحر)' : ''}</span></div>
           <div class="card" data-result="sumCuh"><b>${f2(ms.radialUniformityPct, 1)}%</b><span>انتظام التوزيع الشعاعي النظري — تصرفات فونية مرجحة بالبعد، بلا نمط/تراكب/رياح</span></div>
           <div class="card" data-result="sumVelocity"><b>${f2(r.pipeVelocity.maxMps)} م/ث</b><span>سرعة الماء في أقصى قطعة (${esc(r.pipeVelocity.segmentLabel)}) — حد فحص معتاد 2.10 م/ث${r.pipeVelocity.overLimit ? ' — فوق الحد' : ''}</span></div>
-          <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ شدة آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م' : 'غير مفحوصة بلا قطر ابتلال موثّق'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
+          <div class="card" data-result="sumSpeedIntensity"><b>${r.speedIntensity && r.speedIntensity.speed100MMin != null ? f2(r.speedIntensity.speed100MMin) + ' م/دقيقة' : 'غير مفحوصة'}</b><span>سرعة البرج الأخير عند مؤقت 100%${r.speedIntensity && r.speedIntensity.maxTowerSpeedMMin != null ? ' — حدك ' + f2(r.speedIntensity.maxTowerSpeedMMin) + ' م/دقيقة' : ' — بلا حد مدخل'}؛ متوسط شدة الإضافة أثناء مرور آخر رشاش ${r.speedIntensity && r.speedIntensity.lastIntensityMmH != null ? f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م × تباعد فعلي ' + f2(r.speedIntensity.lastSpacingM, 2) + ' م؛ ذروة النمط أعلى بلا رقم عام بلا نمط موثق' : 'غير مفحوصة بلا قطر ابتلال موثّق/تباعد فعلي'}${r.speedIntensity && r.speedIntensity.soilInfiltrationMmH != null ? ' — حد رشحك ' + f2(r.speedIntensity.soilInfiltrationMmH, 1) + ' مم/ساعة' : ''}</span></div>
           <div class="card" data-result="sumReqDev"><b>${f2(ms.requiredDeviation.meanAbsPct, 1)}%</b><span>متوسط انحراف مطلق عن التصرف المطلوب، مرجح بالمطلوب؛ أقصى انحراف بلا قيد أصغر مقاس ${f2(ms.requiredDeviation.unforcedMaxAbsPct, 1)}%</span></div>
           <div class="card" data-result="sumForcedMin"><b>${r.forcedMin.count} مخرجًا</b><span>مفروضة على ${esc(r.forcedMin.reasonAr)}${r.forcedMin.count ? ' — مخارج ' + r.forcedMin.outlets.join('، ') + ' (بحور ' + r.forcedMin.spans.join('، ') + ')؛ مطلوبها ' + flow(r.forcedMin.requiredGpm) + ' ومسلَّمها ' + flow(r.forcedMin.deliveredGpm) : ''}</span></div>
         </div>
@@ -4520,7 +4527,7 @@ if (typeof document !== 'undefined') {
         'عمق إجمالي فعلي: ' + f2(ms.depthMmDay) + ' مم/يوم عند تشغيل 24 ساعة',
         'سرعة الماء في أقصى قطعة: ' + f2(r.pipeVelocity.maxMps) + ' م/ث (حد فحص معتاد 2.10 م/ث)',
         'سرعة البرج الأخير عند 100%: ' + (r.speedIntensity.speed100MMin == null ? 'غير مفحوصة' : f2(r.speedIntensity.speed100MMin) + ' م/دقيقة') +
-          ' — شدة آخر رشاش: ' + (r.speedIntensity.lastIntensityMmH == null ? 'غير مفحوصة بلا قطر ابتلال موثّق' : f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة متوسطة على دائرة الابتلال المدخلة'),
+          ' — متوسط شدة الإضافة أثناء مرور آخر رشاش: ' + (r.speedIntensity.lastIntensityMmH == null ? 'غير مفحوصة بلا قطر ابتلال موثّق/تباعد فعلي' : f2(r.speedIntensity.lastIntensityMmH) + ' مم/ساعة على قطر ابتلال ' + f2(r.speedIntensity.wettedDiameterM, 1) + ' م × تباعد فعلي ' + f2(r.speedIntensity.lastSpacingM, 2) + ' م؛ ذروة النمط أعلى بلا رقم عام بلا نمط موثق'),
         r.pipeOutlets + ' موضع أنبوب، ' + r.sprinklerCount + ' رشاشًا' +
           (r.plugCount ? '، ' + r.plugCount + ' سدادة' : ''),
         'احتكاك تصميمي حتى آخر مخرج: ' + press(r.fric) + ' — ضغط فوهة آخر مخرج بعد الدروب: ' + press(r.forward.pNozEnd),

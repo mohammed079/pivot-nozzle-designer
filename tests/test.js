@@ -3523,3 +3523,21 @@ t('قفز موبايل وصف تركيب مضغوط: أقسام وبحر ومخ�
   assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9, 'لا رقم فواني اتحرك');
   assert.ok(Math.abs(r.avgFull - 13.7066666667) < 1e-9, 'لا مقاس اتحرك');
 });
+
+t('بند32: متوسط شدة آخر رشاش على D×S لا دائرة الابتلال', () => {
+  const r = design({ ...base, wettedDiameterM: 12, soilInfiltrationMmH: 10 });
+  const si = r.speedIntensity;
+  assert.strictEqual(si.lastSpacingM, 2);
+  const expected = si.lastSprinklerQGpm * 0.22712470752 / (12 * 2) * 1000;
+  assert.ok(Math.abs(si.lastIntensityMmH - expected) < 1e-6);
+  const circle = si.lastSprinklerQGpm * 0.22712470752 / (Math.PI * 36) * 1000;
+  assert.ok(Math.abs(si.lastIntensityMmH / circle - Math.PI * 12 / (4 * 2)) < 1e-6);
+  assert.ok(Math.abs(13.74 * 0.22712470752 / (12 * 2) * 1000 - 130.03) < 0.01);
+  assert.ok(Math.abs(13.74 * 0.22712470752 / (Math.PI * 36) * 1000 - 27.59) < 0.01);
+  const w = r.warnings.find(x => x.code === 'APPLICATION_INTENSITY_HIGH');
+  assert.ok(w && w.text.includes('متوسط شدة الإضافة أثناء مرور آخر رشاش') &&
+    w.text.includes('تباعد فعلي 2.00 م') && !w.text.includes('دائرة ابتلال'));
+  assert.ok(Math.abs(r.forward.Q - design(base).forward.Q) < 1e-12, 'لا تصرف اتحرك');
+  assert.deepStrictEqual(r.rows.map(x => x.nFull), design(base).rows.map(x => x.nFull),
+    'لا مقاس اتحرك');
+});
