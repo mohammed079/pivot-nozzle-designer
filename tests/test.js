@@ -3681,6 +3681,9 @@ t('صفحة أجهزتي المستقلة: كروت ومحرر نفس الملف
     'حفظ واختيار وتصدير/استيراد بنفس دوال ملف الجهاز');
   assert.ok(!page.includes('registry.selectedId = profile.id'),
     'حفظ صفحة أجهزتي لا يغير الجهاز المستخدم');
+  assert.ok(page.includes(
+    "fillEditor(null);\n  render();\n  if (!window.SaylDevices.load().devices.length) $('devicePageEditor').open = true;"),
+    'أول فتح بلا أجهزة يفتح فورم الجهاز، ووجود جهاز لا يفرض فتحه');
   const pages = ['index.html','sheet.html','speed.html','area.html','devices.html',
     'help.html','guide.html','assumptions.html','families.html','report.html','about.html'];
   for (const f of pages) {
@@ -3699,6 +3702,11 @@ t('صفحة أجهزتي المستقلة: كروت ومحرر نفس الملف
     'SW v7 وفيه devices.html');
   assert.ok(css.includes('.devices-list{') && css.includes('.device-card.is-selected{') &&
     css.includes('border-bottom:1px dotted var(--line)'), 'تنسيق كروت أجهزتي');
+  assert.ok(page.includes(
+    `'<span><b>' + esc(label) + '</b><span class="device-fact-value">' + esc(value) + '</span></span>'`) &&
+    css.includes('.device-facts b{font-weight:700;min-width:0;white-space:normal;overflow-wrap:anywhere}') &&
+    css.includes('.device-fact-value{flex:0 0 auto;white-space:nowrap}'),
+    'قيمة حقيقة الكارت لا تنسحق ولا تتكسر حرفًا حرفًا');
   const r = design(base);
   assert.ok(Math.abs(r.forward.Q - 1004.7502757910) < 1e-9 &&
     Math.abs(r.avgFull - 13.7066666667) < 1e-9,

@@ -639,8 +639,9 @@ body.dark .sayl-devices{background:#1d2622}
 .device-card-head h2{margin:0;font-size:19px;color:var(--water)}
 .device-badge{font-size:12.5px;font-weight:700;border:1.5px solid var(--copper);color:var(--copper);padding:2px 8px;white-space:nowrap}
 .device-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:10px 0}
-.device-facts span{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:4px 0;font-size:14.5px;min-width:0;overflow-wrap:anywhere}
-.device-facts b{font-weight:700;white-space:nowrap}
+.device-facts span{display:flex;gap:8px;justify-content:space-between;align-items:baseline;border-bottom:1px dotted var(--line);padding:4px 0;font-size:14.5px;min-width:0}
+.device-facts b{font-weight:700;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.device-fact-value{flex:0 0 auto;white-space:nowrap}
 .device-actions{display:flex;flex-wrap:wrap;gap:8px}
 .device-actions button{min-height:44px;padding:10px 14px}
 .device-danger{color:var(--alarm);border-color:var(--alarm)}
