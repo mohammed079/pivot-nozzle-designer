@@ -3541,3 +3541,30 @@ t('بند32: متوسط شدة آخر رشاش على D×S لا دائرة ال�
   assert.deepStrictEqual(r.rows.map(x => x.nFull), design(base).rows.map(x => x.nFull),
     'لا مقاس اتحرك');
 });
+
+t('تركيب تصميم+جهاز: الغائب لا يمسح والفراغ الصريح وحده يمسح', () => {
+  const designState = sanitizeState({ units: 'imperial', endP: '11.995',
+    sectorAngle: '360', pcAngle: '180', minSize: '6', shape: '20' });
+  for (const id of ['Q','IDmm','C','dropM','baseP','revH100','regSet'])
+    assert.strictEqual(designState[id], undefined, id + ' غائب في التصميم لا فراغ صريح');
+  const deviceState = sanitizeState({ units: 'imperial', Q: '980', IDmm: '150',
+    C: '150', dropM: '1.2' });
+  for (const id of ['endP','sectorAngle','pcAngle','minSize','shape'])
+    assert.strictEqual(deviceState[id], undefined, id + ' إعداد تصميم لا يمسحه الجهاز');
+  assert.strictEqual(sanitizeState({ Q: '' }).Q, '', 'فراغ صريح يبقى مسحًا مقصودًا');
+  const restored = { ...deviceState, ...designState };
+  assert.deepStrictEqual(
+    [restored.Q, restored.IDmm, restored.C, restored.dropM, restored.endP,
+     restored.sectorAngle, restored.pcAngle, restored.minSize],
+    ['980','150','150','1.2','11.995','360','180','6']);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.ok(app.includes('حقائق موجودة فقط: اختيار جهاز لا يمسح إعداد تصميم'));
+  assert.ok(!app.includes("regulatorPosition: reg.model || reg.setPsi != null ? 'outlet' : 'none'"),
+    'جهاز بلا منظم لا يفرض بلا منظم فوق إعداد التصميم');
+  const shaq = design({ Q: 979.999, spans: [{len:54.6,cnt:31,plugs:Array.from({length:31},(_,i)=>i+1)},
+      {len:54.8,cnt:31},{len:54.8,cnt:31},{len:48,cnt:27},{len:48,cnt:27},{len:47.6,cnt:28}],
+    IDmm: 150, C: 150, dropM: 1.2, endP: 11.995, endBasis: 'nozzle',
+    systemId: 'senninger_up3', familyId: 'senninger.super_spray', minSize: 6, shapePct: 20 });
+  assert.ok(Math.abs(shaq.forward.Q - 978.332564) < 0.000001,
+    'شقران مركب 978.332564 لا 981.5: ' + shaq.forward.Q);
+});
