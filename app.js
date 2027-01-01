@@ -4599,7 +4599,7 @@ if (typeof document !== 'undefined') {
       ['inputsPanel','inputsLine','savedDesignsPanel'].forEach(id => { if ($(id)) $(id).hidden = true; });
       if ($('viewPanel')) $('viewPanel').hidden = true;
       if ($('viewLine')) $('viewLine').hidden = true;
-      document.querySelectorAll('.action-bar #calc,#calcMobile,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
+      document.querySelectorAll('#calcMobile,.action-bar #copyLink,.action-bar #techLink,.action-bar #refresh')
         .forEach(el => { el.hidden = true; });
     }
     const doCalc = () => {
@@ -4609,7 +4609,6 @@ if (typeof document !== 'undefined') {
       if ($('viewLine')) $('viewLine').hidden = true;
       renderViewBoxes(); applyViews();
     };
-    $('calc').addEventListener('click', doCalc);
     if ($('calcMobile')) $('calcMobile').addEventListener('click', doCalc);
     if ($('calcMain')) $('calcMain').addEventListener('click', doCalc);
     $('refresh').addEventListener('click', doCalc);
